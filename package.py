@@ -12,6 +12,7 @@ FILES = (
     ".env.example",
     "server.py",
     "start.cmd",
+    "start_hidden.py",
     "start_vllm.ps1",
     "web/index.html",
     "web/style.css",

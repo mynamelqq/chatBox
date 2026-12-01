@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Literal
+from urllib.parse import quote
 
 import httpx
 from dotenv import load_dotenv
@@ -44,8 +45,10 @@ MAX_PROVIDER_ATTEMPTS = 3
 MAX_IMAGES_PER_MESSAGE = 4
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 SUPPORTED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
-ProviderFormat = Literal["anthropic", "openai"]
+ProviderFormat = Literal["anthropic", "openai", "gemini"]
 INITIAL_PROVIDER_FORMAT = os.getenv("CHAT_PROVIDER_FORMAT", "anthropic")
+PROFILE_DEFAULT_BASE_URL = "https://cf.api.fan"
+PROFILE_DEFAULT_FORMAT: ProviderFormat = "openai"
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -53,7 +56,7 @@ logger = logging.getLogger("uvicorn.error")
 def normalize_base_url(value: str) -> str:
     """Normalize a provider base URL to its host or /v1 root."""
     url = value.strip().rstrip("/")
-    for suffix in ("/chat/completions", "/messages"):
+    for suffix in ("/chat/completions", "/messages", ":generateContent", ":streamGenerateContent"):
         if url.endswith(suffix):
             url = url[: -len(suffix)].rstrip("/")
     return url
@@ -105,6 +108,16 @@ def provider_history(rows: list[sqlite3.Row], provider_format: ProviderFormat) -
     history: list[dict[str, object]] = []
     for row in rows:
         text, images = parse_stored_content(row["content"])
+        if provider_format == "gemini":
+            parts: list[dict[str, object]] = []
+            if text:
+                parts.append({"text": text})
+            parts.extend(
+                {"inline_data": {"mime_type": image["media_type"], "data": image["data"]}}
+                for image in images
+            )
+            history.append({"role": "model" if row["role"] == "assistant" else "user", "parts": parts})
+            continue
         if provider_format == "anthropic":
             content: list[dict[str, object]] = []
             if text:
@@ -139,6 +152,15 @@ def anthropic_payload(model: str, history: list[dict[str, object]], thinking_lev
         payload["max_tokens"] = max(MAX_TOKENS, budget_tokens + 512)
         payload["thinking"] = {"type": "enabled", "budget_tokens": budget_tokens}
     return payload
+
+
+def gemini_stream_url(base_url: str, model: str) -> str:
+    """Build the Gemini streaming endpoint from a host or v1beta base URL."""
+    base = normalize_base_url(base_url).rstrip("/")
+    if "/models/" in base:
+        base = base.split("/models/", 1)[0]
+    version_root = base if base.endswith("/v1beta") else f"{base}/v1beta"
+    return f"{version_root}/models/{quote(model, safe='-._')}:streamGenerateContent?alt=sse"
 
 
 class Message(BaseModel):
@@ -201,6 +223,8 @@ class ProfileCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     api_key: str = Field(min_length=1, max_length=500)
     model: str = Field(min_length=1, max_length=160)
+    base_url: str | None = Field(default=None, max_length=300)
+    provider_format: ProviderFormat | None = None
 
 
 class ProfileView(BaseModel):
@@ -208,13 +232,15 @@ class ProfileView(BaseModel):
     name: str
     model: str
     api_key_masked: str
+    base_url: str
+    provider_format: ProviderFormat
     active: bool
 
 
 runtime_settings = {
     "local_enabled": False,
     "local_model_path": LOCAL_MODEL_PATH,
-    "provider_format": INITIAL_PROVIDER_FORMAT if INITIAL_PROVIDER_FORMAT in ("anthropic", "openai") else "anthropic",
+    "provider_format": INITIAL_PROVIDER_FORMAT if INITIAL_PROVIDER_FORMAT in ("anthropic", "openai", "gemini") else "anthropic",
     "base_url": normalize_base_url(API_BASE_URL),
     "api_key": API_KEY,
     "model": MODEL,
@@ -261,7 +287,10 @@ def initialize_database() -> None:
                 session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
                 role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
                 content TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                model TEXT,
+                provider_format TEXT,
+                thinking_level TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_messages_session
                 ON messages(session_id, id);
@@ -273,14 +302,25 @@ def initialize_database() -> None:
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 api_key TEXT NOT NULL,
-                model TEXT NOT NULL
+                model TEXT NOT NULL,
+                base_url TEXT NOT NULL DEFAULT '',
+                provider_format TEXT NOT NULL DEFAULT 'openai'
             );
             """
         )
         if "draft_content" not in {row["name"] for row in connection.execute("PRAGMA table_info(sessions)")}:
             connection.execute("ALTER TABLE sessions ADD COLUMN draft_content TEXT NOT NULL DEFAULT ''")
+        message_columns = {row["name"] for row in connection.execute("PRAGMA table_info(messages)")}
+        for column in ("model", "provider_format", "thinking_level"):
+            if column not in message_columns:
+                connection.execute(f"ALTER TABLE messages ADD COLUMN {column} TEXT")
         if "title_edited" not in {row["name"] for row in connection.execute("PRAGMA table_info(sessions)")}:
             connection.execute("ALTER TABLE sessions ADD COLUMN title_edited INTEGER NOT NULL DEFAULT 0")
+        profile_columns = {row["name"] for row in connection.execute("PRAGMA table_info(api_profiles)")}
+        if "base_url" not in profile_columns:
+            connection.execute("ALTER TABLE api_profiles ADD COLUMN base_url TEXT")
+        if "provider_format" not in profile_columns:
+            connection.execute("ALTER TABLE api_profiles ADD COLUMN provider_format TEXT")
         defaults = {
             "local_enabled": str(runtime_settings["local_enabled"]),
             "local_model_path": runtime_settings["local_model_path"],
@@ -298,16 +338,31 @@ def initialize_database() -> None:
             if row["key"] in runtime_settings:
                 runtime_settings[row["key"]] = row["value"] == "True" if row["key"] == "local_enabled" else row["value"]
         connection.execute(
-            "INSERT OR IGNORE INTO api_profiles (id, name, api_key, model) VALUES (?, ?, ?, ?)",
-            ("default", "默认分组", runtime_settings["api_key"], runtime_settings["model"]),
+            "UPDATE api_profiles SET base_url = ? WHERE base_url IS NULL OR base_url = ''",
+            (runtime_settings["base_url"],),
+        )
+        connection.execute(
+            "UPDATE api_profiles SET provider_format = ? "
+            "WHERE provider_format IS NULL OR provider_format NOT IN ('anthropic', 'openai', 'gemini')",
+            (runtime_settings["provider_format"],),
+        )
+        connection.execute(
+            "INSERT OR IGNORE INTO api_profiles (id, name, api_key, model, base_url, provider_format) VALUES (?, ?, ?, ?, ?, ?)",
+            ("default", "默认分组", runtime_settings["api_key"], runtime_settings["model"],
+             runtime_settings["base_url"], runtime_settings["provider_format"]),
         )
         active = connection.execute(
-            "SELECT api_key, model FROM api_profiles WHERE id = ?", (runtime_settings["active_profile_id"],)
+            "SELECT api_key, model, base_url, provider_format FROM api_profiles WHERE id = ?",
+            (runtime_settings["active_profile_id"],),
         ).fetchone()
         if active is None:
             runtime_settings["active_profile_id"] = "default"
-            active = connection.execute("SELECT api_key, model FROM api_profiles WHERE id = 'default'").fetchone()
+            active = connection.execute(
+                "SELECT api_key, model, base_url, provider_format FROM api_profiles WHERE id = 'default'"
+            ).fetchone()
         runtime_settings["api_key"], runtime_settings["model"] = active["api_key"], active["model"]
+        runtime_settings["base_url"] = active["base_url"] or runtime_settings["base_url"]
+        runtime_settings["provider_format"] = active["provider_format"] or runtime_settings["provider_format"]
 
 
 initialize_database()
@@ -363,8 +418,9 @@ async def update_settings(request: SettingsUpdate) -> SettingsView:
         runtime_settings["api_key"] = request.api_key.strip()
     with db_connection() as connection:
         connection.execute(
-            "UPDATE api_profiles SET api_key = ?, model = ? WHERE id = ?",
-            (runtime_settings["api_key"], runtime_settings["model"], runtime_settings["active_profile_id"]),
+            "UPDATE api_profiles SET api_key = ?, model = ?, base_url = ?, provider_format = ? WHERE id = ?",
+            (runtime_settings["api_key"], runtime_settings["model"], runtime_settings["base_url"],
+             runtime_settings["provider_format"], runtime_settings["active_profile_id"]),
         )
         for key in ("local_enabled", "local_model_path", "provider_format", "base_url", "api_key", "model", "thinking_level"):
             connection.execute(
@@ -377,9 +433,13 @@ async def update_settings(request: SettingsUpdate) -> SettingsView:
 @app.get("/api/profiles", response_model=list[ProfileView])
 async def list_profiles() -> list[ProfileView]:
     with db_connection() as connection:
-        rows = connection.execute("SELECT id, name, api_key, model FROM api_profiles ORDER BY rowid").fetchall()
+        rows = connection.execute(
+            "SELECT id, name, api_key, model, base_url, provider_format FROM api_profiles ORDER BY rowid"
+        ).fetchall()
     return [ProfileView(id=row["id"], name=row["name"], model=row["model"],
                         api_key_masked=masked_key(row["api_key"]),
+                        base_url=row["base_url"],
+                        provider_format=row["provider_format"] if row["provider_format"] in ("anthropic", "openai", "gemini") else PROFILE_DEFAULT_FORMAT,
                         active=row["id"] == runtime_settings["active_profile_id"]) for row in rows]
 
 
@@ -388,29 +448,39 @@ async def create_profile(request: ProfileCreate) -> ProfileView:
     name, api_key, model = request.name.strip(), request.api_key.strip(), request.model.strip()
     if not name or not api_key or not model:
         raise HTTPException(status_code=422, detail="分组名称、API Key 和模型均不能为空。")
+    base_url = normalize_base_url(request.base_url) if request.base_url and request.base_url.strip() else normalize_base_url(PROFILE_DEFAULT_BASE_URL)
+    provider_format = request.provider_format or PROFILE_DEFAULT_FORMAT
     profile_id = str(uuid.uuid4())
     with db_connection() as connection:
         connection.execute(
-            "INSERT INTO api_profiles (id, name, api_key, model) VALUES (?, ?, ?, ?)",
-            (profile_id, name, api_key, model),
+            "INSERT INTO api_profiles (id, name, api_key, model, base_url, provider_format) VALUES (?, ?, ?, ?, ?, ?)",
+            (profile_id, name, api_key, model, base_url, provider_format),
         )
-    return ProfileView(id=profile_id, name=name, model=model, api_key_masked=masked_key(api_key), active=False)
+    return ProfileView(id=profile_id, name=name, model=model, api_key_masked=masked_key(api_key),
+                       base_url=base_url, provider_format=provider_format, active=False)
 
 
 @app.put("/api/profiles/{profile_id}/activate", response_model=SettingsView)
 async def activate_profile(profile_id: str) -> SettingsView:
     with db_connection() as connection:
-        row = connection.execute("SELECT api_key, model FROM api_profiles WHERE id = ?", (profile_id,)).fetchone()
+        row = connection.execute(
+            "SELECT api_key, model, base_url, provider_format FROM api_profiles WHERE id = ?", (profile_id,)
+        ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="分组不存在。")
         connection.execute(
             "INSERT INTO settings (key, value) VALUES ('active_profile_id', ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (profile_id,),
         )
-        for key in ("api_key", "model"):
-            connection.execute("UPDATE settings SET value = ? WHERE key = ?", (row[key], key))
+        for key in ("api_key", "model", "base_url", "provider_format"):
+            if row[key]:
+                connection.execute("UPDATE settings SET value = ? WHERE key = ?", (row[key], key))
     runtime_settings["active_profile_id"] = profile_id
     runtime_settings["api_key"], runtime_settings["model"] = row["api_key"], row["model"]
+    if row["base_url"]:
+        runtime_settings["base_url"] = row["base_url"]
+    if row["provider_format"]:
+        runtime_settings["provider_format"] = row["provider_format"]
     return settings_view()
 
 
@@ -467,7 +537,8 @@ async def session_messages(session_id: str) -> list[dict[str, object]]:
         if session is None:
             raise HTTPException(status_code=404, detail="会话不存在。")
         rows = connection.execute(
-            "SELECT id, role, content, created_at FROM messages WHERE session_id = ? ORDER BY id",
+            "SELECT id, role, content, created_at, model, provider_format, thinking_level "
+            "FROM messages WHERE session_id = ? ORDER BY id",
             (session_id,),
         ).fetchall()
     result = []
@@ -607,6 +678,10 @@ async def chat(request: ChatRequest) -> StreamingResponse:
         payload = anthropic_payload(model, history, thinking_level)
         headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
         messages_url = f"{base_url}/messages" if base_url.endswith("/v1") else f"{base_url}/v1/messages"
+    elif provider_format == "gemini":
+        payload = {"contents": history, "generationConfig": {"maxOutputTokens": MAX_TOKENS}}
+        headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+        messages_url = gemini_stream_url(base_url, model)
     else:
         payload = {"model": model, "messages": history, "max_tokens": MAX_TOKENS}
         if is_local:
@@ -657,8 +732,18 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                             if provider_format == "anthropic":
                                 if data.get("type") == "content_block_delta":
                                     text = data.get("delta", {}).get("text", "")
+                            elif provider_format == "gemini":
+                                candidates = data.get("candidates") or []
+                                parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+                                text = "".join(part.get("text", "") for part in parts if isinstance(part.get("text"), str))
                             else:
-                                text = data.get("choices", [{}])[0].get("delta", {}).get("content") or ""
+                                # Some OpenAI-compatible providers send usage-only or
+                                # other metadata chunks with an empty choices array.
+                                choices = data.get("choices") or []
+                                if choices and isinstance(choices[0], dict):
+                                    delta = choices[0].get("delta") or {}
+                                    if isinstance(delta, dict):
+                                        text = delta.get("content") or ""
                             if text:
                                 full_content += text
                                 yield f"data: {json.dumps({'text': text}, ensure_ascii=False)}\n\n"
@@ -667,7 +752,11 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 yield f"event: error\ndata: {json.dumps({'detail': '第三方 AI 服务没有返回文本内容。'}, ensure_ascii=False)}\n\n"
                 return
             with db_connection() as connection:
-                connection.execute("INSERT INTO messages (session_id, role, content, created_at) VALUES (?, 'assistant', ?, ?)", (request.session_id, full_content, now_iso()))
+                connection.execute(
+                    "INSERT INTO messages (session_id, role, content, created_at, model, provider_format, thinking_level) "
+                    "VALUES (?, 'assistant', ?, ?, ?, ?, ?)",
+                    (request.session_id, full_content, now_iso(), model, "local" if is_local else provider_format, thinking_level),
+                )
                 connection.execute("UPDATE sessions SET updated_at = ? WHERE id = ?", (now_iso(), request.session_id))
             yield "event: done\ndata: {}\n\n"
         except httpx.TimeoutException:

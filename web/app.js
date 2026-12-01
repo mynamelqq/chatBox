@@ -32,6 +32,8 @@ const closeProfilesButton = document.querySelector("#close-profiles");
 const profileForm = document.querySelector("#profile-form");
 const profileName = document.querySelector("#profile-name");
 const profileModel = document.querySelector("#profile-model");
+const profileBaseUrl = document.querySelector("#profile-base-url");
+const profileProviderFormat = document.querySelector("#profile-provider-format");
 const profileKey = document.querySelector("#profile-key");
 const profileStatus = document.querySelector("#profile-status");
 const importProfilesButton = document.querySelector("#import-profiles");
@@ -114,7 +116,11 @@ async function addProfile() {
   if (!name || !key || !model) throw new Error("请填写分组名称、模型和新的 API Key。");
   const profile = await request("/api/profiles", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, api_key: key, model }),
+    body: JSON.stringify({
+      name, api_key: key, model,
+      base_url: profileBaseUrl.value.trim() || null,
+      provider_format: profileProviderFormat.value,
+    }),
   });
   await activateProfile(profile.id);
   profileForm.reset();
@@ -124,15 +130,21 @@ async function addProfile() {
 async function importProfiles(jsonText) {
   const parsed = JSON.parse(jsonText);
   const items = Array.isArray(parsed) ? parsed : parsed.profiles;
+  const formats = ["anthropic", "openai", "gemini"];
   if (!Array.isArray(items) || !items.length || items.some((item) =>
     !item || typeof item.name !== "string" || typeof item.api_key !== "string" || typeof item.model !== "string" ||
-    !item.name.trim() || !item.api_key.trim() || !item.model.trim())) {
-    throw new Error("JSON 应为包含 name、api_key、model 的非空数组。");
+    !item.name.trim() || !item.api_key.trim() || !item.model.trim() ||
+    (item.base_url !== undefined && item.base_url !== null && typeof item.base_url !== "string") ||
+    (item.provider_format !== undefined && item.provider_format !== null && !formats.includes(item.provider_format)))) {
+    throw new Error("JSON 应为包含 name、api_key、model 的非空数组，可选 base_url、provider_format。");
   }
   for (const item of items) {
     await request("/api/profiles", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: item.name, api_key: item.api_key, model: item.model }),
+      body: JSON.stringify({
+        name: item.name, api_key: item.api_key, model: item.model,
+        base_url: item.base_url || null, provider_format: item.provider_format || null,
+      }),
     });
   }
   await loadProfiles(profileSelect.value);
@@ -183,6 +195,20 @@ const messageIcons = {
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>',
 };
 
+function messageInfoValue(value, fallback = "未记录") {
+  return value || fallback;
+}
+
+function updateMessageInfo(article, message) {
+  if (!article.messageInfo) return;
+  const time = message.created_at ? new Date(message.created_at).toLocaleString("zh-CN") : "生成中";
+  const provider = { anthropic: "Anthropic Messages", openai: "OpenAI Chat Completions", gemini: "Google Gemini", local: "本地模型" };
+  article.messageInfo.time.textContent = time;
+  article.messageInfo.model.textContent = messageInfoValue(message.model, "旧消息未记录");
+  article.messageInfo.provider.textContent = provider[message.provider_format] || messageInfoValue(message.provider_format, "旧消息未记录");
+  article.messageInfo.thinking.textContent = messageInfoValue(message.thinking_level);
+}
+
 function createMessage(message, streaming = false) {
   const article = document.createElement("article");
   article.className = `message message-${message.role}${streaming ? " is-streaming" : ""}`;
@@ -227,6 +253,35 @@ function createMessage(message, streaming = false) {
   retry.disabled = !message.id || isLoading;
   retry.onclick = () => { void retryMessage(article.messageData.id); };
   actions.append(copy, retry);
+  if (message.role === "assistant") {
+    const moreWrap = document.createElement("div");
+    moreWrap.className = "message-more-wrap";
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "message-more";
+    more.textContent = "更多";
+    more.setAttribute("aria-label", "显示消息时间和模型信息");
+    const info = document.createElement("div");
+    info.className = "message-info";
+    info.setAttribute("role", "tooltip");
+    const rows = [
+      ["时间", "time"], ["模型", "model"], ["接口", "provider"], ["思考强度", "thinking"],
+    ];
+    article.messageInfo = {};
+    for (const [label, key] of rows) {
+      const row = document.createElement("div");
+      row.className = "message-info-row";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const value = document.createElement("strong");
+      row.append(name, value);
+      info.append(row);
+      article.messageInfo[key] = value;
+    }
+    moreWrap.append(more, info);
+    actions.append(moreWrap);
+    updateMessageInfo(article, message);
+  }
   article.append(actions);
   return article;
 }
@@ -458,6 +513,7 @@ function render(preserveExisting = false) {
         ? createThinking() : createMessage(message);
     if (reusable) {
       element.messageData = message;
+      updateMessageInfo(element, message);
       if (!isLoading && element.classList.contains("is-streaming")) {
         element.classList.remove("is-streaming");
         updateStreamMarkdown(element);
@@ -1078,6 +1134,8 @@ profileSelect.onchange = () => { void profileAction(() => activateProfile(profil
 manageProfilesButton.onclick = () => {
   profileStatus.textContent = "";
   profileModel.value = modelName.value;
+  profileBaseUrl.value = "";
+  profileProviderFormat.value = providerFormat.value;
   profileKey.value = "";
   profilesDialog.showModal();
   profileName.focus();

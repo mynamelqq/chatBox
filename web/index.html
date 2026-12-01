@@ -5,8 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="一个简洁、专注内容的多轮 AI 对话界面。" />
     <title>留白 · AI 对话</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261108-scrollbar-edge" />
-    <script src="/static/app.js?v=20261108-session-rename" defer></script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/400.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/500.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/600.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/700.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/500.css" />
+    <link rel="stylesheet" href="/static/style.css?v=20261115-modernist" />
+    <script src="/static/app.js?v=20261114-profile-url-format" defer></script>
   </head>
   <body>
     <main class="app-shell">
@@ -61,6 +68,7 @@
         <select id="provider-format" class="field-control">
           <option value="anthropic">Anthropic Messages</option>
           <option value="openai">OpenAI Chat Completions</option>
+          <option value="gemini">Google Gemini</option>
         </select>
         <label class="field-label" for="base-url">Base URL</label>
         <input id="base-url" class="field-control" type="url" placeholder="https://api.anthropic.com" />
@@ -83,7 +91,7 @@
     </main>
     <dialog id="profiles-dialog" class="profiles-dialog" aria-labelledby="profiles-dialog-title">
       <div class="dialog-header">
-        <div><h2 id="profiles-dialog-title">管理调用分组</h2><p>保存多套 API Key 与模型，切换时 Base URL 保持不变。</p></div>
+        <div><h2 id="profiles-dialog-title">管理调用分组</h2><p>每个分组保存 API Key、模型、Base URL 与接口格式，切换时一并生效。</p></div>
         <button id="close-profiles" class="dialog-close" type="button" aria-label="关闭">×</button>
       </div>
       <form id="profile-form" class="profile-form">
@@ -92,15 +100,23 @@
         <input id="profile-name" class="field-control" type="text" maxlength="80" placeholder="例如：工作账号" required />
         <label class="field-label" for="profile-model">模型</label>
         <input id="profile-model" class="field-control" type="text" maxlength="160" placeholder="模型名称" required />
+        <label class="field-label" for="profile-base-url">Base URL（可选，留空默认 https://cf.api.fan）</label>
+        <input id="profile-base-url" class="field-control" type="text" maxlength="300" placeholder="https://cf.api.fan" />
+        <label class="field-label" for="profile-provider-format">接口格式</label>
+        <select id="profile-provider-format" class="field-control">
+          <option value="anthropic">Anthropic Messages</option>
+          <option value="openai" selected>OpenAI Chat Completions</option>
+          <option value="gemini">Google Gemini</option>
+        </select>
         <label class="field-label" for="profile-key">API Key</label>
         <input id="profile-key" class="field-control" type="password" maxlength="500" autocomplete="new-password" placeholder="输入新分组的密钥" required />
         <button id="add-profile" class="dialog-primary" type="submit">保存并切换</button>
       </form>
       <div class="profile-import">
         <h3>批量导入</h3>
-        <p>直接粘贴 JSON，或选择 JSON 文件。内容为包含 name、api_key、model 的数组。</p>
+        <p>直接粘贴 JSON，或选择 JSON 文件。内容为包含 name、api_key、model 的数组，可选 base_url、provider_format。</p>
         <label class="field-label" for="profile-json">粘贴 JSON</label>
-        <textarea id="profile-json" class="field-control profile-json" rows="5" spellcheck="false" placeholder='[{"name":"工作账号","api_key":"sk-...","model":"模型名"}]'></textarea>
+        <textarea id="profile-json" class="field-control profile-json" rows="5" spellcheck="false" placeholder='[{"name":"工作账号","api_key":"sk-...","model":"模型名","base_url":"https://cf.api.fan","provider_format":"openai"}]'></textarea>
         <div class="import-actions">
           <button id="import-pasted-profiles" class="dialog-secondary" type="button">导入粘贴内容</button>
           <button id="import-profiles" class="dialog-secondary" type="button">选择 JSON 文件</button>
