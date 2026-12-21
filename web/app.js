@@ -1,3 +1,6 @@
+import { splitMarkdown } from "./svg/protocol.js?v=svg-5";
+import { createDiagram } from "./svg/render.js?v=svg-5";
+
 let sessions = [];
 let currentSessionId = null;
 let messages = [];
@@ -64,6 +67,111 @@ let lastAutoScrollTop = null;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_IMAGES = 4;
 
+const shell = document.querySelector(".app-shell");
+const settingsDrawer = document.querySelector("#settings");
+const navDrawer = document.querySelector("#navigation");
+const quickModel = document.querySelector("#quick-model");
+const quickThinking = document.querySelector("#quick-thinking");
+const quickStatus = document.querySelector("#quick-status");
+const settingsButton = document.querySelector("#open-settings");
+// Some mobile browsers shrink only the visual viewport for the on-screen keyboard.
+function fitKeyboard() {
+  const viewport = window.visualViewport;
+  if (!viewport || viewport.scale !== 1) return;
+  shell.style.height = `${viewport.height}px`;
+  shell.classList.toggle("short-view", viewport.height < 490);
+}
+window.visualViewport?.addEventListener("resize", fitKeyboard);
+fitKeyboard();
+
+let appliedSettings;
+let switching = false;
+
+// Move the same navigation elements into a modal on narrow screens.
+for (const id of ["history", "outline"]) {
+  const panel = document.getElementById(id);
+  const anchor = document.createComment(id);
+  panel.before(anchor);
+  document.getElementById(`open-${id}`).onclick = () => {
+    navDrawer.classList.toggle("from-left", id === "history");
+    navDrawer.setAttribute("aria-label", panel.getAttribute("aria-label"));
+    navDrawer.append(panel);
+    navDrawer.showModal();
+    navDrawer.addEventListener("close", () => anchor.after(panel), { once: true });
+  };
+}
+for (const drawer of [navDrawer, settingsDrawer]) {
+  drawer.querySelector(".drawer-close").onclick = () => drawer.close();
+  drawer.addEventListener("click", (event) => {
+    if (event.target !== drawer) return;
+    const rect = drawer.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right) drawer.close();
+  });
+}
+for (const width of [900, 1200]) {
+  matchMedia(`(max-width: ${width}px)`).addEventListener("change", () => navDrawer.close());
+}
+settingsButton.onclick = () => {
+  settingsStatus.textContent = "";
+  settingsDrawer.showModal();
+};
+settingsDrawer.addEventListener("close", () => {
+  if (appliedSettings) applySettings(appliedSettings);
+});
+
+function syncToolbar() {
+  const settings = appliedSettings;
+  quickModel.value = settings.local_enabled ? "local" : settings.active_profile_id;
+  quickModel.title = quickModel.selectedOptions[0]?.textContent || "切换模型";
+  quickThinking.value = settings.thinking_level;
+  quickModel.disabled = quickThinking.disabled = switching || isLoading;
+  settingsButton.disabled = switching || isLoading;
+  const unconfigured = !settings.local_enabled && settings.api_key_masked === "未设置";
+  settingsButton.textContent = unconfigured ? "配置接口" : "设置";
+  emptyState.querySelector("p").textContent = unconfigured
+    ? "先在「配置接口」中填写密钥，或切换到本地模型。"
+    : "输入问题，或粘贴图片开始对话。";
+}
+
+async function switchPreference(url, options) {
+  if (switching || isLoading) return;
+  switching = true;
+  quickStatus.textContent = "正在切换…";
+  quickModel.disabled = quickThinking.disabled = settingsButton.disabled = true;
+  resizeInput();
+  try {
+    const settings = await request(url, options);
+    applySettings(settings);
+    profileSelect.value = settings.active_profile_id;
+    deleteProfileButton.disabled = profileSelect.value === "default";
+    quickStatus.textContent = "";
+  } catch (error) {
+    quickStatus.textContent = error.message;
+  } finally {
+    switching = false;
+    syncToolbar();
+    resizeInput();
+  }
+}
+
+function patchPreference(change) {
+  return switchPreference("/api/settings", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change),
+  });
+}
+quickThinking.onchange = () => patchPreference({ thinking_level: quickThinking.value });
+quickModel.onchange = () => {
+  const id = quickModel.value;
+  if (id === "settings") {
+    syncToolbar();
+    settingsButton.click();
+  } else if (id === "local") {
+    void patchPreference({ local_enabled: true });
+  } else {
+    void switchPreference(`/api/profiles/${encodeURIComponent(id)}/activate?cloud=true`, { method: "PUT" });
+  }
+};
+
 async function request(url, options) {
   const response = await fetch(url, options);
   const data = await response.json();
@@ -78,6 +186,8 @@ async function loadSettings() {
 }
 
 function applySettings(settings) {
+  appliedSettings = settings;
+  if (quickModel.options.length) syncToolbar();
   providerFormat.value = settings.provider_format;
   localEnabled.checked = settings.local_enabled;
   localModelPath.value = settings.local_model_path;
@@ -92,6 +202,13 @@ function applySettings(settings) {
 async function loadProfiles(selectedId) {
   const profiles = await request("/api/profiles");
   profileSelect.replaceChildren();
+  quickModel.replaceChildren();
+  for (const profile of profiles) {
+    quickModel.add(new Option(`云端 · ${profile.model} · ${profile.name}`, profile.id));
+  }
+  quickModel.add(new Option(`本地 · ${appliedSettings.local_model_name}`, "local"));
+  quickModel.add(new Option("管理模型和分组…", "settings"));
+  syncToolbar();
   for (const profile of profiles) {
     const option = document.createElement("option");
     option.value = profile.id;
@@ -134,10 +251,12 @@ async function importProfiles(jsonText) {
   if (!Array.isArray(items) || !items.length || items.some((item) =>
     !item || typeof item.name !== "string" || typeof item.api_key !== "string" || typeof item.model !== "string" ||
     !item.name.trim() || !item.api_key.trim() || !item.model.trim() ||
-    (item.base_url !== undefined && item.base_url !== null && typeof item.base_url !== "string") ||
+    typeof item.base_url !== "string" || !/^https?:\/\//i.test(item.base_url.trim()) ||
     (item.provider_format !== undefined && item.provider_format !== null && !formats.includes(item.provider_format)))) {
-    throw new Error("JSON 应为包含 name、api_key、model 的非空数组，可选 base_url、provider_format。");
+    throw new Error("JSON 应为包含 name、api_key、model、base_url 的非空数组，可选 provider_format。");
   }
+  const origins = [...new Set(items.map((item) => new URL(item.base_url).origin))];
+  if (!window.confirm(`使用这些分组时，密钥将发送到以下服务。确认导入吗？\n${origins.join("\n")}`)) return;
   for (const item of items) {
     await request("/api/profiles", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -169,8 +288,7 @@ async function saveRuntimeSettings() {
         thinking_level: thinkingValue.value,
       }),
     });
-    apiKey.value = "";
-    apiKey.placeholder = `当前 Key：${settings.api_key_masked}；留空则保持`;
+    applySettings(settings);
     await loadProfiles(settings.active_profile_id);
     settingsStatus.textContent = `已保存 · ${settings.api_key_masked}`;
     setTimeout(() => { settingsStatus.textContent = ""; }, 3500);
@@ -182,7 +300,9 @@ async function saveRuntimeSettings() {
 }
 
 function updateLocalMode() {
-  document.querySelectorAll(".local-only").forEach((element) => { element.disabled = !localEnabled.checked; });
+  document.querySelectorAll(".local-only").forEach((element) => {
+    element.hidden = !localEnabled.checked;
+  });
   providerFormat.disabled = localEnabled.checked;
   baseUrl.disabled = localEnabled.checked;
   modelName.disabled = localEnabled.checked;
@@ -201,6 +321,11 @@ function messageInfoValue(value, fallback = "未记录") {
 
 function updateMessageInfo(article, message) {
   if (!article.messageInfo) return;
+  const version = article.querySelector(".answer-version");
+  version.hidden = !message.version_count;
+  version.textContent = message.version_count
+    ? `回答 ${message.version}/${message.version_count}${message.version === message.version_count ? " · 当前" : ""}`
+    : "";
   const time = message.created_at ? new Date(message.created_at).toLocaleString("zh-CN") : "生成中";
   const provider = { anthropic: "Anthropic Messages", openai: "OpenAI Chat Completions", gemini: "Google Gemini", local: "本地模型" };
   article.messageInfo.time.textContent = time;
@@ -220,7 +345,7 @@ function createMessage(message, streaming = false) {
   const content = document.createElement("div");
   content.className = "message-content";
   if (message.role === "assistant") {
-    content.innerHTML = markdownToHtml(message.content);
+    renderMarkdown(content, message.content, streaming);
     article.dataset.renderedContent = message.content;
   }
   else content.textContent = message.content;
@@ -247,6 +372,7 @@ function createMessage(message, streaming = false) {
   copy.onclick = () => { void copyMessage(article.messageData, copy); };
   const retry = document.createElement("button");
   retry.type = "button";
+  retry.className = "message-retry";
   retry.innerHTML = messageIcons.retry;
   retry.title = "重试此提问";
   retry.setAttribute("aria-label", "重试此提问");
@@ -280,9 +406,12 @@ function createMessage(message, streaming = false) {
     }
     moreWrap.append(more, info);
     actions.append(moreWrap);
-    updateMessageInfo(article, message);
+    const version = document.createElement("small");
+    version.className = "answer-version";
+    actions.append(version);
   }
   article.append(actions);
+  updateMessageInfo(article, message);
   return article;
 }
 
@@ -312,38 +441,71 @@ async function copyMessage(message, button) {
   }, 1800);
 }
 
-function markdownToHtml(markdown) {
-  const escaped = markdown.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;");
-  const blocks = escaped.split(/```/g);
-  return blocks.map((block, index) => {
-    if (index % 2 === 1) return `<pre><code>${block.replace(/^\w+\n/, "")}</code></pre>`;
-    const lines = block.split("\n");
-    const parts = [];
-    let proseStart = 0;
-    for (let lineIndex = 0; lineIndex + 1 < lines.length; lineIndex++) {
-      const header = splitTableRow(lines[lineIndex]);
-      const separators = splitTableRow(lines[lineIndex + 1]);
-      if (!header || !separators || header.length !== separators.length ||
-          !separators.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))) continue;
+function onDiagramResize() {
+  if (followConversationBottom) {
+    conversation.scrollTop = conversation.scrollHeight;
+    lastAutoScrollTop = conversation.scrollTop;
+  }
+}
 
-      parts.push(renderProse(lines.slice(proseStart, lineIndex).join("\n").trim()));
-      const alignments = separators.map((cell) => {
-        const marker = cell.trim();
-        return marker.startsWith(":") && marker.endsWith(":") ? "center" : marker.endsWith(":") ? "right" : "left";
-      });
-      const tableRow = (cells, tag) => `<tr>${alignments.map((alignment, column) =>
-        `<${tag} class="align-${alignment}">${renderInline(cells[column] || "")}</${tag}>`).join("")}</tr>`;
-      let table = `<div class="table-scroll"><table><thead>${tableRow(header, "th")}</thead><tbody>`;
-      lineIndex++;
-      while (lineIndex + 1 < lines.length && lines[lineIndex + 1].trim() && lines[lineIndex + 1].includes("|")) {
-        table += tableRow(splitTableRow(lines[++lineIndex]) || [], "td");
-      }
-      parts.push(`${table}</tbody></table></div>`);
-      proseStart = lineIndex + 1;
+function renderMarkdown(content, markdown, streaming) {
+  const blocks = splitMarkdown(markdown, streaming);
+  // Keep completed cards mounted while the trailing Markdown keeps changing.
+  blocks.forEach((block, index) => {
+    let node = content.children[index];
+    if (node?.blockKind !== block.kind) {
+      const diagram = block.kind === "svg" ? createDiagram(onDiagramResize) : null;
+      const next = diagram?.element || document.createElement(block.kind === "code" ? "pre" : "div");
+      if (block.kind === "code") next.append(document.createElement("code"));
+      next.diagram = diagram;
+      next.blockKind = block.kind;
+      if (node) {
+        node.diagram?.destroy();
+        node.replaceWith(next);
+      } else content.append(next);
+      node = next;
     }
-    parts.push(renderProse(lines.slice(proseStart).join("\n").trim()));
-    return parts.join("");
-  }).join("");
+    if (node.diagram) node.diagram.update(block);
+    else if (node.blockSource !== block.source) {
+      if (block.kind === "code") node.firstChild.textContent = block.source;
+      else node.innerHTML = markdownToHtml(block.source);
+      node.blockSource = block.source;
+    }
+  });
+  while (content.children.length > blocks.length) {
+    content.lastElementChild.diagram?.destroy();
+    content.lastElementChild.remove();
+  }
+}
+
+function markdownToHtml(markdown) {
+  const block = markdown.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;");
+  const lines = block.split("\n");
+  const parts = [];
+  let proseStart = 0;
+  for (let lineIndex = 0; lineIndex + 1 < lines.length; lineIndex++) {
+    const header = splitTableRow(lines[lineIndex]);
+    const separators = splitTableRow(lines[lineIndex + 1]);
+    if (!header || !separators || header.length !== separators.length ||
+        !separators.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))) continue;
+
+    parts.push(renderProse(lines.slice(proseStart, lineIndex).join("\n").trim()));
+    const alignments = separators.map((cell) => {
+      const marker = cell.trim();
+      return marker.startsWith(":") && marker.endsWith(":") ? "center" : marker.endsWith(":") ? "right" : "left";
+    });
+    const tableRow = (cells, tag) => `<tr>${alignments.map((alignment, column) =>
+      `<${tag} class="align-${alignment}">${renderInline(cells[column] || "")}</${tag}>`).join("")}</tr>`;
+    let table = `<div class="table-scroll"><table><thead>${tableRow(header, "th")}</thead><tbody>`;
+    lineIndex++;
+    while (lineIndex + 1 < lines.length && lines[lineIndex + 1].trim() && lines[lineIndex + 1].includes("|")) {
+      table += tableRow(splitTableRow(lines[++lineIndex]) || [], "td");
+    }
+    parts.push(`${table}</tbody></table></div>`);
+    proseStart = lineIndex + 1;
+  }
+  parts.push(renderProse(lines.slice(proseStart).join("\n").trim()));
+  return parts.join("");
 }
 
 function splitTableRow(line) {
@@ -434,22 +596,45 @@ function renderProse(block) {
   return output.join("");
 }
 
+class ConnectionLost extends Error {}
+
 async function streamChat(content, images, onText, retryOfMessageId = null) {
-  const response = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ session_id: currentSessionId, content, images, retry_of_message_id: retryOfMessageId }),
-  });
-  if (!response.ok) {
-    const data = await response.json();
-    throw new Error(data.detail || "请求失败，请稍后重试。");
+  const session_id = currentSessionId;
+  // getRandomValues also works for a LAN deployment served over plain HTTP.
+  const request_id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
+  let received = 0;
+  for (let attempt = 0; ; attempt++) {
+    const payload = attempt ? { session_id, request_id, resume_from: received } :
+      { session_id, request_id, content, images, retry_of_message_id: retryOfMessageId };
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }).catch(() => { throw new ConnectionLost(); });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "请求失败，请稍后重试。");
+      }
+      return await readChatStream(response, text => {
+        onText(text);
+        received++;
+      });
+    } catch (error) {
+      if (!(error instanceof ConnectionLost)) throw error;
+      if (attempt >= 3) throw new Error("流式连接中断，无法续传，请查看历史或重试。");
+      await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
+    }
   }
+}
+
+async function readChatStream(response, onText) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let completed = false;
   while (true) {
-    const { value, done } = await reader.read();
+    const { value, done } = await reader.read().catch(() => { throw new ConnectionLost(); });
     buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
     const events = buffer.split("\n\n");
     buffer = events.pop() || "";
@@ -458,12 +643,12 @@ async function streamChat(content, images, onText, retryOfMessageId = null) {
       if (!dataLine) continue;
       const data = JSON.parse(dataLine.slice(5).trim() || "{}");
       if (event.startsWith("event: error")) throw new Error(data.detail || "流式请求失败");
-      if (event.startsWith("event: done")) completed = true;
+      if (event.startsWith("event: done")) return data.warning || "";
       if (data.text) onText(data.text);
     }
     if (done) break;
   }
-  if (!completed) throw new Error("流式响应意外结束。");
+  throw new ConnectionLost();
 }
 
 function createThinking() {
@@ -485,7 +670,19 @@ function appendError(text) {
   box.className = "error";
   box.setAttribute("role", "alert");
   const message = document.createElement("span");
-  message.textContent = text;
+  message.textContent = typeof text === "string" ? text : text.detail;
+  if (text.partial) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "查看未保存的部分回答";
+    const partial = document.createElement("div");
+    partial.style.whiteSpace = "pre-wrap";
+    partial.textContent = text.partial;
+    details.append(summary, partial);
+    message.style.minWidth = "0";
+    message.style.overflowWrap = "anywhere";
+    message.append(details);
+  }
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "关闭";
@@ -501,11 +698,18 @@ function render(preserveExisting = false) {
     followConversationBottom = false;
     resumeFollowOnUserScroll = false;
   }
-  const existing = preserveExisting ? [...messageList.children] : [];
+  const previousArticles = [...messageList.children];
+  const existing = preserveExisting ? previousArticles : [];
+  const byId = new Map(existing.filter(node => node.messageData?.id).map(node => [node.messageData.id, node]));
+  const live = existing.find(node => node.classList.contains("is-streaming"));
+  const newest = live && messages.findLast(message => message.role === "assistant" &&
+    !byId.has(message.id) && message.content === live.dataset.rawContent);
   const elements = messages.map((message, index) => {
-    const previous = existing[index];
+    const previous = byId.get(message.id) || (message === newest ? live : existing[index]);
     const reusable = previous && previous.classList.contains(`message-${message.role}`) &&
-      (!previous.classList.contains("is-streaming") || !isLoading) &&
+      (!previous.messageData?.id || previous.messageData.id === message.id) &&
+      (previous !== live || message === newest) &&
+      (!previous.classList.contains("is-streaming") || !isLoading || message.id) &&
       !previous.classList.contains("message-thinking") &&
       previous.dataset.rawContent === message.content;
     const element = reusable ? previous :
@@ -514,17 +718,23 @@ function render(preserveExisting = false) {
     if (reusable) {
       element.messageData = message;
       updateMessageInfo(element, message);
-      if (!isLoading && element.classList.contains("is-streaming")) {
+      if ((!isLoading || message.id) && element.classList.contains("is-streaming")) {
         element.classList.remove("is-streaming");
         updateStreamMarkdown(element);
       }
-      const retry = element.querySelector(".message-actions button:last-child");
+      const retry = element.querySelector(".message-retry");
       if (retry) retry.disabled = !message.id || isLoading;
     }
     element.dataset.messageIndex = index;
     if (message.role === "user") element.id = `user-message-${index}`;
     return element;
   });
+  const retained = new Set(elements);
+  for (const article of previousArticles) {
+    if (!retained.has(article)) {
+      article.querySelectorAll(".svg-card").forEach(card => card.diagram.destroy());
+    }
+  }
   if (preserveExisting) {
     elements.forEach((element, index) => {
       if (messageList.children[index] !== element) messageList.insertBefore(element, messageList.children[index] || null);
@@ -534,6 +744,9 @@ function render(preserveExisting = false) {
     messageList.replaceChildren(...elements);
   }
   emptyState.hidden = messages.length > 0 || Boolean(errorMessage) || isLoading;
+  shell.classList.toggle("home", !emptyState.hidden);
+  shell.classList.toggle("no-outline", !messages.some((message) => message.role === "user"));
+  if (appliedSettings && quickModel.options.length) syncToolbar();
   if (isLoading && !messages.length) messageList.append(createThinking());
   if (errorMessage) appendError(errorMessage);
   renderJumpList();
@@ -558,12 +771,13 @@ function selectionWithin(element) {
 function updateStreamMarkdown(article) {
   const content = article.querySelector(".message-content");
   const markdown = article.messageData?.content;
-  if (!content || markdown === article.dataset.renderedContent) return;
+  const streaming = article.classList.contains("is-streaming");
+  if (!content || (streaming && markdown === article.dataset.renderedContent)) return;
   if (selectionWithin(content)) {
     article.dataset.pendingMarkdown = "true";
     return;
   }
-  content.innerHTML = markdownToHtml(markdown);
+  renderMarkdown(content, markdown, streaming);
   article.dataset.renderedContent = markdown;
   delete article.dataset.pendingMarkdown;
 }
@@ -597,6 +811,7 @@ function appendStreamText(message, text) {
 
 function renderJumpList() {
   const userMessages = messages.map((message, index) => ({ message, index })).filter(({ message }) => message.role === "user");
+  if (activeUserMessageIndex < 0 && userMessages.length) activeUserMessageIndex = userMessages.at(-1).index;
   jumpCount.textContent = String(userMessages.length);
   jumpList.replaceChildren(...userMessages.map(({ message, index }) => {
     const button = document.createElement("button");
@@ -605,10 +820,12 @@ function renderJumpList() {
     const label = message.content.replace(/\s+/g, " ").trim() || `图片${message.images?.length ? ` · ${message.images.length} 张` : ""}`;
     button.textContent = label;
     button.title = label;
+    if (index === activeUserMessageIndex) button.setAttribute("aria-current", "location");
     button.onclick = () => {
+      navDrawer.close();
       activeUserMessageIndex = index;
       followConversationBottom = false;
-      document.querySelector(`#user-message-${index}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      document.querySelector(`#user-message-${index}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
       renderJumpList();
     };
     return button;
@@ -622,6 +839,7 @@ conversation.addEventListener("scroll", () => {
   }
   const userElements = [...messageList.querySelectorAll(".message-user")];
   if (!userElements.length) return;
+  if (conversation.scrollHeight <= conversation.clientHeight) return;
   const midpoint = conversation.getBoundingClientRect().top + conversation.clientHeight * 0.35;
   const closest = userElements.reduce((best, current) => {
     const distance = Math.abs(current.getBoundingClientRect().top - midpoint);
@@ -630,7 +848,18 @@ conversation.addEventListener("scroll", () => {
   const nextIndex = Number(closest.element.dataset.messageIndex);
   if (nextIndex !== activeUserMessageIndex) {
     activeUserMessageIndex = nextIndex;
-    renderJumpList();
+    const buttons = jumpList.children;
+    const active = buttons[userElements.indexOf(closest.element)];
+    jumpList.querySelector(".active")?.classList.remove("active");
+    jumpList.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    if (active) {
+      active.classList.add("active");
+      active.setAttribute("aria-current", "location");
+      const bounds = jumpList.getBoundingClientRect();
+      const row = active.getBoundingClientRect();
+      if (row.top < bounds.top) jumpList.scrollTop += row.top - bounds.top;
+      else if (row.bottom > bounds.bottom) jumpList.scrollTop += row.bottom - bounds.bottom;
+    }
   }
 });
 
@@ -682,7 +911,7 @@ function renderSessions() {
     meta.className = "session-meta";
     meta.textContent = `${session.message_count || 0} 条消息 · ${formatDate(session.updated_at)}`;
     button.append(title, meta);
-    button.onclick = () => openSession(session.id);
+    button.onclick = () => { navDrawer.close(); void openSession(session.id); };
     const edit = document.createElement("button");
     edit.className = "session-action session-edit";
     edit.type = "button";
@@ -834,7 +1063,7 @@ async function openSession(sessionId) {
       savedDraftVersion = 0;
       renderImagePreviews();
       resizeInput();
-      activeUserMessageIndex = messages.findIndex((message) => message.role === "user");
+      activeUserMessageIndex = messages.findLastIndex((message) => message.role === "user");
       errorMessage = "";
       followConversationBottom = true;
       lastAutoScrollTop = null;
@@ -873,7 +1102,7 @@ async function deleteSession(sessionId) {
 function resizeInput() {
   input.style.height = "auto";
   input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
-  sendButton.disabled = (!input.value.trim() && !pendingImages.length) || isLoading;
+  sendButton.disabled = (!input.value.trim() && !pendingImages.length) || isLoading || switching;
 }
 
 function renderImagePreviews() {
@@ -941,11 +1170,19 @@ async function addImages(files) {
   }
 }
 
+function generationError(error) {
+  const last = messages.at(-1);
+  const detail = error instanceof Error ? error.message : "暂时无法连接服务。";
+  return last?.role === "assistant" && !last.id && last.content
+    ? { detail, partial: last.content }
+    : detail;
+}
+
 async function sendMessage(event) {
   event?.preventDefault();
   const content = input.value.trim();
   const images = pendingImages;
-  if ((!content && !images.length) || isLoading || isNavigating) return;
+  if ((!content && !images.length) || isLoading || switching || isNavigating) return;
   isLoading = true;
   input.disabled = true;
   sendButton.disabled = true;
@@ -959,6 +1196,7 @@ async function sendMessage(event) {
     render();
     return;
   }
+  activeUserMessageIndex = messages.length;
   messages.push({ role: "user", content, images });
   followConversationBottom = true;
   lastAutoScrollTop = null;
@@ -974,7 +1212,7 @@ async function sendMessage(event) {
   try {
     messages.push({ role: "assistant", content: "" });
     render(true);
-    await streamChat(content, images, (text) => {
+    errorMessage = await streamChat(content, images, (text) => {
       appendStreamText(messages[messages.length - 1], text);
     });
     messages = await request(`/api/sessions/${currentSessionId}/messages`);
@@ -982,7 +1220,7 @@ async function sendMessage(event) {
     sessions = updated;
     currentTitle.textContent = sessions.find((session) => session.id === currentSessionId)?.title || currentTitle.textContent;
   } catch (error) {
-    errorMessage = error instanceof Error ? error.message : "暂时无法连接服务。";
+    errorMessage = generationError(error);
     try {
       const [stored, draft, updated] = await Promise.all([
         request(`/api/sessions/${currentSessionId}/messages`),
@@ -1010,7 +1248,7 @@ async function sendMessage(event) {
 }
 
 async function retryMessage(messageId) {
-  if (!messageId || isLoading || isNavigating) return;
+  if (!messageId || isLoading || switching || isNavigating) return;
   isLoading = true;
   input.disabled = true;
   resetButton.disabled = true;
@@ -1021,14 +1259,27 @@ async function retryMessage(messageId) {
     startThinkingTimer();
     resizeInput();
     render(true);
-    await streamChat("", [], (text) => {
+    errorMessage = await streamChat("", [], (text) => {
       appendStreamText(messages[messages.length - 1], text);
     }, messageId);
     messages = await request(`/api/sessions/${currentSessionId}/messages`);
+    const target = messages.find((message) => message.id === messageId);
+    const questionId = target?.reply_to ?? messageId;
+    const index = messages.findLastIndex((message) => message.reply_to === questionId);
+    if (index >= 0) {
+      followConversationBottom = false;
+      render(true);
+      messageList.children[index]?.scrollIntoView({ block: "center" });
+    }
     sessions = await request("/api/sessions");
   } catch (error) {
+    errorMessage = generationError(error);
     if (messages.at(-1)?.role === "assistant" && !messages.at(-1)?.id) messages.pop();
-    errorMessage = error instanceof Error ? error.message : "重试失败。";
+    try {
+      messages = await request(`/api/sessions/${currentSessionId}/messages`);
+    } catch {
+      // Preserve the previous versions if history is also unavailable.
+    }
   } finally {
     isLoading = false;
     window.clearInterval(thinkingTimer);
@@ -1043,7 +1294,7 @@ async function retryMessage(messageId) {
 form.addEventListener("submit", sendMessage);
 input.addEventListener("input", () => { resizeInput(); scheduleDraftSave(); });
 input.addEventListener("paste", (event) => { void pasteImages(event); });
-input.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } });
+input.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); void sendMessage(); } });
 uploadImageButton.onclick = () => imageInput.click();
 imageInput.onchange = () => { void addImages(imageInput.files); imageInput.value = ""; };
 async function pasteImages(event) {
@@ -1101,19 +1352,20 @@ async function resetToHome() {
     isNavigating = false;
     input.disabled = false;
     resizeInput();
-    input.focus();
+    if (matchMedia("(pointer: fine)").matches && !settingsDrawer.open) input.focus();
   }
   });
   navigationQueue = navigation;
   return navigation;
 }
 
-resetButton.onclick = () => { if (!isLoading) void resetToHome().catch((error) => { errorMessage = error.message; render(); }); };
+resetButton.onclick = () => { navDrawer.close(); if (!isLoading) void resetToHome().catch((error) => { errorMessage = error.message; render(); }); };
 function selectThinkingLevel(level) {
   const value = ["low", "medium", "high"].includes(level) ? level : "medium";
   thinkingValue.value = value;
   thinkingLevel.querySelectorAll("button").forEach((button) => {
     button.classList.toggle("selected", button.dataset.level === value);
+    button.setAttribute("aria-pressed", String(button.dataset.level === value));
   });
 }
 
@@ -1154,6 +1406,7 @@ profileFile.onchange = () => {
   profileFile.value = "";
 };
 deleteProfileButton.onclick = () => { void profileAction(async () => {
+  if (!window.confirm("确定删除当前调用分组并切换到默认分组吗？")) return;
   await request(`/api/profiles/${encodeURIComponent(profileSelect.value)}`, { method: "DELETE" });
   await loadSettings();
   profileStatus.textContent = "已删除分组，已切换到默认分组";

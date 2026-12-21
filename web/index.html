@@ -2,22 +2,15 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="description" content="一个简洁、专注内容的多轮 AI 对话界面。" />
     <title>留白 · AI 对话</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/400.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/500.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/600.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/700.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/500.css" />
-    <link rel="stylesheet" href="/static/style.css?v=20261115-modernist" />
-    <script src="/static/app.js?v=20261114-profile-url-format" defer></script>
+    <link rel="stylesheet" href="/static/style.css?v=density-1" />
+    <script type="module" src="/static/app.js?v=svg-6"></script>
   </head>
   <body>
-    <main class="app-shell">
-      <aside class="sidebar">
+    <main class="app-shell home">
+      <aside id="history" class="sidebar" aria-label="历史对话">
         <div class="brand" aria-label="留白对话"><span class="brand-mark" aria-hidden="true"></span><span>留白</span></div>
         <button id="reset-button" class="new-chat-button" type="button">＋ 新对话</button>
         <div class="history-heading"><span>历史对话</span><span id="session-count">0</span></div>
@@ -25,14 +18,19 @@
       </aside>
 
       <section class="chat-shell">
-        <header class="topbar"><span id="current-title">新对话</span></header>
+        <header class="topbar">
+          <button type="button" id="open-history" aria-haspopup="dialog">历史</button>
+          <span id="current-title">新对话</span>
+          <button type="button" id="open-outline" aria-haspopup="dialog">目录</button>
+          <button type="button" id="open-settings" aria-haspopup="dialog">设置</button>
+        </header>
 
       <section id="conversation" class="conversation" aria-label="对话内容">
         <div id="messages" class="messages" aria-live="polite"></div>
         <div id="empty-state" class="empty-state">
           <span class="empty-mark" aria-hidden="true"></span>
           <h1>想聊些什么？</h1>
-          <p>输入一个问题，开始一段新的对话。</p>
+          <p>输入问题，或粘贴图片开始对话。</p>
         </div>
       </section>
 
@@ -45,24 +43,38 @@
             placeholder="输入消息…"
             aria-label="输入消息"
             rows="1"
-            autofocus
           ></textarea>
+          <select id="quick-model" aria-label="切换模型和调用分组" disabled></select>
+          <select id="quick-thinking" aria-label="思考强度" disabled>
+            <option value="low">思考 · 低</option>
+            <option value="medium">思考 · 中</option>
+            <option value="high">思考 · 高</option>
+          </select>
           <button id="send-button" class="send-button" type="submit" aria-label="发送消息" disabled>
             <span aria-hidden="true">↑</span>
           </button>
         </form>
         <div id="image-previews" class="image-previews" aria-live="polite"></div>
-        <p class="hint">Enter 发送 · Shift + Enter 换行 · 可粘贴图片</p>
+        <p id="quick-status" role="status"></p>
       </footer>
       </section>
 
-      <aside class="settings-sidebar" aria-label="接口设置">
+      <aside id="outline" aria-label="提问目录">
+        <div class="jump-heading"><span>提问目录</span><span id="jump-count">0</span></div>
+        <nav id="jump-list" class="jump-list" aria-label="本会话消息导航"></nav>
+      </aside>
+    </main>
+    <dialog id="navigation" class="drawer">
+      <button class="drawer-close" type="button" aria-label="关闭导航">×</button>
+    </dialog>
+    <dialog id="settings" class="drawer settings-sidebar" aria-label="接口设置">
+        <button class="drawer-close" type="button" aria-label="关闭设置">×</button>
         <div class="settings-heading"><span class="settings-dot"></span><span>接口设置</span></div>
         <label class="field-label" for="profile-select">调用分组</label>
         <select id="profile-select" class="field-control"></select>
         <button id="manage-profiles" class="manage-profiles" type="button">管理分组 · 新建 / 导入</button>
         <label class="local-switch"><input id="local-enabled" type="checkbox" /><span class="switch-track"><span></span></span><span>使用本地模型</span></label>
-        <label class="field-label local-only" for="local-model-path">本地模型路径</label>
+        <label class="field-label local-only" for="local-model-path">本地模型路径（仅记录，启动脚本指定实际路径）</label>
         <input id="local-model-path" class="field-control local-only" type="text" placeholder="F:\\AAA model\\Qwen3___5-9B" />
         <label class="field-label" for="provider-format">接口格式</label>
         <select id="provider-format" class="field-control">
@@ -78,17 +90,14 @@
         <input id="api-key" class="field-control" type="password" autocomplete="new-password" placeholder="留空则保持当前 Key" />
         <div class="thinking-label"><label>思考强度</label><output id="thinking-value">medium</output></div>
         <div id="thinking-level" class="thinking-options" role="group" aria-label="思考强度">
-          <button type="button" data-level="low">low</button>
-          <button type="button" data-level="medium" class="selected">medium</button>
-          <button type="button" data-level="high">high</button>
+          <button type="button" data-level="low">低</button>
+          <button type="button" data-level="medium" class="selected">中</button>
+          <button type="button" data-level="high">高</button>
         </div>
         <button id="save-settings" class="save-settings" type="button">保存设置</button>
         <p id="settings-status" class="settings-status" role="status"></p>
         <p class="settings-note">设置会保存在本地数据库。API Key 仅显示掩码。</p>
-        <div class="jump-heading"><span>本会话消息</span><span id="jump-count">0</span></div>
-        <nav id="jump-list" class="jump-list" aria-label="本会话消息导航"></nav>
-      </aside>
-    </main>
+    </dialog>
     <dialog id="profiles-dialog" class="profiles-dialog" aria-labelledby="profiles-dialog-title">
       <div class="dialog-header">
         <div><h2 id="profiles-dialog-title">管理调用分组</h2><p>每个分组保存 API Key、模型、Base URL 与接口格式，切换时一并生效。</p></div>
@@ -100,8 +109,8 @@
         <input id="profile-name" class="field-control" type="text" maxlength="80" placeholder="例如：工作账号" required />
         <label class="field-label" for="profile-model">模型</label>
         <input id="profile-model" class="field-control" type="text" maxlength="160" placeholder="模型名称" required />
-        <label class="field-label" for="profile-base-url">Base URL（可选，留空默认 https://cf.api.fan）</label>
-        <input id="profile-base-url" class="field-control" type="text" maxlength="300" placeholder="https://cf.api.fan" />
+        <label class="field-label" for="profile-base-url">Base URL（密钥将发送到此地址）</label>
+        <input id="profile-base-url" class="field-control" type="url" maxlength="300" required placeholder="https://api.example.com" />
         <label class="field-label" for="profile-provider-format">接口格式</label>
         <select id="profile-provider-format" class="field-control">
           <option value="anthropic">Anthropic Messages</option>
@@ -114,9 +123,9 @@
       </form>
       <div class="profile-import">
         <h3>批量导入</h3>
-        <p>直接粘贴 JSON，或选择 JSON 文件。内容为包含 name、api_key、model 的数组，可选 base_url、provider_format。</p>
+        <p>直接粘贴 JSON，或选择 JSON 文件。内容为包含 name、api_key、model、base_url 的数组，可选 provider_format。</p>
         <label class="field-label" for="profile-json">粘贴 JSON</label>
-        <textarea id="profile-json" class="field-control profile-json" rows="5" spellcheck="false" placeholder='[{"name":"工作账号","api_key":"sk-...","model":"模型名","base_url":"https://cf.api.fan","provider_format":"openai"}]'></textarea>
+        <textarea id="profile-json" class="field-control profile-json" rows="5" spellcheck="false" placeholder='[{"name":"工作账号","api_key":"sk-...","model":"模型名","base_url":"https://api.example.com","provider_format":"openai"}]'></textarea>
         <div class="import-actions">
           <button id="import-pasted-profiles" class="dialog-secondary" type="button">导入粘贴内容</button>
           <button id="import-profiles" class="dialog-secondary" type="button">选择 JSON 文件</button>

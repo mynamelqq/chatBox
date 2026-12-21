@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "dist" / "chatBox-release.zip"
 FILES = (
     "README.md",
+    "docs/svg-rendering.md",
     "requirements.txt",
     ".env.example",
     "server.py",
@@ -17,6 +18,12 @@ FILES = (
     "web/index.html",
     "web/style.css",
     "web/app.js",
+    "web/vendor/vue-reactivity.js",
+    "web/vendor/vue-LICENSE.txt",
+    "web/svg/protocol.js",
+    "web/svg/validate.js",
+    "web/svg/theme.js",
+    "web/svg/render.js",
 )
 
 

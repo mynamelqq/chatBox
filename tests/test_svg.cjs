@@ -1,0 +1,212 @@
+// Optional dev-only browser test: node tests/test_svg.cjs (Playwright + Chromium).
+// No real server, upstream credentials or chat data are needed.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+
+module.exports = async function testSvg(page, inspect = async () => {}) {
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const start = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 235"><title>数据传递路径</title>' +
+    '<defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0L7 3L0 6Z" fill="#54514a"/></marker></defs>' +
+    '<g><rect x="190" y="18" width="220" height="60" rx="8" fill="#f3f1e9" stroke="#54514a"/>' +
+    '<text x="300" y="55" text-anchor="middle" font-size="21">AI Flux</text></g>';
+  const rest = '<path d="M300 78V150" stroke="#54514a" stroke-width="2" marker-end="url(#tip)"/>' +
+    '<rect x="190" y="152" width="220" height="60" rx="8" fill="#345d91"/>' +
+    '<text x="300" y="189" text-anchor="middle" font-size="20" fill="#fafafa">模型</text></svg>';
+  const fence = "```";
+  const open = fence + "svg-render\n";
+  const close = "\n" + fence + "\n";
+  const chunks = ["节点按顺序出现。\n" + open.slice(0, 6), open.slice(6) + start + rest.slice(0, 13),
+    rest.slice(13) + close, "*数据经由", " AI Flux 传递。*\n图后正文\n", open + start + rest + close, fence + "svg\n" + start + rest + close];
+  const messages = [{id: 1, role: "user", content: "展示数据路径"}, {id: 2, role: "assistant", content: chunks.join("")}];
+  let saved = false;
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    const p = url.pathname;
+    if (url.origin !== "http://localhost") {
+      errors.push(url.origin);
+      return route.abort();
+    }
+    if (p === "/" || p.startsWith("/static/")) return route.fulfill({
+      path: path.join(__dirname, "../web", p === "/" ? "index.html" : p.slice(8)),
+    });
+    const data = {
+      "/api/sessions": [{id: "s", title: "图解测试"}],
+      "/api/sessions/s/messages": saved ? messages : [],
+      "/api/sessions/s/draft": {content: "", images: []},
+      "/api/settings": {provider_format: "openai", model: "test", thinking_level: "medium"},
+      "/api/profiles": [],
+    };
+    return route.fulfill({json: data[p] || {}});
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {value: {writeText(text) { window.copied = text; }}});
+    const original = window.fetch;
+    window.requests = [];
+    window.fetch = async (url, options) => {
+      if (url !== "/api/chat") return original(url, options);
+      requests.push(JSON.parse(options.body));
+      return new Response(new ReadableStream({start(controller) {
+        window.pushText = text => controller.enqueue(new TextEncoder().encode("data: " + JSON.stringify({text}) + "\n\n"));
+        window.stop = done => {
+          if (done) controller.enqueue(new TextEncoder().encode("event: done\ndata: {}\n\n"));
+          controller.close();
+        };
+      }}));
+    };
+  });
+  await page.goto("http://localhost/");
+  await page.waitForSelector(".session-open", {state: "attached"});
+  await page.evaluate(async () => {
+    const {validateSvg} = await import("/static/svg/validate.js");
+    const invalid = [
+      '<script>alert(1)</script>', '<foreignObject/>', '<image href="https://example.invalid"/>',
+      '<path onload="alert(1)"/>', '<rect fill="url(https://example.invalid)"/>', '<use href="#a"/>',
+      '<rect fill="u&#114;l(data:text/html,xxx)"/>', '<g style="background:url(x)"/>',
+      '<animate/>', '<style>@import "x"</style>', '<rect xml:base="https://example.invalid"/>',
+      '<rect xmlns="http://www.w3.org/1999/xhtml"/>', '<path marker-end="url(#unknown)"/>',
+      '<g>', '<g>'.repeat(40) + '</g>'.repeat(40), '<rect/>'.repeat(1600), ' '.repeat(160001),
+    ].map(content => '<svg viewBox="0 0 50 50">' + content + '</svg>');
+    invalid.push('<!DOCTYPE svg><svg viewBox="0 0 1 1"/>', '<?xml-stylesheet href="x"?><svg viewBox="0 0 1 1"/>');
+    for (const source of invalid) {
+      let rejected = false;
+      try { validateSvg(source); } catch { rejected = true; }
+      if (!rejected) throw Error("Unexpectedly accepted " + source.slice(0, 100));
+    }
+    validateSvg('<svg width="100" height="100"><rect width="60" height="40"/></svg>');
+  });
+  await page.fill("#message-input", messages[0].content);
+  await page.press("#message-input", "Enter");
+  await page.waitForFunction(() => requests.length === 1);
+  const send = async text => page.evaluate(value => pushText(value), text);
+  await send(chunks[0]);
+  await send(chunks[1]);
+  await page.waitForSelector(".svg-card.drawing img");
+  await inspect("preview");
+  await page.evaluate(() => {
+    window.preview = document.querySelector(".svg-stage img");
+    window.before = preview.src;
+    window.changes = 0;
+    new MutationObserver(records => changes += records.length).observe(preview, {attributeFilter: ["src"]});
+    stop(false);
+  });
+  assert.ok(await page.evaluate(() => before.startsWith("data:image/svg+xml;charset=utf-8,") &&
+    preview.decoding === "async" && preview.style.aspectRatio.includes("600 / 235") &&
+    decodeURIComponent(before).includes("AI Flux")));
+  await page.waitForFunction(() => requests.length === 2);
+  const calls = await page.evaluate(() => requests);
+  assert.deepEqual(calls[1], {session_id: "s", request_id: calls[0].request_id, resume_from: 2});
+  assert.ok(await page.evaluate(() => preview.isConnected));
+  await send(chunks[2]);
+  await page.waitForSelector(".svg-card:not(.drawing) img");
+  assert.ok(await page.evaluate(() => preview.isConnected && preview.src !== before && changes === 1));
+  for (const chunk of chunks.slice(3)) await send(chunk);
+  await page.waitForFunction(() => document.querySelectorAll(".svg-stage img").length === 2);
+  saved = true;
+  await page.evaluate(() => stop(true));
+  await page.waitForSelector(".message-assistant:not(.is-streaming)");
+  assert.ok(await page.evaluate(() => preview.isConnected && changes === 1));
+  assert.equal((await page.locator(".message-content pre code").textContent()).trim(), start + rest);
+  const card = page.locator(".svg-card").first();
+  assert.equal(await card.locator("figcaption").innerText(), "数据经由 AI Flux 传递。");
+  assert.ok((await page.locator(".message-assistant .message-content").innerText()).includes("图后正文"));
+  await page.mouse.move(0, 0);
+  const opacity = () => card.locator(".svg-tools").evaluate(el => getComputedStyle(el).opacity);
+  assert.equal(await opacity(), "0");
+  await card.getByText("复制源码").focus();
+  assert.equal(await opacity(), "1");
+  await card.getByText("复制源码").blur();
+  await card.hover();
+  assert.equal(await opacity(), "1");
+  await card.getByText("复制源码").click();
+  assert.equal(await page.evaluate(() => copied.trim()), start + rest);
+  await card.getByText("放大").click();
+  await page.waitForSelector(".svg-zoom img");
+  await page.keyboard.press("Escape");
+  const [file] = await Promise.all([page.waitForEvent("download"), card.getByText("下载").click()]);
+  assert.equal(file.suggestedFilename(), "diagram.svg");
+  assert.equal(await file.failure(), null);
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.activeElement.blur());
+  await inspect("final");
+  await page.emulateMedia({colorScheme: "dark"});
+  await page.waitForFunction(() => preview.isConnected && changes === 2 && decodeURIComponent(preview.src).includes("#f7f5eb"));
+  assert.ok(await page.evaluate(() => {
+    const xml = decodeURIComponent(preview.src.split(",")[1]);
+    const svg = new DOMParser().parseFromString(xml, "application/xml");
+    return svg.querySelectorAll("rect").length === 2 && xml.includes("#345d91");
+  }));
+  await page.setViewportSize({width: 390, height: 820});
+  assert.equal(await opacity(), "1");
+  assert.ok(await card.evaluate(c => c.getBoundingClientRect().right <= innerWidth));
+  await inspect("dark");
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll(".svg-stage img").length === 2);
+  await page.evaluate(async ({start, rest, open, close}) => {
+    const {createDiagram} = await import("/static/svg/render.js");
+    const {splitMarkdown} = await import("/static/svg/protocol.js");
+    const note = "图注：灰色路径表示请求方向，青色路径表示流式响应方向。";
+    const saved = open + start + "</svg>" + close + "\n*" + note + "*\n\n工作过程如下：";
+    for (const text of [saved, saved.replaceAll("\n", "\r\n")]) {
+      const parts = splitMarkdown(text, false);
+      if (parts[0].caption !== note || parts[1].source.trim() !== "工作过程如下：") throw Error("Separated caption");
+    }
+    const sample = open + start + "</svg>" + close + "\n*按原图结构与配色重绘，透明画布，可直接保存为 `.svg` 文件。*";
+    const example = createDiagram(() => {});
+    for (const streaming of [true, false]) {
+      example.update(splitMarkdown(sample, streaming)[0]);
+      const caption = example.element.querySelector("figcaption");
+      if (caption.querySelector("code")?.textContent !== ".svg" ||
+          caption.textContent !== "按原图结构与配色重绘，透明画布，可直接保存为 .svg 文件。") throw Error("Inline caption");
+    }
+    example.destroy();
+    for (const tail of ["**加粗**", "* 列表", "\n\n*正文*", "*未结束"]) {
+      const parts = splitMarkdown(open + start + "</svg>" + close + tail, false);
+      if (parts[0].caption || parts[1].source !== tail) throw Error("Caption consumed prose");
+    }
+    const figure = createDiagram(() => {});
+    figure.update({source: start, phase: "drawing"});
+    await new Promise(resolve => setTimeout(resolve, 350));
+    if (!figure.element.querySelector("img")) throw Error("No preview");
+    figure.update({source: start + '<script>bad</script></svg>', phase: "final"});
+    if (!figure.element.querySelector("pre") || figure.element.querySelector("img,script")) throw Error("Unsafe fallback");
+    figure.update(splitMarkdown(open + start, false)[0]);
+    if (!figure.element.textContent.includes("未闭合")) throw Error("Missing fallback");
+    figure.destroy();
+    const complete = start + rest;
+    const next = createDiagram(() => {});
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    next.update({source: start.slice(0, start.indexOf(">") + 1), phase: "drawing"});
+    await delay(200);
+    if (next.element.querySelector(".svg-stage").style.aspectRatio !== "600 / 235") throw Error("No reserved canvas");
+    next.update({source: complete, phase: "drawing"});
+    await delay(300);
+    const img = next.element.querySelector("img");
+    if (!img) throw Error("Missing complete preview");
+    next.update({source: complete + "\n", phase: "final"});
+    if (next.element.classList.contains("drawing") || img !== next.element.querySelector("img")) throw Error("Duplicate final");
+    next.destroy();
+    const late = createDiagram(() => {});
+    late.update({source: complete, phase: "final"});
+    late.destroy();
+    await delay(150);
+    if (late.element.querySelector("img")) throw Error("Late frame after destroy");
+    const mixed = (open + start + "</svg>" + close).replaceAll("\n", "\r\n");
+    if (splitMarkdown(mixed, false)[0].phase !== "final") throw Error("CRLF");
+  }, {start, rest, open, close});
+  await page.evaluate(() => { window.oldImages = [...document.querySelectorAll(".svg-stage img")]; });
+  await page.locator("#reset-button").evaluate(b => b.click());
+  await page.waitForFunction(() => oldImages.every(img => !img.isConnected && !img.hasAttribute("src")));
+  await page.emulateMedia({colorScheme: "light"});
+  assert.ok(await page.evaluate(() => oldImages.every(img => !img.hasAttribute("src"))));
+  assert.deepEqual(errors, []);
+};
+
+if (require.main === module) {
+  (async () => {
+    const browser = await require("playwright").chromium.launch();
+    try { await module.exports(await browser.newPage()); }
+    finally { await browser.close(); }
+  })().catch(error => { console.error(error); process.exitCode = 1; });
+}
