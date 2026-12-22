@@ -1,16 +1,24 @@
 import { catalog } from "./catalog.js";
+import { asList, keyword, numeric, readData } from "./normalize.js";
 import { createAppFrame } from "../app-frame/frame.js";
 
-function validate(source) {
+export function parseScene(source) {
   if (source.length > 32768) throw Error();
-  const {title = "", objects} = JSON.parse(source);
+  const raw = readData(source);
+  const title = raw.title ?? "";
+  const objects = asList(Array.isArray(raw) ? raw : raw.objects ?? (raw.shape ? raw : undefined));
   if (typeof title !== "string" || title.length > 100 || !Array.isArray(objects) ||
       !objects.length || objects.length > 100) throw Error();
   function triple(v, min = -100) {
+    if (v && typeof v === "object" && !Array.isArray(v)) v = [v.x,v.y,v.z];
+    if (Array.isArray(v)) v = v.map(numeric);
     if (!Array.isArray(v) || v.length !== 3 || !v.every(n => Number.isFinite(n) && n >= min && n <= 100)) throw Error();
     return v;
   }
   return {title, objects:objects.map(({shape,color="#3566ae",position=[0,0,0],scale=[1,1,1],rotation=[0,0,0]})=>{
+    shape = keyword(shape);
+    if (typeof color === "string") color = color.trim().replace(/^#([\da-f])([\da-f])([\da-f])$/i,"#$1$1$2$2$3$3");
+    if (Number.isFinite(numeric(scale))) scale = [scale,scale,scale];
     if (!catalog.three.shapes.includes(shape) || typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) throw Error();
     return {shape,color,position:triple(position),scale:triple(scale,0.01),rotation:triple(rotation)};
   })};
@@ -22,7 +30,8 @@ function drawScene({title,objects}) {
   document.querySelector("strong").textContent = title;
   const context = canvas.getContext("webgl2",{antialias:true}) || canvas.getContext("webgl",{antialias:true});
   if (!context) {
-    document.querySelector("main").textContent = "此浏览器无法使用 WebGL，请启用硬件加速后重新打开。";
+    document.querySelector("main").textContent = "WebGL 不可用，场景对象及位置（x, y, z） " +
+      objects.map(o=>o.shape+" ("+o.position.join(", ")+")").join("、");
     return;
   }
   const renderer = new THREE.WebGLRenderer({canvas,context,antialias:true});
@@ -61,6 +70,14 @@ function drawScene({title,objects}) {
   function reset() { yaw=.4; pitch=1.23; zoom.value="1"; paint(); }
   zoom.oninput = paint;
   document.querySelector("button").onclick = reset;
+  document.querySelectorAll("button").forEach((button,i)=>{
+    if (!i) return;
+    button.onclick = () => {
+      yaw = i === 2 ? Math.PI/2 : 0;
+      pitch = i === 3 ? .0001 : Math.PI/2;
+      paint();
+    };
+  });
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId);
     drag = [e.clientX,e.clientY,yaw,pitch];
@@ -94,11 +111,11 @@ export function createThree(resize) {
     }
     try {
       if (block.phase !== "final") throw Error();
-      const data = JSON.stringify(validate(block.source)).replaceAll("<","\\u003c");
+      const data = JSON.stringify(parseScene(block.source)).replaceAll("<","\\u003c");
       const source = '<html data-libs="three"><body><strong></strong><main>' +
         '<canvas style="display:block;width:100%;height:350px;touch-action:none;cursor:grab" aria-label="拖动旋转三维场景"></canvas>' +
         '<div class="ui-row"><span>拖动旋转</span><label>缩放 <input type="range" min="0.5" max="2.5" step="0.05" value="1"></label>' +
-        '<button>复位</button></div></main><script>(' + drawScene.toString() + ')(' + data + ')</script></body></html>';
+        '<button>复位</button><button>正视</button><button>侧视</button><button>俯视</button></div></main><script>(' + drawScene.toString() + ')(' + data + ')</script></body></html>';
       return app.update({...block,source});
     } catch {
       app.destroy();

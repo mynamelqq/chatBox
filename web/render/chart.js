@@ -1,4 +1,5 @@
 import { catalog } from "./catalog.js";
+import { asList, keyword, numeric, readData } from "./normalize.js";
 import { createLoadingState } from "./loading.js";
 
 let loading;
@@ -15,14 +16,19 @@ const tuple = (a, n) => Array.isArray(a) && a.length === n && a.every(number);
 // Build every option here. Model output is data only, never executable ECharts options.
 export function parseChart(source) {
   check(source.length <= 131072);
-  const {type, title = "", labels = [], series} = JSON.parse(source);
+  const raw = readData(source);
+  const type = keyword(raw.type);
+  const title = raw.title ?? "";
+  const labels = (raw.labels ?? raw.categories ?? []).map(v => number(v) ? String(v) : v);
+  let series = asList(raw.series ?? (Array.isArray(raw.data) ? {data:raw.data} : undefined));
+  if (Array.isArray(series) && series.length && series.every(v => number(numeric(v)))) series = [{data:series}];
   check(catalog.chart.types.includes(type) && (title === "" || name(title)));
   check(Array.isArray(labels) && labels.length <= 1000 && labels.every(name));
   check(Array.isArray(series) && series.length && series.length <= 16);
   const groups = series.map((s,i) => {
     const key = s.name ?? "系列 " + (i + 1);
     check(name(key) && Array.isArray(s.data) && s.data.length && s.data.length <= 1000);
-    return {name:key, data:s.data};
+    return {name:key, data:s.data.map(v => Array.isArray(v) ? v.map(numeric) : numeric(v))};
   });
   const {data} = groups[0];
   const option = {
@@ -31,7 +37,7 @@ export function parseChart(source) {
     legend:{type:"scroll", bottom:0, show:groups.length > 1},
   };
   const single = () => check(groups.length === 1);
-  const grid = {top:24, bottom:46, left:42, right:24};
+  const grid = {top:32, bottom:46, left:12, right:16,containLabel:true};
   const category = {type:"category", data:labels, axisLabel:{hideOverlap:true}};
   const value = {type:"value", splitLine:{lineStyle:{color:"#ececf0"}}};
   if (type === "scatter") {
@@ -74,7 +80,16 @@ export function parseChart(source) {
   } else {
     check(groups.every(s => s.data.length === labels.length && s.data.every(number)));
     if (type === "line" || type === "bar") {
-      Object.assign(option,{grid,xAxis:category,yAxis:value,series:groups.map(s => ({type,...s}))});
+      const {unit="",xTitle="",yTitle="",stacked=false} = raw;
+      check(typeof stacked === "boolean" && [unit,xTitle,yTitle].every(s=>typeof s==="string" && s.length<=32));
+      if (xTitle) {
+        Object.assign(category,{name:xTitle,nameLocation:"middle",nameGap:32});
+        grid.bottom = 68;
+      }
+      value.name = [yTitle,unit].filter(Boolean).join(" / ");
+      value.nameTextStyle = {align:"left"};
+      Object.assign(option,{grid,xAxis:category,yAxis:value,series:groups.map(s =>
+        ({type,...s,...(stacked ? {stack:"total"} : {})}))});
       option.tooltip.trigger = "axis";
     } else if (type === "radar") {
       check(labels.length >= 3 && labels.length <= 24);
@@ -95,7 +110,7 @@ export function parseChart(source) {
         {type:"pie",data:parts,radius:[type === "donut" ? "42%" : 0,"68%"]}];
     }
   }
-  return {title,option};
+  return {title,option,labels,groups};
 }
 
 export function createChart(resize) {
@@ -119,9 +134,10 @@ export function createChart(resize) {
     if (element.firstChild !== status.element) element.replaceChildren(status.element);
     status.begin(block.phase === "drawing" ? "正在生成图表数据" : "正在绘制图表");
     if (block.phase === "drawing") return;
+    let parsed;
     try {
       check(block.phase === "final");
-      const parsed = parseChart(block.source);
+      parsed = parseChart(block.source);
       const ec = await loadCharts();
       if (latest !== block) return;
       title.textContent = parsed.title;
@@ -137,6 +153,16 @@ export function createChart(resize) {
       const reason = block.phase === "incomplete" ? "图表围栏未闭合" :
         error instanceof SyntaxError ? "图表 JSON 无法解析" : "图表数据格式不正确或绘图库不可用";
       element.textContent = reason;
+      if (parsed) {
+        const fallback = document.createElement("details");
+        const heading = document.createElement("summary");
+        heading.textContent = parsed.title || "查看数据";
+        const text = document.createElement("pre");
+        text.textContent = [parsed.labels.join(" · "), ...parsed.groups.map(s =>
+          s.name + "  " + s.data.map(v=>JSON.stringify(v)).join(" · "))].join("\n");
+        fallback.append(heading,text);
+        element.append(fallback);
+      }
       element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:reason}));
     }
     resize();

@@ -21,7 +21,19 @@ th,td {padding:6px;text-align:start;border-bottom:1px solid var(--edge)}
 [data-columns="2"] {--cols:2}
 [data-columns="3"] {--cols:3}
 [data-columns="4"] {--cols:4}
-@container (max-width:480px){[data-ui=grid]{grid-template-columns:1fr!important}}
+[data-ui=grid][data-min-width] {grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--cell-min)),1fr))!important}
+[data-ui=row][data-min-width] > * {flex:1 1 min(100%,var(--cell-min));max-width:100%}
+[data-ui=row][data-min-width] {flex-wrap:wrap!important}
+@container (max-width:480px){[data-ui=grid]:not([data-min-width]){grid-template-columns:1fr!important}}
+[data-control] {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+[data-control] :is(input,select,button) {font:inherit;color:inherit;accent-color:var(--info);max-width:100%}
+[data-control] input[type=range] {flex:1 1 120px}
+[data-control] :is(button,select,input[type=number]) {border:1px solid var(--edge);border-radius:8px;background:transparent;padding:5px 10px}
+[data-control] button {cursor:pointer}
+[data-control] button[aria-pressed=true] {background:var(--info);color:var(--paper,#fff)}
+[data-control] output,[data-calc] {font-variant-numeric:tabular-nums}
+[data-show][hidden] {display:none!important}
+::slotted(.render-shell),::slotted(.svg-card) {margin:0;max-width:100%}
 [data-gap="0"] {gap:0px} [data-padding="0"] {padding:0px}
 [data-gap="1"] {gap:4px} [data-padding="1"] {padding:4px}
 [data-gap="2"] {gap:8px} [data-padding="2"] {padding:8px}

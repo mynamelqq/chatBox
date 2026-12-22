@@ -86,6 +86,44 @@ function validValue(name, value) {
 
 // Only serialize a new, detached SVG with explicitly permitted attributes.
 // No DOM nodes from the parsed document are inserted into the chat page.
+// Only opted-in diagram nodes receive defaults. Work on sanitized SVG elements.
+function styleNode(group, kind) {
+  const colors = new Map([["neutral","#888888"],["normal","#64748b"],["focus","#0d9488"]]);
+  if (!colors.has(kind)) return;
+  const labels = [...group.children].filter(el=>el.localName === "text");
+  if (!labels.length) return;
+  const rect = group.querySelector(":scope > rect");
+  if (!rect) return;
+  const preset = (el, key, value) => {
+    if (!el.hasAttribute(key)) el.setAttribute(key,String(value));
+  };
+  const width = Math.max(...labels.map((el,i)=>Array.from(el.textContent).length * (i ? 11 : 13))) + 16;
+  preset(rect,"width",width);
+  preset(rect,"height",labels.length === 1 ? 38 : 20 + 16*labels.length);
+  if (!rect.hasAttribute("ry")) preset(rect,"rx",7);
+  const ink = rect.closest("[stroke]")?.getAttribute("stroke") || colors.get(kind);
+  preset(rect,"stroke",ink);
+  if (!rect.closest("[stroke-width]")) preset(rect,"stroke-width",1);
+  if (!rect.hasAttribute("fill")) {
+    rect.setAttribute("fill",ink);
+    if (!rect.closest("[fill-opacity]")) preset(rect,"fill-opacity",0.1);
+  }
+  const center = (pos,size) => Number(rect.getAttribute(pos)) + Number(rect.getAttribute(size))/2;
+  const x = center("x","width"), y = center("y","height");
+  labels.forEach((el,i)=>{
+    if (!el.closest("[font-size]")) preset(el,"font-size",i ? 11 : 13);
+    if (!el.closest("[font-weight]")) preset(el,"font-weight",i ? 400 : 600);
+    if (Number.isFinite(x) && !el.hasAttribute("x")) {
+      preset(el,"x",x);
+      if (!el.closest("[text-anchor]")) preset(el,"text-anchor","middle");
+    }
+    if (Number.isFinite(y) && !el.hasAttribute("y")) {
+      preset(el,"y",y + (i-(labels.length-1)/2)*16);
+      preset(el,"dominant-baseline","middle");
+    }
+  });
+}
+
 export function validateSvg(source) {
   check(source.length <= MAX_SOURCE, "图解超过长度限制");
   check(!/<!(?!--)|<\?/.test(source), "图解不允许文档声明或处理指令");
@@ -150,6 +188,7 @@ export function validateSvg(source) {
       const copy = doc.createElementNS(NS, child.nodeName);
       if (visit(child, copy, depth + 1, inMarker || tag === "marker") !== false) output.append(copy);
     }
+    if (tag === "g" && !inMarker && node.hasAttribute("data-node")) styleNode(output,node.getAttribute("data-node"));
   }
   const svg = doc.documentElement;
   visit(root, svg, 0, false);

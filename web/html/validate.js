@@ -1,4 +1,5 @@
 import { html } from "../render/catalog.js";
+import { keyword, unwrap } from "../render/normalize.js";
 import { check, parse } from "./parse.js";
 import { inlineStyle, styleSheet } from "./styles.js";
 
@@ -29,6 +30,12 @@ function readFragment(source) {
 }
 
 function attribute(name, key, value, attrs) {
+  if (key === "data-min-width" && /^\d{2,3}$/.test(value) && +value >= html.minWidth[0] && +value <= html.minWidth[1]) return value;
+  if (key === "data-visual-ref" && /^[A-Za-z_][\w.-]{0,63}$/.test(value)) return value;
+  if (key === "data-key" && /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(value)) return value;
+  if (key === "data-show" && /^[a-zA-Z][a-zA-Z0-9_]{0,31}=-?\d+$/.test(value)) return value;
+  if (has("data-control data-options data-value data-min data-max data-step data-calc",key) &&
+      value.length <= 180) return value;
   if (Object.hasOwn(html.attributes, key)) {
     if (!has(html.attributes[key], value)) return;
     if (key === "data-name" && attrs["data-ui"] !== "icon") return;
@@ -50,7 +57,8 @@ function attribute(name, key, value, attrs) {
 }
 
 export function layout(source, partial) {
-  const nodes = partial ? parse(source, html.limits, true) : readFragment(source);
+  check(source.length <= html.limits.bytes);
+  const nodes = partial ? parse(source, html.limits, true) : readFragment(unwrap(source, "html"));
   const styles = [];
   function build(node) {
     if (typeof node === "string") return document.createTextNode(node);
@@ -68,10 +76,21 @@ export function layout(source, partial) {
       return fragment;
     }
     const element = document.createElement(name);
+    // Canonicalize enumerated component attributes before cross-field checks.
+    for (const key of Object.keys(attrs)) {
+      if (!Object.hasOwn(html.attributes, key)) continue;
+      const normalized = keyword(attrs[key]).replace(/_/g, "-");
+      if (has(html.attributes[key], normalized)) attrs[key] = normalized;
+    }
+    if (name === "progress" && !attrs.max && /^\d+(?:\.\d+)?%$/.test(attrs.value?.trim())) {
+      attrs.max = "100";
+      attrs.value = attrs.value.trim().slice(0,-1);
+    }
     for (const [key, raw] of Object.entries(attrs)) {
       const value = attribute(name,key,raw,attrs);
       if (value) element.setAttribute(key,value);
     }
+    if (element.dataset.minWidth) element.style.setProperty("--cell-min",element.dataset.minWidth+"px");
     if (name === "progress") {
       const max = Number(attrs.max ?? 1), value = Number(attrs.value);
       if (Number.isFinite(max) && max > 0 && attrs.value?.trim() && value >= 0 && value <= max) {
@@ -88,6 +107,6 @@ export function layout(source, partial) {
   fragment.append(...nodes.map(build).filter(Boolean));
   const result = [...fragment.childNodes].filter(node=>node.nodeType !== Node.TEXT_NODE || node.data.trim());
   check(partial || result.some(node=>node.textContent.trim() || node.hasChildNodes() ||
-    node.matches?.("progress,hr,[data-ui=icon],[data-ui=divider],[data-ui=arrow]")));
+    node.matches?.("progress,hr,[data-control],[data-visual-ref],[data-ui=icon],[data-ui=divider],[data-ui=arrow]")));
   return { sheet:styles.length ? styleSheet(styles.join("\n")) : null, nodes:result };
 }

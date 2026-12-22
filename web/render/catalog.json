@@ -10,6 +10,17 @@
     "example": {"type":"line","title":"月销量","labels":["一月","二月"],"series":[{"name":"销量","data":[20,35]}]}
   },
   "html": {
+    "controls": {
+      "slider": "range", "number": "range", "stepper": "range",
+      "select": "options", "segmented": "options", "checkbox": "flag", "reset": "action"
+    },
+    "range": {"min":0,"max":100,"step":1},
+    "minWidth": [64,640],
+    "bindings": {
+      "data-calc": "数字、变量、+-*/、括号、round",
+      "data-show": "变量=整数",
+      "data-visual-ref": "前文图片组/图表JSON顶层或SVG根id，或image-1/chart-1/svg-1，各一次"
+    },
     "tags": "main section article header footer aside nav address figure figcaption blockquote dl dt dd time b i u s mark sub sup kbd samp abbr cite q del ins caption tfoot wbr div span p strong em small code pre h1 h2 h3 h4 h5 h6 ul ol li table thead tbody tr th td progress br hr",
     "attributes": {
       "data-ui": "card box row column grid text heading caption code badge stat progress divider spacer icon arrow timeline steps checklist callout facts bars comparison pros-cons metric quote source tree diff rating accordion tabs",
@@ -33,6 +44,12 @@
     "example": "<div data-ui=\"card\"><strong>核心链路</strong><progress data-ui=\"progress\" value=\"80\" max=\"100\"></progress><span data-ui=\"caption\">已完成 80%</span></div>"
   },
   "app": {
+    "tailwindClasses": [
+      "flex", "grid", "block", "hidden", "flex-col", "flex-wrap", "items-center",
+      "justify-between", "justify-center", "grid-cols-2", "grid-cols-3",
+      "gap-2", "gap-4", "p-2", "p-4", "mt-2", "mb-2", "w-full",
+      "rounded", "rounded-lg", "text-sm", "text-lg", "text-center", "font-bold", "font-semibold"
+    ],
     "utilities": {
       "ui-stack": "纵向分组",
       "ui-row": "可换行横排",

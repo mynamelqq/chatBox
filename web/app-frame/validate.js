@@ -1,4 +1,5 @@
 import { app, html } from "../render/catalog.js";
+import { keyword, unwrap } from "../render/normalize.js";
 import { check, parse } from "../html/parse.js";
 import { inlineStyle, styleSheet } from "../html/styles.js";
 import { has } from "../html/validate.js";
@@ -48,12 +49,20 @@ function presentation(attrs, root = false) {
 // Reconstruct a new document body from inert tokens. Never interpolate
 // unvalidated head markup, URL attributes or arbitrary script attributes.
 export async function validateApp(source, preview = false) {
-  const roots = parse(source.trim().replace(/^<!doctype\s+html>/i, ""), app.limits, preview, preview);
-  const root = roots[0];
-  check(roots.length === 1 && root?.name === "html");
-  const libs = (root.attrs["data-libs"] || "").split(/\s+/).filter(Boolean);
-  check(new Set(libs).size === libs.length && libs.every(key => Object.hasOwn(app.libs, key)));
+  check(source.length <= app.limits.bytes);
+  const text = preview ? source : unwrap(source, "html");
+  const roots = parse(text.trim().replace(/^<!doctype\s+html>/i, ""), app.limits, preview, preview);
+  // Supply optional document containers only around already parsed tokens.
+  // Scripts must still be complete, top-level and pass the syntax check.
+  const root = roots.length === 1 && roots[0].name === "html" ? roots[0] : {attrs:{}, children:roots};
+  const libs = [...new Set(keyword(root.attrs["data-libs"] || "").split(/[\s,]+/).filter(Boolean))];
+  if (!libs.every(key => Object.hasOwn(app.libs, key))) throw new AppFormatError("应用引用了未安装的依赖库");
   const sections = root.children.filter(visible);
+  if (!sections.some(node => node.name === "body")) {
+    const start = sections[0]?.name === "head" ? 1 : 0;
+    const children = start ? root.children.slice(root.children.indexOf(sections[0])+1) : root.children;
+    sections.splice(start, sections.length, {name:"body", attrs:{}, children});
+  }
   const body = sections.pop();
   check(body?.name === "body" && sections.length <= 1);
   const styles = [], scripts = [];
@@ -83,11 +92,17 @@ export async function validateApp(source, preview = false) {
     }
     check(!has("head html title body", name));
     if (name === "script") {
-      check(top && !Object.keys(attrs).length && !/<\/script|<!--/i.test(children[0]));
+      const classic = Object.keys(attrs).every(key => key === "type" &&
+        ["","text/javascript","application/javascript"].includes(keyword(attrs.type)));
+      if (!top || !classic || /<\/script|<!--/i.test(children[0]))
+        throw new AppFormatError("仅支持正文顶层的内联普通脚本");
       if (!preview) scripts.push(children[0]);
       return "";
     }
-    if (name === "input") check(has(app.inputTypes, attrs.type || "text"));
+    if (name === "input") {
+      attrs.type = keyword(attrs.type || "text");
+      if (!has(app.inputTypes, attrs.type)) throw new AppFormatError("应用不支持该输入框类型");
+    }
     let start = "<" + name;
     for (let [key, value] of Object.entries(attrs)) {
       if (key === "inputmode") {
@@ -112,7 +127,8 @@ export async function validateApp(source, preview = false) {
   const shell = { htmlAttrs:presentation(root.attrs, true), bodyAttrs:presentation(body.attrs),
     wide: libs.includes("echarts") || /<canvas\b/i.test(markup) };
   if (preview) return { ...shell, markup, libs: libs.filter(name => name !== "echarts" && name !== "three"), scripts: [], styles };
-  check(scripts.length > 0 && scripts.length <= 12);
+  if (!scripts.length) throw new AppFormatError("应用缺少完整脚本，静态内容请使用 html-render");
+  check(scripts.length <= 12);
   const acorn = await import("../vendor/acorn.js");
   for (const code of scripts) acorn.parse(code, { ecmaVersion: 2022 });
   return { ...shell, markup, libs, scripts, styles };

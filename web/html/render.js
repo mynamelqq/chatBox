@@ -1,5 +1,6 @@
 import { app } from "../render/catalog.js";
 import { layout } from "./validate.js";
+import { controls } from "./controls.js";
 import { dependency } from "../app-frame/dependencies.js";
 import { createLoadingState } from "../render/loading.js";
 
@@ -77,6 +78,32 @@ export function createLayout(resize) {
   element.className = "layout-card";
   const root = element.attachShadow({ mode: "open" });
   const status = createLoadingState(element);
+  const restore = [];
+  function release() { while (restore.length) restore.pop()(); }
+  function compose(visuals) {
+    for (const target of root.querySelectorAll("[data-visual-ref]")) {
+      const id = target.dataset.visualRef;
+      const node = visuals?.get(id);
+      if (!node || node.hidden || node.visualAnchor || node.parentElement !== element.parentElement?.parentElement) {
+        if (!target.textContent.trim()) target.textContent = "未找到可用的图示 " + id;
+        continue;
+      }
+      const anchor = document.createElement("div");
+      Object.assign(anchor,{hidden:true,renderer:node.renderer,blockKind:node.blockKind,blockStart:node.blockStart});
+      node.visualAnchor = anchor;
+      node.replaceWith(anchor);
+      const slot = document.createElement("slot");
+      node.slot = slot.name = id;
+      target.replaceChildren(slot);
+      element.append(node);
+      restore.push(()=>{
+        delete node.visualAnchor;
+        node.removeAttribute("slot");
+        if (anchor.parentNode) anchor.replaceWith(node);
+        else node.remove();
+      });
+    }
+  }
   let latest, timer, destroyed = false;
   async function flush() {
     timer = null;
@@ -94,14 +121,18 @@ export function createLayout(resize) {
       }
       if (destroyed || latest !== block) return;
       root.adoptedStyleSheets = result.sheet ? [...sheets, result.sheet] : sheets;
+      release();
       reconcile(root, result.nodes);
       if (partial) status.begin("正在排版 · 预览未完成");
       else {
         enhance(root);
+        controls(root,resize);
+        compose(block.visuals);
         status.end();
       }
     } catch {
       if (destroyed || latest !== block || partial) return;
+      release();
       status.end();
       root.adoptedStyleSheets = [];
       element.style.overflowWrap = "anywhere";
@@ -118,7 +149,7 @@ export function createLayout(resize) {
       if (!root.hasChildNodes()) status.begin("正在排版");
       timer ??= setTimeout(flush, 120);
     } else { clearTimeout(timer); status.begin("正在完成排版"); flush(); }
-  }, destroy() { destroyed = true; clearTimeout(timer); status.end(); } };
+  }, destroy() { destroyed = true; release(); clearTimeout(timer); status.end(); } };
 }
 
 function reconcile(parent, children) {

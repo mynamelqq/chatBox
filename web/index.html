@@ -9,7 +9,7 @@
     <title>留白 · AI 对话</title>
     <link rel="stylesheet" href="/static/style.css?v=visual-19" />
     <script defer src="/static/vendor/markdown-it.min.js"></script>
-    <script type="module" src="/static/app.js?v=visual-18"></script>
+    <script type="module" src="/static/app.js?v=visual-21"></script>
   </head>
   <body>
     <main class="app-shell home">
@@ -91,6 +91,12 @@
         <input id="model-name" class="field-control" type="text" placeholder="模型名称" />
         <label class="field-label" for="api-key">API Key</label>
         <input id="api-key" class="field-control" type="password" autocomplete="new-password" placeholder="留空则保持当前 Key" />
+        <label class="field-label" for="visual-mode">视觉提示词</label>
+        <select id="visual-mode" class="field-control">
+          <option value="compact">精简 · 日常聊天</option>
+          <option value="full">完整 · 综合图文</option>
+          <option value="specialized">专项 · 应用、三维与图表</option>
+        </select>
         <div class="thinking-label"><label>思考强度</label><output id="thinking-value">medium</output></div>
         <div id="thinking-level" class="thinking-options" role="group" aria-label="思考强度">
           <button type="button" data-level="low">低</button>

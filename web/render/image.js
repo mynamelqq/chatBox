@@ -1,24 +1,27 @@
 import { createLoadingState } from "./loading.js";
+import { asList, keyword, numeric, readData } from "./normalize.js";
 
 const layouts = new Set(["single", "list", "grid", "row", "hero", "masonry", "carousel"]);
 
 export function prepareGallery(source, searches, cached) {
   let data = cached?.data;
   if (!data) {
-    try { data = JSON.parse(source); } catch { return null; }
+    if (source.length > 131072) return null;
+    try { data = readData(source); } catch { return null; }
   }
-  const items = data?.items === undefined ? [data] : data.items;
+  const items = asList(data?.items === undefined ? data : data.items);
   if (!Array.isArray(items) || !items.length || items.length > 6) return null;
-  let layout = data?.layout ?? (items.length === 1 ? "list" : "grid");
+  let layout = keyword(data?.layout) ?? (items.length === 1 ? "list" : "grid");
   if (!layouts.has(layout)) return null;
   if (layout === "single" && items.length > 1) layout = "grid";
   const entries = [];
   for (const item of items) {
     const query = typeof item?.query === "string" ? item.query.trim() : "";
-    const count = item?.count === undefined ? 5 : item.count;
-    if (!query || Array.from(query).length > 160 || !["web", "stock"].includes(item.type) ||
+    const count = numeric(item?.count ?? data?.count ?? 5);
+    const type = keyword(item?.type ?? data?.type);
+    if (!query || Array.from(query).length > 160 || !["web", "stock"].includes(type) ||
         !Number.isInteger(count) || count < 1 || count > 10) return null;
-    entries.push({item, params:{query, type:item.type, count}});
+    entries.push({item, params:{query, type, count}});
   }
   for (const [i, entry] of entries.entries()) {
     const key = JSON.stringify(entry.params);

@@ -38,14 +38,11 @@ def image_rule(fence):
     enabled = [k for k in KEYS if os.getenv(KEYS[k], "").strip()]
     if not enabled:
         return f"{fence} 未启用，禁止生成。"
-    return (f"{fence}：真实照片有助于识别、比较或选择时主动使用。每组一个 JSON 围栏，组内图片不可拆成多个围栏。"
-            f'示例 {{"layout":"row","items":[{{"query":"ocean","type":"{enabled[0]}"}},{{"query":"forest","type":"{enabled[0]}"}}]}}。'
-            "每组1至6张，全回答最多6种不同搜索，演示多种布局时复用相同搜索。"
-            "按意图选 layout：single 单张大图，row 双图或三图并排，grid 网格（4张为四宫格），hero 左侧竖版主图配右侧上下两张横图，说明写在围栏下方，"
-            "masonry 瀑布流，carousel 横向滑动，list 左图右文。图片项为"
-            '{"query":"公开检索词","type":"' + enabled[0] + '","count":5,"title":"名称","subtitle":"副标题","description":"说明"}。'
-            "自行指定 type，仅可用 " + "，".join(k + " 用于" + choices[k] for k in enabled) +
-            "。query 最多 160 字，不含隐私或网址。count 为候选数 1-10，展示一张。后三个文字字段可省。图片仅供参考，勿声称已核实商品或价格。")
+    return (f'{fence}：每组一个 JSON {{"layout":"single","items":[{{"query":"ocean","type":"{enabled[0]}"}}]}}。'
+            "组内1–6项，全篇最多6种搜索，可复用。single 大图，row 并排，grid 网格，hero 左主右双图（说明另写），"
+            "masonry 瀑布流，carousel 横滑，list 左图右文。type 仅 " +
+            "，".join(k + " 用于" + choices[k] for k in enabled) +
+            "。query ≤160字，禁隐私和网址。每项可加 title、subtitle、description、count（候选1–10选一）。图片不证明商品或价格。")
 
 
 def https_host(url):

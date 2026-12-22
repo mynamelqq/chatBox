@@ -29,7 +29,11 @@ module.exports = async function testP1(page) {
     await page.mouse.up();
     assert.notDeepEqual(await canvas.screenshot(),before,"rotation must repaint the scene");
     await frame.locator("input").fill("1.5");
-    await frame.locator("button").click();
+    await frame.getByRole("button",{name:"正视"}).click();
+    const front = await canvas.screenshot();
+    await frame.getByRole("button",{name:"俯视"}).click();
+    assert.notDeepEqual(await canvas.screenshot(),front);
+    await frame.getByRole("button",{name:"复位"}).click();
     assert.equal(await frame.locator("input").inputValue(),"1");
     assert.ok(await canvas.evaluate(el=>el.width>0 && el.height>=350));
   } else assert.match(await frame.locator("main").textContent(), /WebGL/);

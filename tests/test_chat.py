@@ -62,9 +62,15 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         s = self.app
         catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
         prompt = s.visual_instructions(catalog)
-        for fence in catalog["fences"].values():
-            self.assertIn(fence, s.BASE_PROMPT)
-        self.assertLess(len(s.BASE_PROMPT), len(prompt) // 3)
+        for kind, fence in catalog["fences"].items():
+            if kind != "three":
+                self.assertIn(fence, s.BASE_PROMPT)
+        self.assertIn("three-render", s.REPAIR_PROMPTS["three"])
+        # Independent budgets so shortening the full contract cannot penalize compact mode.
+        for mode, limit in {"compact": 2000, "full": 5300, "specialized": 4300}.items():
+            self.assertLess(len(s.CHAT_CONTRACTS[mode]), limit)
+            for name in (*catalog["html"]["controls"], *catalog["html"]["bindings"]):
+                self.assertIn(name, s.CHAT_CONTRACTS[mode])
         for value in [*catalog["fences"].values(), *catalog["html"]["attributes"].values(),
                       *catalog["app"]["libs"], *catalog["app"]["theme"], *catalog["app"]["utilities"],
                       catalog["html"]["example"], catalog["app"]["example"]]:
@@ -110,6 +116,34 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 for invalid in ({"type": "unknown"}, {"count": 11}, {"query": "  "}):
                     self.assertEqual((await api.post(path, json=body | invalid)).status_code, 422)
                 self.assertEqual(len(self.requests), 2)
+
+    async def test_visual_modes(self):
+        s = self.app
+        for key in s.SVG_COMPACT_KEYS:
+            for prompt in [*s.CHAT_CONTRACTS.values(), s.REPAIR_PROMPTS["svg"]]:
+                self.assertIn(s.SVG_RULES[key], prompt)
+        for mode in ("compact", "specialized", "full"):
+            saved = await s.update_settings(s.SettingsUpdate(visual_mode=mode, provider_format="openai",
+                base_url=s.runtime_settings["base_url"], model=s.runtime_settings["model"]))
+            self.assertEqual(saved.visual_mode, mode)
+            with s.db_connection() as db:
+                self.assertEqual(db.execute("SELECT value FROM settings WHERE key='visual_mode'").fetchone()[0],mode)
+            await self.send("同一问题")
+            prompt = json.loads(self.requests[-1].content)["messages"][0]["content"]
+            self.assertEqual(prompt, s.CHAT_CONTRACTS[mode])
+            self.assertEqual("three-render" in prompt, mode == "specialized")
+            self.assertEqual("three" in prompt.lower(), mode == "specialized")
+            self.assertEqual("工具类 flex" in prompt, mode != "compact")
+            self.assertEqual(s.SVG_CONTRACT in prompt, mode == "full")
+
+    def test_visual_id_survives_repair(self):
+        for kind, old, new in [
+            ("chart", '{"id":"usage"}', '{"series":[{"data":[1]}]}'),
+            ("image", '{"id":"usage"}', '{"type":"web","query":"ocean"}'),
+            ("svg", '<svg id="usage"></svg>', '<svg viewBox="0 0 10 10"></svg>'),
+        ]:
+            result = self.app.repaired_answer(old, (0,len(old),old), kind, f"~~~{kind}-render\n{new}\n~~~")
+            self.assertIn('"usage"', result)
 
     def test_visual_catalog_fallback(self):
         for invalid in ("", "null", '{"fences":{}}'):
@@ -314,8 +348,10 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("svg-render", instruction)
             self.assertEqual(instruction, self.app.BASE_PROMPT)
             instruction = self.app.REPAIR_PROMPTS["svg"]
-            for token in ('0 0 340 270', 'fill-opacity="0.09"', 'font-size="13"', '开放式箭头', '*一句简短图注*'):
+            for token in ('0 0 340 270', 'data-node="focus"', '*一句简短图注*'):
                 self.assertIn(token, instruction)
+            self.assertNotIn("fill-opacity=", instruction)
+            self.assertNotIn("font-size=", instruction)
 
     async def test_context_window_preserves_turns_and_storage(self):
         await self.send("old")

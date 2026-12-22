@@ -1,5 +1,6 @@
 import { messageText, splitMarkdown } from "./render/protocol.js";
-import { createRenderer, prepareGallery } from "./render/registry.js?v=svg-8";
+import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-20";
+import { readData } from "./render/normalize.js";
 import { renderProse } from "./render/markdown.js";
 
 let sessions = [];
@@ -197,6 +198,7 @@ function applySettings(settings) {
   baseUrl.value = settings.base_url;
   modelName.value = settings.model;
   selectThinkingLevel(settings.thinking_level);
+  document.querySelector("#visual-mode").value = settings.visual_mode || "compact";
   apiKey.value = "";
   apiKey.placeholder = `当前 Key：${settings.api_key_masked}；留空则保持`;
 }
@@ -304,6 +306,7 @@ async function saveRuntimeSettings() {
         model: modelName.value.trim(),
         api_key: apiKey.value,
         thinking_level: thinkingValue.value,
+        visual_mode: document.querySelector("#visual-mode").value,
       }),
     });
     applySettings(settings);
@@ -482,6 +485,26 @@ function onDiagramResize(app) {
   }
 }
 
+function registerVisual(visuals, block, ordinal, node) {
+  visuals.set(block.kind+"-"+ordinal, node);
+  if (block.phase !== "final") return;
+  if (block.visualId === undefined) {
+    block.visualId = null;
+    try {
+      let id;
+      if (block.kind === "svg") {
+        const tag = /^\s*<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/.exec(block.source)?.[0];
+        id = tag?.match(/\sid\s*=\s*["']([A-Za-z_][\w.-]{0,63})["']/)?.[1];
+      } else if (block.source.length <= 131072) {
+        id = (block.gallery?.data ?? readData(block.source))?.id;
+      }
+      if (typeof id === "string" && /^[A-Za-z_][\w.-]{0,63}$/.test(id) &&
+          !/^(image|chart|svg)-\d+$/.test(id)) block.visualId = id;
+    } catch { /* Invalid source is diagnosed by the original renderer. */ }
+  }
+  if (block.visualId && !visuals.has(block.visualId)) visuals.set(block.visualId,node);
+}
+
 function renderMarkdown(content, markdown, streaming, allowApp = true) {
   // A closed fence followed by a newline cannot change as tokens arrive.
   // Revisit the last SVG until its optional caption can be resolved.
@@ -499,11 +522,19 @@ function renderMarkdown(content, markdown, streaming, allowApp = true) {
   } else content.parsedPrefix = null;
   // Keep completed cards mounted while the trailing Markdown keeps changing.
   const imageQueries = new Map();
+  const visuals = new Map(), counts = new Map();
   blocks.forEach((block, index) => {
+    const previous = content.children[index];
+    const visual = ["svg","image","chart"].includes(block.kind);
+    const ordinal = (counts.get(block.kind) || 0) + 1;
+    if (visual) counts.set(block.kind, ordinal);
     if (block.kind === "image" && block.phase === "final") {
       block.gallery = prepareGallery(block.source, imageQueries, block.gallery);
     }
-    if (offset && index < cached.blocks.length && streaming) return;
+    if (offset && index < cached.blocks.length && streaming) {
+      if (visual) registerVisual(visuals,block,ordinal,previous);
+      return;
+    }
     let node = content.children[index];
     if (node?.blockKind !== block.kind || node.blockStart !== block.start) {
       const renderer = createRenderer(block.kind, onDiagramResize);
@@ -517,7 +548,9 @@ function renderMarkdown(content, markdown, streaming, allowApp = true) {
       } else content.append(next);
       node = next;
     }
-    if (node.renderer) node.renderer.update({ ...block, allowApp, streaming });
+    if (visual) registerVisual(visuals,block,ordinal,node);
+    if (node.renderer) node.renderer.update({ ...block, allowApp, streaming,
+      visuals:block.kind === "html" ? new Map(visuals) : undefined });
     else if (node.blockSource !== block.source) {
       if (block.kind === "prose") renderProse(node, block.source, onDiagramResize);
       else node.textContent = "组件暂时不可用";
@@ -1216,7 +1249,8 @@ messageList.addEventListener("render-failure", event => {
       action.textContent = "请稍后重试";
       return;
     }
-    const blockIndex = Array.from(node.parentElement.children).indexOf(node);
+    const original = node.visualAnchor || node;
+    const blockIndex = Array.from(original.parentElement.children).indexOf(original);
     const repair = {kind:node.blockKind, reason,
       start:Array.from(message.content.slice(0,node.blockStart)).length};
     action.disabled = true;

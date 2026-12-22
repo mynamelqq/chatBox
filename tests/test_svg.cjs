@@ -46,6 +46,18 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
       if (!rejected) throw Error("Unexpectedly accepted " + source.slice(0, 100));
     }
     validateSvg('<svg width="100" height="100"><rect width="60" height="40"/></svg>');
+    const nodes = validateSvg('<svg viewBox="0 0 340 150"><g data-node="focus"><rect x="10" y="4" width="120"/>' +
+      '<text>标题</text><text>说明</text></g><g data-node="normal"><rect rx="0" fill="red"/><text font-size="18">测试</text></g>' +
+      '<rect width="8" height="9"/></svg>');
+    const [a,b,c] = nodes.querySelectorAll("rect");
+    const [label,note,custom] = nodes.querySelectorAll("text");
+    if (a.getAttribute("height") !== "52" || a.getAttribute("rx") !== "7" ||
+        a.getAttribute("stroke") !== "#0d9488" || a.getAttribute("fill-opacity") !== "0.1" ||
+        label.getAttribute("x") !== "70" || label.getAttribute("font-size") !== "13" ||
+        note.getAttribute("font-size") !== "11" || custom.getAttribute("font-size") !== "18" ||
+        b.getAttribute("width") !== "42" || b.getAttribute("height") !== "38" ||
+        b.getAttribute("rx") !== "0" || b.hasAttribute("fill-opacity") || c.hasAttribute("rx"))
+      throw Error("SVG node defaults or explicit overrides failed");
     const cleaned = validateSvg('<svg viewBox="0 0 100 50" aria-label="test" focusable="false">' +
       '<g class="label" data-source="model" style="fill: #333; font-size: 12px">' +
       '<text x="1" y="12">A & B &amp; C</text></g></svg>');

@@ -26,6 +26,40 @@ module.exports = async function testVisual(page) {
     const {createLayout} = await import("/static/html/render.js");
     const {layout} = await import("/static/html/validate.js");
     const {validateApp} = await import("/static/app-frame/validate.js");
+    const {readData} = await import("/static/render/normalize.js");
+    const {parseChart} = await import("/static/render/chart.js");
+    const {parseScene} = await import("/static/render/three.js");
+    const {prepareGallery} = await import("/static/render/image.js");
+    const label = "https://example.invalid/a,] // text /* keep */";
+    const chart = parseChart("~~~json\n{type:' BAR ', /* test */ categories:[2024,2025,], " +
+      "series:{name:'"+label+"', data:['2.5',3,]},}\n~~~");
+    if (chart.option.series[0].name !== label || chart.option.series[0].data[0] !== 2.5 ||
+        chart.option.xAxis.data[0] !== "2024") throw Error("chart normalization");
+    const scene = parseScene("{objects:{shape:' BOX ', color:'#abc', position:{x:'2',y:0,z:1},scale:2}}");
+    if (scene.objects[0].color !== "#aabbcc" || scene.objects[0].scale[1] !== 2 ||
+        scene.objects[0].position[0] !== 2) throw Error("scene normalization");
+    const gallery = prepareGallery("{layout:' ROW ',type:'Stock',count:'3',items:[{query:'sky'},{query:'sea'},]}",new Map());
+    if (gallery.layout !== "row" || gallery.entries[0].params.count !== 3 ||
+        gallery.entries[1].params.type !== "stock") throw Error("image normalization");
+    const recoveredApp = await validateApp('~~~html\n<body><input type="NUMBER">' +
+      '<script type="text/javascript">const n = 1;</script></body>\n~~~');
+    if (recoveredApp.scripts[0] !== "const n = 1;" || !recoveredApp.markup.includes('type="number"'))
+      throw Error("app normalization");
+    const progress = layout('~~~html\n<progress data-ui=" PROGRESS " value="35%"></progress>\n~~~',false);
+    if (progress.nodes.length !== 1 || progress.nodes[0].value !== 35 || progress.nodes[0].max !== 100 ||
+        progress.nodes[0].dataset.ui !== "progress") throw Error("card normalization");
+    for (const invalid of [
+      () => readData("{x:window.alert(1)}"), () => readData("{x: [1,2"),
+      () => parseChart("{type:'line', labels:['A','B'], data:[1]}"),
+      () => parseScene("{shape:'box', position:{x:0,y:1}}"),
+      () => validateApp('<div>test</div><script type="module">0</script>'),
+      () => validateApp('<div>test</div><script src="bad.js"></script>'),
+      () => validateApp('<div>test</div><script>let x=1')
+    ]) {
+      let rejected = false;
+      try { await invalid(); } catch { rejected = true; }
+      if (!rejected) throw Error("unsafe normalization: " + invalid);
+    }
     const {html, app} = await import("/static/render/catalog.js");
     const {splitMarkdown} = await import("/static/render/protocol.js");
     if (splitMarkdown("\n\n~~~app-render\n" + app.example + "\n~~~", false)[0].kind !== "app")

@@ -57,19 +57,46 @@ PROFILE_DEFAULT_FORMAT: ProviderFormat = "openai"
 
 logger = logging.getLogger("uvicorn.error")
 
-SVG_CONTRACT = """每张图用独立的 ```svg-render 代码块，开头和结尾围栏各占一行。用户要看源码时用普通 ```svg。不要用图片模型或 Mermaid。
-根据内容安排布局，复杂图可拆分，保持文字清晰。
-画布透明，不画整张底色、外框、阴影或重复大标题。用 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 270" fill="currentColor"> 起笔，270 换成实际内容高度加底部留白。首个子元素用简短 title 描述图意。
-以宽 340 为基准，四周留 5–10，其他画布按比例调整。
-节点用圆角矩形 rx=7 或 8，描边宽 1，填充与描边同色，仅用 fill-opacity="0.09" 至 "0.12" 降低填充浓度。中性 #888888，常规分支 #64748b，重点分支 #0d9488。同类同色，避免大面积实色。
-文字用 fill="currentColor"、text-anchor="middle"，主标签 font-size="13" font-weight="600"，说明字号 10.5–11、字重 400。左右内边距至少 8，每行按汉字约一个字号估算。长文精简或分行，每行间距 16–18，并增高节点。单行框高约 38，双行 44–61，三行约 72。
-连线从边缘中点到目标边缘，优先水平或垂直折线。分支共用主干，避免交叉、穿框和压字。用 stroke="#999" stroke-width="1.5" fill="none"。有方向时用开放式箭头，如 <path d="M170 48 V61 M166 56 L170 61 L174 56" fill="none" stroke="#999" stroke-width="1.5"/>。
-按阅读顺序逐个输出完整 g 和连接线，及时闭合以便预览。检查每行文字在框内、箭头方向符合语义、最后一个节点未被裁切。转义 XML 中的 & 和 <，闭合 svg 和围栏。需要补充说明时，紧接围栏下一行写 *一句简短图注*，不要空行或重复图中文字。
-仅用 svg、title、desc、g、rect、circle、ellipse、line、path、polyline、polygon、text、tspan、defs、marker、linearGradient、radialGradient、stop。
-仅用原生展示属性。仅允许 url(#id) 引用已定义的图内渐变或 marker-end/marker-start 箭头。禁止 style、class、脚本、事件、动画、图片、外链、DTD 和 XML 声明。"""
+SVG_RULES = {
+    "canvas": '透明静态 <svg viewBox="0 0 340 270">，高度随内容调整，首项 title，无外框。',
+    "nodes": '流程可用 g[data-node=neutral|normal|focus]>rect+text+text?，指定矩形位置和宽度，自动框高、居中。其他图自由布局。',
+    "security": '禁脚本、事件、动画、图片、外链、style、class、文档声明。',
+    "format": '独立 ```svg-render 围栏，逐组闭合。原生展示属性，仅图内 url(#id)。',
+    "elements": 'svg title desc g rect circle ellipse line path polyline polygon text tspan defs marker linearGradient radialGradient stop',
+    "example": '<g data-node="focus"><rect x="8" y="8" width="120"/><text>标题</text><text>说明</text></g>',
+    "review": '箭头从边缘连接，避免交叉压字。XML 转义 & 和 <。可紧接围栏写 *一句简短图注*。',
+}
+SVG_COMPACT_KEYS = ("canvas", "nodes", "security")
+SVG_CONTRACT = "\n".join(SVG_RULES.values())
+SVG_INSTRUCTIONS = "svg-render " + SVG_CONTRACT
 
 
-SVG_INSTRUCTIONS = "在用户要求画图，或图解能明显帮助理解架构、数据流、结构和算法时，可在 Markdown 正文中插入静态 SVG。\n" + SVG_CONTRACT
+def html_signature(html, detailed=False):
+    attrs, controls = html["attributes"], html["controls"]
+
+    def names(kind):
+        return "|".join(k for k, v in controls.items() if v == kind)
+
+    lines = [
+        "HTML片段，禁脚本、事件、表单、外链、定位和@规则。",
+        "data-ui=" + attrs["data-ui"],
+        f'row/grid(data-min-width?:{html["minWidth"][0]}..{html["minWidth"][1]}) badge(data-color) icon(data-name) '
+        f'progress(value,max,data-variant?:{attrs["data-variant"].replace(" ","|")}) tabs/accordion>section>h3+内容',
+        'div[data-control]内写标签，data-key=唯一英文变量，data-value=初值。',
+        names("range") + "(" + ",".join(f"data-{k}={v}" for k,v in html["range"].items()) + ") "
+        + names("options") + '(data-options="甲|乙",从0编号) ' + names("flag") + '(0|1) ' + names("action") + '(无key)',
+        *[f"{k}={v}" for k,v in html["bindings"].items()],
+    ]
+    if detailed:
+        lines.extend([
+            "tags=" + html["tags"], "textOnly=" + html["textOnly"],
+            *(f"{k}={v}" for k,v in attrs.items() if k != "data-ui"),
+            "role=" + html["roles"],
+            "timeline/steps>li，checklist>li[data-state]，facts>dt+dd，bars>li>span+strong+progress，comparison/pros-cons>section",
+            f'局部样式，字号{html["fontSizePx"]}px，Grid每轴≤{html["maxGridTracks"]}轨，禁自定义变量。',
+            html["example"],
+        ])
+    return "\n".join(lines)
 
 
 def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
@@ -78,9 +105,7 @@ def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
     html, app = catalog["html"], catalog["app"]
     vendor = WEB_DIR / "vendor"
     rules = [
-        f"消息可视化规范 v{catalog['version']}。普通解释优先 Markdown，示例源码用普通 html/css/js/svg 围栏。",
-        "仅在有助于理解时穿插以下渲染块，围栏独占一行。无法满足限制时改用 Markdown，不跨消息续写应用。",
-        "图形和组件与正文共享阅读顺序。直接从用户关心的结果开始，已有标题不重复。外层透明、左对齐、宽度随正文，无页面级边距、品牌栏、整页边框、阴影或大面积底色。分组用留白或细分隔线，同一层级保持一致。强调色集中在关键数据和操作。",
+        "独立组件围栏，按阅读顺序闭合。适应容器宽度，信息不重复。",
     ]
     if "image" in fences:
         rules.append(image_rule(fences["image"]))
@@ -97,44 +122,23 @@ def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
         rules.extend([
             f"数据图优先用 ```{fences['chart']}，仅写 JSON，type 可选 " + " ".join(chart["types"]),
             "例 " + json.dumps(chart["example"], ensure_ascii=False),
+            "折线和柱图可设 unit、xTitle、yTitle，stacked 为布尔值。标题和单位使用简短文本。",
             "labels 为分类，series 各组 data 与分类等长。pie/donut/treemap 用一组非负数，gauge 用单个百分数，"
             "candlestick 每项 [开,收,低,高]。scatter 省略 labels，每项 [x,y]。heatmap 每组为一行。"
             "sankey 用一组，labels 为节点名，每项 [起点下标,终点下标,流量]，从0开始且无环。",
         ])
     if "html" in fences:
-        rules.extend([
-            f"静态卡片、对比、列表、进度用 ```{fences['html']}，直接写 HTML 片段。展示标签 " + html["tags"],
-            "优先预定义样式，布局容器可嵌套，逐个闭合子项。只含文本的 data-ui 为 " + html["textOnly"],
-            "tabs 与 accordion 直系子项用 <section><h3>标题</h3><p>详情</p></section>。comparison 与 pros-cons 每列一个 section。metric 用 strong 突出数值，diff 用 del 和 ins，rating 直接写星级文字。",
-            "。".join(f"{name} 可选 {values}" for name, values in html["attributes"].items()),
-            "icon 必须给 data-name，progress 用同名标签且 0≤value≤max，max>0。间距每级4px。属性值加引号。",
-            f"CSS Grid 行列分别最多 {html['maxGridTracks']} 条轨道。",
-            "progress 的 data-variant 支持 bar 和 ring。",
-            "时间线用 ol[data-ui=timeline]，编号步骤用 ol[data-ui=steps]，任务清单用 ul[data-ui=checklist]，每项用 li，任务项写 data-state=done 或 pending 和可见状态文字。提示用 aside[data-ui=callout] 配 data-color，详情用 dl[data-ui=facts] 交替放 dt、dd。",
-            "横向对比用 ul[data-ui=bars]，每个 li 依次放 span 标签、strong 数值和 progress，所有条使用相同 max，progress 加 aria-label。",
-            "可用 title、aria-label、class、style、id、aria-labelledby。role 可选 " + html["roles"] + "。progressbar 可用非负数 aria-valuemin、aria-valuemax、aria-valuenow。",
-            "可选 style 放最前，优先使用局部类、子元素和后代选择器，例如 .summary strong。不支持的样式会被忽略，关键信息要用可见文字表达。",
-            f"字号用 {html['fontSizePx'][0]}–{html['fontSizePx'][1]}px，支持小数。优先使用预定义布局和原生 progress，避免大段重复 CSS。",
-            "优先用预设组件、非负尺寸、标准颜色、渐变、Flex 和 Grid。仅支持展示样式。",
-            "禁止脚本、事件、表单、外链、@规则、定位或自定义变量。例 " + html["example"],
-        ])
+        rules.append(fences["html"] + " " + html_signature(html, detailed=True))
     if "app" in fences and (vendor / "acorn.js").is_file():
         rules.extend([
-            f"需要输入、计算或交互模拟时用 ```{fences['app']}。输出完整 HTML 文档，视觉上作为聊天正文中的内嵌组件，运行状态不保存。",
-            "直接呈现主要内容，已有说明无需重复。按需使用标题和分区，避免层层套卡。操作反馈靠近相关控件，频繁更新时保持布局稳定。",
-            "文字、节点和可交互结构优先用原生 HTML 配合 CSS Grid/Flex。密集绘制或连续动画可用 Canvas。静态矢量图另用 svg-render 围栏。",
-            "宿主已提供基础排版、按钮、输入框和下拉框样式。优先继承，按需用 var(--foreground) 等主题变量：" + " ".join(app["theme"]),
-            "默认沿用正文 14px、小标题 16px 的比例，重复排列的元素用紧凑间距，优先让主要内容和操作控件同时可见。",
-            "可选用内置 class，按需覆盖样式：" + "、".join(f"{key}（{value}）" for key, value in app["utilities"].items()),
-            "html 根仅可有 lang 和 data-libs。head 可省略，仅放 UTF-8 charset、title 和内嵌 style。",
-            "body 不带属性，使用展示标签及 " + app["tags"] + "。属性值加引号，显式闭合非空标签。",
-            "允许 class style title role data-* aria-* 及 " + app["attributes"] + "。input 类型 " + app["inputTypes"],
-            "input 和 textarea 可选 inputmode 值 " + app["inputModes"] + "。",
-            "为尽早显示预览，精简 head（尽量控制在 600 字符以内），尽早开始 body。按阅读顺序逐个闭合内容块。较长样式可在 body 内分段用 style 随分区输出。初始值及能确定的默认结果直接写在 HTML 中，避免整个界面依赖脚本生成。预览期只显示布局，文档和围栏完整后才启用交互。",
-            "随容器宽度调整布局，优先换行或重排，避免整体缩小文字或让用户横向滚动才能看清主要内容。",
-            "本地表单可用 form 和 submit 按钮，在 submit 监听器内 preventDefault 并更新页面。不要指定 action 或发起网络提交。",
-            "仅在 body 末尾直接放无属性 script，用原生 DOM 和 ES2022 绑定事件。禁止内联事件属性、网络、导航、外链、存储、嵌套页面和动态执行代码。",
-            "可在 html 的 data-libs 中用空格分隔所需本地库，不写资源路径。未列出的库不可用。",
+            fences["app"] + " 完整HTML。html[lang?,data-libs?]，库名空格分隔。head仅charset/title/style。"
+            "body无属性，按序闭合，预填初值。末尾无属性script，ES2022。表单阻止默认提交。",
+            "禁内联事件、网络、导航、外链、存储、嵌套页面、动态执行代码。",
+            "展示标签及 " + app["tags"],
+            "class style title role data-* aria-* " + app["attributes"],
+            "input.type=" + app["inputTypes"] + " inputmode=" + app["inputModes"],
+            "CSS变量 " + " ".join(app["theme"]),
+            "class " + " ".join(app["utilities"]),
         ])
         for name, (version, filename) in app["libs"].items():
             path = vendor / filename
@@ -143,7 +147,7 @@ def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
             if name == "three":
                 api = "三维场景用全局 THREE，使用本地几何体、灯光与透视相机，按容器设置画布尺寸；无外部资源或 OrbitControls"
             elif name == "tailwind":
-                api = "工具类 " + " ".join(line.split("{")[0].lstrip(".") for line in path.read_text().splitlines())
+                api = "工具类 " + " ".join(app["tailwindClasses"])
             elif name == "lucide":
                 api = "用 i 的 data-lucide 属性，名称 " + html["attributes"]["data-name"] + "，动态内容调用 lucide.createIcons()"
             else:
@@ -153,66 +157,67 @@ def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
     return "\n".join(rules)
 
 
-def conversation_prompt(catalog: dict) -> str:
+def conversation_prompt(catalog: dict, mode: str = "compact") -> str:
     """Advertise the same capabilities for every topic and language."""
     fences = catalog["fences"]
     rules = [
-        "根据用户目标、已有上下文和问题复杂度自主选择回答深度和表达方式，遵守用户指定的格式和详略。"
-        "简单问题直接回答。复杂问题先给关键结论，按读者理解或行动的顺序分层展开。"
-        "按需解释原因、适用条件和取舍，给出可执行的步骤及判断效果的方法。缺少背景时说明假设，不虚构用户环境。"
-        "用小标题区分不同思路。表格用于简短对照，详细操作和推理放到对应段落展开，避免把整篇回答塞入表格。",
-        "逐段判断哪种形式最能帮助理解。若读者需要在脑中还原位置、结构、过程或变化，主动在对应位置给出完整可渲染的图，"
-        "即使已有表格或用户没有要求配图。按表达目的选择示意图、实景图片、数据图或交互组件，"
-        "用简短文字点明看图要点，避免重复和装饰性配图。用户要求纯文字时不用组件。",
-        r"正文用 Markdown，公式用 \(...\) 或 \[...\]。每个组件用独立三反引号代码块，"
-        "首行紧跟下列类型名，末行单独闭合。展示源码用普通语言代码块。除平台图片搜索外只用本地资源。",
+        "遵守用户格式和详略要求，按目标、上下文和复杂度自主选择回答深度。简单问题直接答。复杂问题先给结论，"
+        "分节解释原因、条件、取舍、操作和验证方法。说明必要假设，不虚构环境。表格只做简短对照，细节在正文展开。",
+        "逐段判断视觉收益。若需在脑中还原位置、结构、过程或变化，即使已有表格或用户没要求绘图，也主动就地给出完整图解和简短看点。纯文字要求优先。",
+        "趋势用图表，结构用 SVG，实景用图片，组合和简单联动用 HTML，自定义逻辑用应用。"
+        "突出关键关系，同义元素颜色、字号、对齐一致。留白分组，避免套卡和重复标题。窄屏换行，控件有默认值、范围和即时反馈。难以绘制时保留文字。",
+        r"Markdown 正文，公式 \(...\) 或 \[...\]。每个组件独立三反引号围栏，首行标类型，末行闭合。源码用普通语言块。除图片搜索外只用本地资源。",
     ]
+    if mode != "specialized":
+        fences = {k:v for k,v in fences.items() if k != "three"}
+        app = catalog["app"]
+        catalog = {**catalog, "fences": fences, "app": {
+            **app, "libs": {k:v for k,v in app["libs"].items() if k != "three"}
+        }}
+    if mode == "full":
+        return "\n".join([*rules, visual_instructions(catalog)])
+    if mode == "specialized":
+        selected = {"app", "chart", "three"}
+        rules.append(visual_instructions(catalog, selected))
+        fences = {key: value for key, value in fences.items() if key not in selected}
     if "image" in fences:
         rules.append(image_rule(fences["image"]))
     if "svg" in fences:
-        rules.append(f"{fences['svg']}：示意图。用完整静态 <svg viewBox=\"0 0 340 270\">，高度按内容调整。"
-                     "首项 title，透明画布，不绘制整图底色和外框。坐标与尺寸用数字。用原生几何图形、path、text 和展示属性。用简洁标签、方向箭头或分阶段小图突出关系，"
-                     "文字清晰不重叠，禁止 style、class、脚本和外链。")
+        rules.append(f"{fences['svg']}：" + "".join(SVG_RULES[k] for k in SVG_COMPACT_KEYS))
     if "chart" in fences:
         chart = catalog["chart"]
-        rules.append(f"{fences['chart']}：定量关系用 JSON。类型 " + " ".join(chart["types"]) +
-                     "。例 " + json.dumps(chart["example"], ensure_ascii=False, separators=(",", ":")) +
-                     "。分类与数值等长。scatter 用 [x,y]，热力图每组一行，sankey 用 [源索引,目标索引,流量]，"
-                     "仪表盘用单个百分数，K线用 [开,收,低,高]。")
+        rules.append(fences["chart"] + " JSON {type,title?,labels?,series:[{name?,data:[]}]} type=" +
+                     "|".join(chart["types"]) + "。分类等长，散点[x,y]，热图每组一行，桑基[源索引,目标索引,流量]，仪表单百分数，K线[开,收,低,高]。线柱可加unit,xTitle,yTitle,stacked。")
     if "html" in fences:
-        rules.append(f"{fences['html']}：结构化排版。静态 HTML 片段，无脚本、表单或外链。"
-                     "data-ui 可选 " + catalog["html"]["attributes"]["data-ui"] +
-                     "。tabs 和 accordion 的每项用 <section><h3>标题</h3><p>内容</p></section>。")
-    if "three" in fences:
-        three = catalog["three"]
-        rules.append(f"{fences['three']}：可旋转几何体。JSON 示例 " +
-                     json.dumps(three["example"], ensure_ascii=False, separators=(",", ":")) +
-                     "。shape 可选 " + " ".join(three["shapes"]) + "。scale 和 rotation 都是三元数组，旋转用弧度。")
+        rules.append(fences["html"] + " " + html_signature(catalog["html"]))
     if "app" in fences and (WEB_DIR / "vendor/acorn.js").is_file():
         libs = [name for name, (_, file) in catalog["app"]["libs"].items() if (WEB_DIR / "vendor" / file).is_file()]
-        rules.append(f"{fences['app']}：需要操作、计算或模拟时输出完整 HTML 文档。"
-                     "原生响应式布局，内嵌 style，body 末尾必须有无属性 script，用 ES2022 绑定事件。"
-                     "禁止内联事件、网络、导航、存储、嵌套页面。html 的 data-libs 可按需用空格列出 " +
-                     " ".join(libs) + "。三维库使用全局 THREE。")
+        rules.append(fences["app"] + " 完整HTML，内嵌style，body末尾无属性script。禁内联事件、网络、导航、存储、嵌套页面、动态执行。html[data-libs]空格选 " + " ".join(libs))
     return "\n".join(rules)
 
 
-def load_prompts() -> tuple[str, dict[str, str]]:
+def load_contracts() -> tuple[dict[str, str], dict[str, str]]:
     try:
         catalog = json.loads((WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
         if catalog.get("version") != 1 or not catalog.get("fences"):
             raise ValueError("组件清单缺失或版本不匹配")
         repairs = {
             kind: visual_instructions(catalog, {kind}) +
-            "\n只修复指定组件。返回一个相同类型的完整围栏，不添加解释，保留原意和数据。"
+            "\n只修复指定组件。返回一个相同类型的完整围栏，不添加解释，保留原意、数据和原有组件 id。"
             for kind in catalog["fences"]
         }
-        return conversation_prompt(catalog), repairs
+        return {mode: conversation_prompt(catalog, mode) for mode in ("compact", "full", "specialized")}, repairs
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return "使用 Markdown 回答。需要图解时遵循以下规范。\n" + SVG_INSTRUCTIONS, {}
+        return {"compact": "使用 Markdown 回答。需要图解时遵循以下规范。\n" + SVG_INSTRUCTIONS}, {}
 
 
-BASE_PROMPT, REPAIR_PROMPTS = load_prompts()
+def load_prompts():
+    contracts, repairs = load_contracts()
+    return contracts["compact"], repairs
+
+
+CHAT_CONTRACTS, REPAIR_PROMPTS = load_contracts()
+BASE_PROMPT = CHAT_CONTRACTS["compact"]
 
 
 def normalize_base_url(value: str) -> str:
@@ -492,8 +497,12 @@ class ComponentRepair(BaseModel):
     reason: str = Field(max_length=256)
 
 
+VisualMode = Literal["compact", "full", "specialized"]
+
+
 class ChatRequest(BaseModel):
     session_id: str
+    visual_mode: VisualMode | None = None
     request_id: uuid.UUID | None = None
     resume_from: int | None = Field(default=None, ge=0)
     content: str = ""
@@ -520,6 +529,7 @@ class ChatResponse(BaseModel):
 
 
 class SettingsUpdate(BaseModel):
+    visual_mode: VisualMode | None = None
     local_enabled: bool = False
     local_model_path: str = Field(default=LOCAL_MODEL_PATH, max_length=500)
     provider_format: ProviderFormat
@@ -535,6 +545,7 @@ class QuickSettings(BaseModel):
 
 
 class SettingsView(BaseModel):
+    visual_mode: VisualMode
     local_model_name: str = LOCAL_MODEL_NAME
     local_enabled: bool
     local_model_path: str
@@ -572,6 +583,7 @@ runtime_settings = {
     "api_key": API_KEY,
     "model": MODEL,
     "thinking_level": "medium",
+    "visual_mode": "compact",
     "active_profile_id": "default",
 }
 
@@ -671,6 +683,7 @@ def initialize_database() -> None:
             "api_key": runtime_settings["api_key"],
             "model": runtime_settings["model"],
             "thinking_level": runtime_settings["thinking_level"],
+            "visual_mode": runtime_settings["visual_mode"],
             "active_profile_id": runtime_settings["active_profile_id"],
         }
         for key, value in defaults.items():
@@ -735,6 +748,7 @@ def settings_view() -> SettingsView:
         api_key_masked=masked_key(runtime_settings["api_key"]),
         model=runtime_settings["model"],
         thinking_level=runtime_settings["thinking_level"],
+        visual_mode=runtime_settings["visual_mode"],
         active_profile_id=runtime_settings["active_profile_id"],
     )
 
@@ -771,6 +785,8 @@ async def update_settings(request: SettingsUpdate) -> SettingsView:
     runtime_settings["base_url"] = normalize_base_url(request.base_url)
     runtime_settings["model"] = request.model.strip()
     runtime_settings["thinking_level"] = request.thinking_level
+    if request.visual_mode is not None:
+        runtime_settings["visual_mode"] = request.visual_mode
     if request.api_key and not request.api_key.startswith("••••"):
         runtime_settings["api_key"] = request.api_key.strip()
     with db_connection() as connection:
@@ -779,7 +795,7 @@ async def update_settings(request: SettingsUpdate) -> SettingsView:
             (runtime_settings["api_key"], runtime_settings["model"], runtime_settings["base_url"],
              runtime_settings["provider_format"], runtime_settings["active_profile_id"]),
         )
-        for key in ("local_enabled", "local_model_path", "provider_format", "base_url", "api_key", "model", "thinking_level"):
+        for key in ("local_enabled", "local_model_path", "provider_format", "base_url", "api_key", "model", "thinking_level", "visual_mode"):
             connection.execute(
                 "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (key, str(runtime_settings[key]) if key == "local_enabled" else runtime_settings[key]),
@@ -1118,6 +1134,32 @@ def component_span(text: str, repair: ComponentRepair) -> tuple[int, int, str]:
     raise HTTPException(status_code=422, detail="未找到对应的组件，请刷新会话。")
 
 
+def preserve_visual_id(kind, previous, body):
+    if kind == "svg":
+        root = r"""^\s*<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>"""
+        attr = r"""\sid\s*=\s*["']([A-Za-z_][\w.-]{0,63})["']"""
+        old, new = re.match(root, previous), re.match(root, body)
+        token = old and re.search(attr, old[0])
+        if token and new:
+            current = re.search(attr, new[0])
+            if current and current[1] != token[1]:
+                raise StreamFailure("修复后的 SVG 必须保留原图 ID。")
+            if not current:
+                return body.replace("<svg", f'<svg id="{token[1]}"', 1)
+    elif kind in ("chart", "image"):
+        try:
+            old = json.loads(previous)
+        except ValueError:
+            return body
+        token = old.get("id") if isinstance(old, dict) else None
+        if isinstance(token, str) and re.fullmatch(r"[A-Za-z_][\w.-]{0,63}", token):
+            data = json.loads(body)
+            if data.get("id") != token:
+                data["id"] = token
+                return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return body
+
+
 def repaired_answer(original, span, kind, output):
     text = output.strip()
     lines = text.splitlines()
@@ -1143,6 +1185,9 @@ def repaired_answer(original, span, kind, output):
                 raise ValueError()
         except ValueError as exc:
             raise StreamFailure("修复结果缺少有效的组件数据。") from exc
+    preserved = preserve_visual_id(kind, span[2], body)
+    if preserved != body:
+        text = "\n".join([lines[0], preserved, lines[-1]])
     return original[:span[0]] + text + original[span[1]:]
 
 
@@ -1239,7 +1284,7 @@ async def chat(request: ChatRequest) -> StreamingResponse:
         else:
             raise HTTPException(status_code=422, detail="找不到对应的用户提问。")
 
-    instructions = BASE_PROMPT
+    instructions = CHAT_CONTRACTS.get(request.visual_mode or runtime_settings["visual_mode"], BASE_PROMPT)
     if repair:
         if repair.kind not in REPAIR_PROMPTS:
             raise HTTPException(status_code=503, detail="组件规范不可用，暂时无法修复。")
