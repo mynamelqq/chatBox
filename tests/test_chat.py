@@ -129,6 +129,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(messages[0], {"role": "system", "content": s.BASE_PROMPT})
                 self.assertEqual(messages[-1]["content"], question)
         self.assertIn("自主选择", s.BASE_PROMPT)
+        self.assertIn("回答深度", s.BASE_PROMPT)
+        self.assertIn("即使已有表格", s.BASE_PROMPT)
         self.assertIn("纯文字", s.BASE_PROMPT)
         self.assertIn("viewBox", s.BASE_PROMPT)
 
@@ -215,6 +217,21 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(s.runtime_settings["local_enabled"])
         self.assertEqual(s.runtime_settings["thinking_level"], "high")
         self.assertEqual(s.runtime_settings["api_key"], "second-key")
+
+    async def test_loopback_profile(self):
+        s = self.app
+        s.runtime_settings["local_enabled"] = True
+        profile = await s.create_profile(s.ProfileCreate(name="local", model="demo", base_url="localhost:3788/v1"))
+        await s.activate_profile(profile.id, cloud=True)
+        self.assertIn("event: done", await self.send("hello"))
+        req = self.requests[-1]
+        self.assertEqual(str(req.url), "http://localhost:3788/v1/chat/completions")
+        self.assertNotIn("authorization", req.headers)
+        self.assertIsNone(self.options[-1]["proxy"])
+        self.assertNotIn("reasoning_effort", json.loads(req.content))
+        self.assertNotIn("chat_template_kwargs", json.loads(req.content))
+        with self.assertRaises(s.HTTPException):
+            await s.create_profile(s.ProfileCreate(name="remote", model="demo", base_url="https://localhost.example/v1"))
 
     async def test_origin_change(self):
         s = self.app

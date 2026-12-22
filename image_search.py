@@ -19,12 +19,30 @@ class ImageSearch(BaseModel):
     count: int = Field(default=5, ge=1, le=10, strict=True)
 
 
+def validate_gallery(body):
+    if not isinstance(body, dict) or body.get("layout", "list") not in (
+            "single", "list", "grid", "row", "hero", "masonry", "carousel"):
+        raise ValueError("无效的图片布局")
+    if "items" not in body:
+        ImageSearch(**body)
+        return
+    items = body["items"]
+    if not isinstance(items, list) or not 1 <= len(items) <= 6:
+        raise ValueError("图片组需要 1 至 6 项")
+    for item in items:
+        ImageSearch(**item)
+
+
 def image_rule(fence):
     choices = {"stock": "通用摄影和装饰素材，优先英文检索", "web": "特定实体、商品、地点和全网图片"}
     enabled = [k for k in KEYS if os.getenv(KEYS[k], "").strip()]
     if not enabled:
         return f"{fence} 未启用，禁止生成。"
-    return (f"{fence}：真实照片有助于识别、比较或选择时主动使用。每项独立一个 JSON 围栏，最多 6 项。"
+    return (f"{fence}：真实照片有助于识别、比较或选择时主动使用。每组一个 JSON 围栏，组内图片不可拆成多个围栏。"
+            f'示例 {{"layout":"row","items":[{{"query":"ocean","type":"{enabled[0]}"}},{{"query":"forest","type":"{enabled[0]}"}}]}}。'
+            "每组1至6张，全回答最多6种不同搜索，演示多种布局时复用相同搜索。"
+            "按意图选 layout：single 单张大图，row 双图或三图并排，grid 网格（4张为四宫格），hero 左侧竖版主图配右侧上下两张横图，说明写在围栏下方，"
+            "masonry 瀑布流，carousel 横向滑动，list 左图右文。图片项为"
             '{"query":"公开检索词","type":"' + enabled[0] + '","count":5,"title":"名称","subtitle":"副标题","description":"说明"}。'
             "自行指定 type，仅可用 " + "，".join(k + " 用于" + choices[k] for k in enabled) +
             "。query 最多 160 字，不含隐私或网址。count 为候选数 1-10，展示一张。后三个文字字段可省。图片仅供参考，勿声称已核实商品或价格。")
@@ -52,7 +70,7 @@ def normalize(data, stock, count):
             continue
         if stock:
             sizes = row.get("src")
-            thumb = sizes.get("medium") if isinstance(sizes, dict) else None
+            thumb = (sizes.get("large") or sizes.get("medium")) if isinstance(sizes, dict) else None
             source = row.get("url")
             credit = "Pexels · " + str(row.get("photographer") or "摄影作品")
         else:

@@ -1,9 +1,72 @@
 import { createLoadingState } from "./loading.js";
 
+const layouts = new Set(["single", "list", "grid", "row", "hero", "masonry", "carousel"]);
+
+export function prepareGallery(source, searches, cached) {
+  let data = cached?.data;
+  if (!data) {
+    try { data = JSON.parse(source); } catch { return null; }
+  }
+  const items = data?.items === undefined ? [data] : data.items;
+  if (!Array.isArray(items) || !items.length || items.length > 6) return null;
+  let layout = data?.layout ?? (items.length === 1 ? "list" : "grid");
+  if (!layouts.has(layout)) return null;
+  if (layout === "single" && items.length > 1) layout = "grid";
+  const entries = [];
+  for (const item of items) {
+    const query = typeof item?.query === "string" ? item.query.trim() : "";
+    const count = item?.count === undefined ? 5 : item.count;
+    if (!query || Array.from(query).length > 160 || !["web", "stock"].includes(item.type) ||
+        !Number.isInteger(count) || count < 1 || count > 10) return null;
+    entries.push({item, params:{query, type:item.type, count}});
+  }
+  for (const [i, entry] of entries.entries()) {
+    const key = JSON.stringify(entry.params);
+    if (!searches.has(key) && searches.size < 6) searches.set(key, cached?.entries[i].request || {});
+    entry.request = searches.get(key);
+  }
+  return {data, layout, entries};
+}
+
 export function createImageCard() {
   const element = document.createElement("div");
-  element.className = "image-card";
+  element.className = "image-gallery";
   const loading = createLoadingState(element);
+  let previous, cards = [];
+  function destroy() {
+    cards.forEach(card => card.destroy());
+    cards = [];
+    loading.end();
+  }
+  function update({phase, source, gallery}) {
+    if (phase === "drawing") return loading.begin("正在准备图片");
+    if (previous === source) return;
+    previous = source;
+    destroy();
+    element.replaceChildren();
+    if (!gallery) {
+      loading.end("图片布局或搜索参数无效");
+      element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:"请检查 layout、items 和每项的 query、type、count"}));
+      return;
+    }
+    const {layout, entries} = gallery;
+    element.dataset.layout = layout;
+    const n = entries.length;
+    element.style.setProperty("--cols", n === 4 ? 2 : Math.min(3, n));
+    cards = entries.map(entry => createTile(entry, layout === "hero"));
+    if (layout === "hero" && n > 1) {
+      const side = document.createElement("div");
+      side.className = "image-side";
+      side.append(...cards.slice(1).map(card => card.element));
+      element.append(cards[0].element, side);
+    } else element.append(...cards.map(card => card.element));
+  }
+  return {element, indicator:loading.element, update, destroy};
+}
+
+function createTile({item, params, request}, hero) {
+  const element = document.createElement("div");
+  element.className = "image-card";
   const tile = document.createElement("div");
   tile.className = "image-tile";
   tile.setAttribute("role", "status");
@@ -11,12 +74,11 @@ export function createImageCard() {
   const credit = document.createElement("a");
   credit.target = "_blank";
   credit.rel = "noopener noreferrer";
-  let controller, timer, previous;
+  let controller, timer;
 
   function destroy() {
     controller?.abort();
     clearTimeout(timer);
-    loading.end();
   }
 
   async function search(params) {
@@ -35,13 +97,17 @@ export function createImageCard() {
       tile.replaceChildren(message, retry);
     }
     try {
-      const response = await fetch("/api/images/search", {
+      request.pending ??= fetch("/api/images/search", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(params), signal
-      });
-      const data = await response.json();
+        body: JSON.stringify(params)
+      }).then(async response => {
+        const data = await response.json();
+        if (!response.ok || !data.images?.length) request.pending = null;
+        return data;
+      }).catch(error => { request.pending = null; throw error; });
+      const data = await request.pending;
       if (signal.aborted) return;
-      if (!response.ok) return fail(typeof data.detail === "string" ? data.detail : "搜索失败");
+      if (!data.images) return fail(typeof data.detail === "string" ? data.detail : "搜索失败");
       let index = 0;
       function next() {
         if (signal.aborted) return;
@@ -49,6 +115,8 @@ export function createImageCard() {
         if (!candidate) return fail(data.images.length ? "图片加载失败" : "未找到图片");
         const image = new Image();
         image.alt = params.query;
+        if (hero) image.title = image.alt = [item.title, item.subtitle, item.description]
+          .filter(value => typeof value === "string" && value.trim()).join(" · ") || params.query;
         image.referrerPolicy = "no-referrer";
         image.onload = () => {
           if (signal.aborted) return;
@@ -57,7 +125,7 @@ export function createImageCard() {
           tile.replaceChildren(image);
           credit.href = candidate.source;
           credit.textContent = candidate.credit;
-          copy.append(credit);
+          (hero ? element : copy).append(credit);
         };
         image.onerror = () => {
           if (signal.aborted) return;
@@ -74,38 +142,16 @@ export function createImageCard() {
     }
   }
 
-  function update({phase, source, skipSearch}) {
-    if (phase === "drawing") {
-      loading.begin("正在准备图片");
-      return;
-    }
-    if (previous === source) return;
-    previous = source;
-    destroy();
-    element.replaceChildren();
-    let item;
-    try { item = JSON.parse(source); } catch { item = null; }
-    const query = typeof item?.query === "string" ? item.query.trim() : "";
-    const count = item?.count === undefined ? 5 : item.count;
-    if (phase !== "final" || !query || Array.from(query).length > 160 ||
-        !["web", "stock"].includes(item.type) || !Number.isInteger(count) || count < 1 || count > 10) {
-      loading.end("图片搜索参数不完整或无效");
-      element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:"需要完整的 query、type 和有效的 count"}));
-      return;
-    }
-    copy.replaceChildren();
-    for (const [tag, value] of [["strong", item.title], ["div", item.subtitle], ["div", item.description]]) {
-      if (typeof value !== "string" || !value.trim()) continue;
-      const line = document.createElement(tag);
-      line.textContent = value;
-      copy.append(line);
-    }
-    if (!copy.childElementCount) copy.textContent = query;
-    element.append(tile, copy);
-    if (skipSearch) {
-      tile.classList.remove("pending");
-      tile.textContent = "已达本条配图上限";
-    } else search({query, type:item.type, count});
+  for (const [tag, value] of [["strong", item.title], ["div", item.subtitle], ["div", item.description]]) {
+    if (typeof value !== "string" || !value.trim()) continue;
+    const line = document.createElement(tag);
+    line.textContent = value;
+    copy.append(line);
   }
-  return {element, indicator:loading.element, update, destroy};
+  if (!copy.childElementCount) copy.textContent = params.query;
+  element.append(tile);
+  if (!hero) element.append(copy);
+  if (request) search(params);
+  else tile.textContent = "已达本条配图上限";
+  return {element, destroy};
 }

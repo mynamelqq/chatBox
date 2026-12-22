@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from image_search import ImageSearch, image_rule, search_images
+from image_search import image_rule, search_images, validate_gallery
 
 load_dotenv()
 
@@ -157,10 +157,13 @@ def conversation_prompt(catalog: dict) -> str:
     """Advertise the same capabilities for every topic and language."""
     fences = catalog["fences"]
     rules = [
-        "根据用户目标和对话上下文自主选择表达方式，遵守用户指定的格式和详略。"
-        "如果读者需要在脑中拼出关系、位置、变化或步骤，主动把关键关系画出来，即使用户没有要求配图。"
-        "图解能显著降低理解难度时，直接在相关段落给出完整可渲染的图，配简短说明，不要只描述画面或询问是否需要。"
-        "文字已经足够清楚或用户要求纯文字时不配图。",
+        "根据用户目标、已有上下文和问题复杂度自主选择回答深度和表达方式，遵守用户指定的格式和详略。"
+        "简单问题直接回答。复杂问题先给关键结论，按读者理解或行动的顺序分层展开。"
+        "按需解释原因、适用条件和取舍，给出可执行的步骤及判断效果的方法。缺少背景时说明假设，不虚构用户环境。"
+        "用小标题区分不同思路。表格用于简短对照，详细操作和推理放到对应段落展开，避免把整篇回答塞入表格。",
+        "逐段判断哪种形式最能帮助理解。若读者需要在脑中还原位置、结构、过程或变化，主动在对应位置给出完整可渲染的图，"
+        "即使已有表格或用户没有要求配图。按表达目的选择示意图、实景图片、数据图或交互组件，"
+        "用简短文字点明看图要点，避免重复和装饰性配图。用户要求纯文字时不用组件。",
         r"正文用 Markdown，公式用 \(...\) 或 \[...\]。每个组件用独立三反引号代码块，"
         "首行紧跟下列类型名，末行单独闭合。展示源码用普通语言代码块。除平台图片搜索外只用本地资源。",
     ]
@@ -215,10 +218,15 @@ BASE_PROMPT, REPAIR_PROMPTS = load_prompts()
 def normalize_base_url(value: str) -> str:
     """Normalize a provider base URL to its host or /v1 root."""
     url = value.strip().rstrip("/")
+    if re.match(r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)", url, re.I):
+        url = "http://" + url
     for suffix in ("/chat/completions", "/messages", ":generateContent", ":streamGenerateContent"):
         if url.endswith(suffix):
             url = url[: -len(suffix)].rstrip("/")
     return url
+
+
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 def provider_origin(url: str) -> tuple:
@@ -540,7 +548,7 @@ class SettingsView(BaseModel):
 
 class ProfileCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    api_key: str = Field(min_length=1, max_length=500)
+    api_key: str = Field(default="", max_length=500)
     model: str = Field(min_length=1, max_length=160)
     base_url: str | None = Field(default=None, max_length=300)
     provider_format: ProviderFormat | None = None
@@ -568,9 +576,18 @@ runtime_settings = {
 }
 
 
+class FrontendFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        # Revalidate first-party modules together, including nested ES imports.
+        if "vendor" not in Path(path).parts and Path(path).suffix in {".js", ".css", ".json"}:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 app = FastAPI(title="留白 Chat API", version="0.1.0")
 app.post("/api/images/search")(search_images)
-app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+app.mount("/static", FrontendFiles(directory=WEB_DIR), name="static")
 
 
 def now_iso() -> str:
@@ -786,11 +803,13 @@ async def list_profiles() -> list[ProfileView]:
 @app.post("/api/profiles", response_model=ProfileView)
 async def create_profile(request: ProfileCreate) -> ProfileView:
     name, api_key, model = request.name.strip(), request.api_key.strip(), request.model.strip()
-    if not name or not api_key or not model:
-        raise HTTPException(status_code=422, detail="分组名称、API Key 和模型均不能为空。")
+    if not name or not model:
+        raise HTTPException(status_code=422, detail="分组名称和模型均不能为空。")
     base_url = normalize_base_url(request.base_url or "")
-    provider_origin(base_url)
-    provider_format = request.provider_format or PROFILE_DEFAULT_FORMAT
+    loopback = provider_origin(base_url)[1] in LOOPBACK_HOSTS
+    provider_format = request.provider_format or ("openai" if loopback else PROFILE_DEFAULT_FORMAT)
+    if not api_key and not (loopback and provider_format == "openai"):
+        raise HTTPException(status_code=422, detail="仅本机 OpenAI 兼容接口可留空 API Key。")
     profile_id = str(uuid.uuid4())
     with db_connection() as connection:
         connection.execute(
@@ -1114,7 +1133,7 @@ def repaired_answer(original, span, kind, output):
         raise StreamFailure("模型未给出新的修复内容。")
     if kind == "image":
         try:
-            ImageSearch(**json.loads(body))
+            validate_gallery(json.loads(body))
         except (ValueError, TypeError) as exc:
             raise StreamFailure("图片搜索参数无效。") from exc
     if kind in ("chart", "three"):
@@ -1154,7 +1173,8 @@ async def chat(request: ChatRequest) -> StreamingResponse:
         base_url = "http://127.0.0.1:8001/v1"
         model = LOCAL_MODEL_NAME
         api_key = LOCAL_API_KEY
-    if not api_key and not runtime_settings["local_enabled"]:
+    loopback = provider_origin(base_url)[1] in LOOPBACK_HOSTS
+    if not api_key and not (loopback and provider_format == "openai"):
         raise HTTPException(
             status_code=503,
             detail="服务端尚未配置 API Key，请在顶部的“配置接口”中填写。",
@@ -1244,12 +1264,8 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                    "max_tokens": MAX_TOKENS}
         if is_local:
             payload["chat_template_kwargs"] = {"enable_thinking": thinking_level != "low"}
-        elif thinking_level == "low":
-            payload["reasoning_effort"] = "low"
-        elif thinking_level == "medium":
-            payload["reasoning_effort"] = "medium"
-        else:
-            payload["reasoning_effort"] = "high"
+        elif not loopback:
+            payload["reasoning_effort"] = thinking_level
         headers = {"Content-Type": "application/json"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
@@ -1262,7 +1278,7 @@ async def chat(request: ChatRequest) -> StreamingResponse:
         try:
             async with httpx.AsyncClient(
                 timeout=timeout,
-                proxy=None if is_local else UPSTREAM_PROXY_URL,
+                proxy=None if loopback else UPSTREAM_PROXY_URL,
                 trust_env=False,
             ) as client:
                 omitted = await fit_context(client, messages_url, headers, payload, provider_format, is_local, instructions)

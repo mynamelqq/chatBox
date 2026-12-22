@@ -1,5 +1,5 @@
 import { messageText, splitMarkdown } from "./render/protocol.js";
-import { createRenderer } from "./render/registry.js";
+import { createRenderer, prepareGallery } from "./render/registry.js?v=svg-8";
 import { renderProse } from "./render/markdown.js";
 
 let sessions = [];
@@ -127,7 +127,8 @@ function syncToolbar() {
   quickThinking.value = settings.thinking_level;
   quickModel.disabled = quickThinking.disabled = switching || isLoading;
   settingsButton.disabled = switching || isLoading;
-  const unconfigured = !settings.local_enabled && settings.api_key_masked === "未设置";
+  const unconfigured = !settings.local_enabled && settings.api_key_masked === "未设置" &&
+    !allowsEmptyKey(settings.base_url, settings.provider_format);
   settingsButton.textContent = unconfigured ? "配置接口" : "设置";
   emptyState.querySelector("p").textContent = unconfigured
     ? "先在「配置接口」中填写密钥，或切换到本地模型。"
@@ -221,22 +222,37 @@ async function loadProfiles(selectedId) {
 }
 
 async function activateProfile(id) {
-  const settings = await request(`/api/profiles/${encodeURIComponent(id)}/activate`, { method: "PUT" });
+  const settings = await request(`/api/profiles/${encodeURIComponent(id)}/activate?cloud=true`, { method: "PUT" });
   applySettings(settings);
   await loadProfiles(id);
   settingsStatus.textContent = "已切换调用分组";
 }
 
+function profileUrl(value) {
+  const url = value.trim();
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(url) ? "http://" + url : url;
+}
+
+function allowsEmptyKey(url, format = "openai") {
+  return format === "openai" && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(url);
+}
+
+profileBaseUrl.addEventListener("input", () => {
+  if (allowsEmptyKey(profileUrl(profileBaseUrl.value))) profileProviderFormat.value = "openai";
+});
+
 async function addProfile() {
   const name = profileName.value.trim();
   const key = profileKey.value.trim();
   const model = profileModel.value.trim();
-  if (!name || !key || !model) throw new Error("请填写分组名称、模型和新的 API Key。");
+  const url = profileUrl(profileBaseUrl.value);
+  if (!name || !model || !/^https?:\/\//i.test(url)) throw new Error("请填写分组名称、模型和有效的接口地址。");
+  if (!key && !allowsEmptyKey(url, profileProviderFormat.value)) throw new Error("请填写该服务的 API Key。");
   const profile = await request("/api/profiles", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       name, api_key: key, model,
-      base_url: profileBaseUrl.value.trim() || null,
+      base_url: url,
       provider_format: profileProviderFormat.value,
     }),
   });
@@ -250,20 +266,21 @@ async function importProfiles(jsonText) {
   const items = Array.isArray(parsed) ? parsed : parsed.profiles;
   const formats = ["anthropic", "openai", "gemini"];
   if (!Array.isArray(items) || !items.length || items.some((item) =>
-    !item || typeof item.name !== "string" || typeof item.api_key !== "string" || typeof item.model !== "string" ||
-    !item.name.trim() || !item.api_key.trim() || !item.model.trim() ||
-    typeof item.base_url !== "string" || !/^https?:\/\//i.test(item.base_url.trim()) ||
+    !item || typeof item.name !== "string" || typeof item.model !== "string" ||
+    !item.name.trim() || !item.model.trim() || typeof (item.api_key ?? "") !== "string" ||
+    typeof item.base_url !== "string" || !/^https?:\/\//i.test(profileUrl(item.base_url)) ||
+    (!item.api_key?.trim() && !allowsEmptyKey(profileUrl(item.base_url), item.provider_format ?? "openai")) ||
     (item.provider_format !== undefined && item.provider_format !== null && !formats.includes(item.provider_format)))) {
     throw new Error("JSON 应为包含 name、api_key、model、base_url 的非空数组，可选 provider_format。");
   }
-  const origins = [...new Set(items.map((item) => new URL(item.base_url).origin))];
+  const origins = [...new Set(items.map((item) => new URL(profileUrl(item.base_url)).origin))];
   if (!window.confirm(`使用这些分组时，密钥将发送到以下服务。确认导入吗？\n${origins.join("\n")}`)) return;
   for (const item of items) {
     await request("/api/profiles", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: item.name, api_key: item.api_key, model: item.model,
-        base_url: item.base_url || null, provider_format: item.provider_format || null,
+        name: item.name, api_key: item.api_key ?? "", model: item.model,
+        base_url: profileUrl(item.base_url), provider_format: item.provider_format || null,
       }),
     });
   }
@@ -481,9 +498,11 @@ function renderMarkdown(content, markdown, streaming, allowApp = true) {
     }
   } else content.parsedPrefix = null;
   // Keep completed cards mounted while the trailing Markdown keeps changing.
-  let imageCount = 0;
+  const imageQueries = new Map();
   blocks.forEach((block, index) => {
-    const skipSearch = block.kind === "image" && ++imageCount > 6;
+    if (block.kind === "image" && block.phase === "final") {
+      block.gallery = prepareGallery(block.source, imageQueries, block.gallery);
+    }
     if (offset && index < cached.blocks.length && streaming) return;
     let node = content.children[index];
     if (node?.blockKind !== block.kind || node.blockStart !== block.start) {
@@ -498,7 +517,7 @@ function renderMarkdown(content, markdown, streaming, allowApp = true) {
       } else content.append(next);
       node = next;
     }
-    if (node.renderer) node.renderer.update({ ...block, allowApp, streaming, skipSearch });
+    if (node.renderer) node.renderer.update({ ...block, allowApp, streaming });
     else if (node.blockSource !== block.source) {
       if (block.kind === "prose") renderProse(node, block.source, onDiagramResize);
       else node.textContent = "组件暂时不可用";

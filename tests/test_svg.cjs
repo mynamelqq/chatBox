@@ -23,6 +23,12 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
   await page.evaluate(async () => {
     const {validateSvg} = await import("/static/svg/validate.js");
     const invalid = [
+      '<g style="fill:url(https://example.invalid/p)"/>',
+      '<g style="stroke:url(#unknown)"/>', '<g style="onload:alert(1)"/>',
+      '<g data-test="safe" aria-label="test" onclick="alert(1)"/>',
+      '<g marker-end="url(https://example.invalid/a)"/>', '<g marker-start="url(#missing)"/>',
+      '<marker id="tip"><g marker-end="url(#tip)"/></marker>',
+      '<rect id="wrong"/><g marker-end="url(#wrong)"/>',
       '<script>alert(1)</script>', '<foreignObject/>', '<image href="https://example.invalid"/>',
       '<path onload="alert(1)"/>', '<rect fill="url(https://example.invalid)"/>', '<use href="#a"/>',
       '<circle cx="seventy" r="2" fill="red"/>',
@@ -40,6 +46,17 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
       if (!rejected) throw Error("Unexpectedly accepted " + source.slice(0, 100));
     }
     validateSvg('<svg width="100" height="100"><rect width="60" height="40"/></svg>');
+    const cleaned = validateSvg('<svg viewBox="0 0 100 50" aria-label="test" focusable="false">' +
+      '<g class="label" data-source="model" style="fill: #333; font-size: 12px">' +
+      '<text x="1" y="12">A & B &amp; C</text></g></svg>');
+    if (cleaned.querySelector("[style],[class],[data-source]") || cleaned.hasAttribute("aria-label") ||
+        cleaned.querySelector("g").getAttribute("fill") !== "#333" || cleaned.textContent !== "A & B & C")
+      throw Error("SVG presentation normalization failed");
+    const diagram = validateSvg('<svg role="img" viewBox="0 0 100 50"><title>示意图</title>' +
+      '<defs><marker id="arrow" orient="auto-start-reverse"><path d="M0 0L5 5L0 10Z"/></marker></defs>' +
+      '<g marker-start="url(#arrow)" marker-end="url(#arrow)"><path d="M10 20H90"/></g></svg>');
+    if (diagram.querySelector("g").getAttribute("marker-end") !== "url(#arrow)" ||
+        diagram.hasAttribute("role")) throw Error("SVG group marker or root metadata regression");
     const {imageUrl} = await import("/static/svg/theme.js");
     const seasons = validateSvg('<svg viewBox="0 0 340 270"><title>季节</title>' +
       '<rect width="340" height="270" fill="#ffffff"/><circle cx=" seventy" cy="112" r="1" fill="none"/>' +

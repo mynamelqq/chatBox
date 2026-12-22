@@ -31,8 +31,35 @@ const length = value => numeric(value.replace(/(?:px|%)$/, ""));
 const numbers = value => value.split(/[,\s]+/);
 const paint = /^(?:none|transparent|currentColor|#[\da-f]{3,4}|#[\da-f]{6}(?:[\da-f]{2})?|[a-z]{1,24}|rgba?\([\d.,%\s]+\)|hsla?\([\d.,%\s]+\))$/i;
 
-function check(ok) {
-  if (!ok) throw new Error("SVG 格式错误或包含不支持的内容");
+export class SvgFormatError extends Error {}
+
+function check(ok, reason = "图解结构或属性值无效") {
+  if (!ok) throw new SvgFormatError(reason);
+}
+
+// Canonicalize inert metadata and presentation syntax, never execute CSS.
+// Every emitted pair still goes through the same attribute and reference checks.
+function presentation(node) {
+  const attrs = new Map();
+  for (const attr of node.attributes) {
+    const name = attr.name;
+    if (/^(?:aria-|data-)/.test(name) ||
+        ["role", "focusable", "tabindex", "class", "style", "xmlns:xlink"].includes(name)) continue;
+    attrs.set(name, attr.value.trim());
+  }
+  const style = node.getAttribute("style");
+  if (style) {
+    for (const rule of style.split(";")) {
+      if (!rule.trim()) continue;
+      const colon = rule.indexOf(":");
+      const name = rule.slice(0, colon).trim().toLowerCase();
+      check(colon > 0 && (common.has(name) && name !== "id" ||
+        ["stop-color","stop-opacity","marker-start","marker-end"].includes(name)),
+        "图解包含无法转换的内联样式，请使用 SVG 展示属性");
+      attrs.set(name, rule.slice(colon + 1).trim());
+    }
+  }
+  return attrs;
 }
 
 function validValue(name, value) {
@@ -60,9 +87,13 @@ function validValue(name, value) {
 // Only serialize a new, detached SVG with explicitly permitted attributes.
 // No DOM nodes from the parsed document are inserted into the chat page.
 export function validateSvg(source) {
-  check(source.length <= MAX_SOURCE && !/<!(?!--)|<\?/.test(source));
-  const root = new DOMParser().parseFromString(source, "application/xml").documentElement;
-  check(root.nodeName === "svg" && (root.namespaceURI === NS || !root.namespaceURI));
+  check(source.length <= MAX_SOURCE, "图解超过长度限制");
+  check(!/<!(?!--)|<\?/.test(source), "图解不允许文档声明或处理指令");
+  // Escape bare ampersands in labels without double-encoding XML references.
+  const xml = source.replace(/&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[\da-fA-F]+);)/g, "&amp;");
+  const root = new DOMParser().parseFromString(xml, "application/xml").documentElement;
+  check(root.nodeName === "svg" && (root.namespaceURI === NS || !root.namespaceURI),
+    "SVG 文档无法解析，请检查标签闭合、属性引号和特殊字符");
   const doc = document.implementation.createDocument(NS, "svg");
   const ids = new Map();
   const references = [];
@@ -70,23 +101,20 @@ export function validateSvg(source) {
   function visit(node, output, depth, inMarker) {
     const tag = node.nodeName;
     const allowed = elements.get(tag);
-    check(allowed && node.namespaceURI === root.namespaceURI && (depth === 0 || tag !== "svg"));
-    check(depth < 32 && ++count <= 1500 && node.attributes.length <= 40);
+    check(allowed && node.namespaceURI === root.namespaceURI && (depth === 0 || tag !== "svg"),
+      "图解不支持该元素或命名空间：" + tag.slice(0, 40));
+    check(depth < 32 && ++count <= 1500 && node.attributes.length <= 40, "图解层级、元素或属性过多");
     // A non-painted placeholder can have an unfinished numeric coordinate.
     // Still validate every other attribute, namespace and child before omitting it.
     const invisible = ["circle", "ellipse", "rect", "line"].includes(tag) &&
-      node.getAttribute("fill") === "none" && !node.closest("[stroke]") &&
+      node.getAttribute("fill") === "none" && !node.closest("[stroke],[style]") &&
       !node.hasChildNodes() && !node.hasAttribute("id");
     let skip = false;
-    for (const attr of node.attributes) {
-      const name = attr.name;
-      const value = attr.value.trim();
-      // Discard known export metadata. Never copy CSS from the input.
-      if (!depth && name === "data-d-component" && value === "svg") continue;
-      if (!depth && name === "style" && /^color:\s*rgb\(\s*\d{1,3},\s*\d{1,3},\s*\d{1,3}\s*\);?$/i.test(value)) continue;
+    for (const [name, raw] of presentation(node)) {
+      const value = raw.replace(/^url\(\s*(['"]?)(#[a-zA-Z_][\w.-]{0,63})\1\s*\)$/, "url($2)");
       const marker = (name === "marker-end" || name === "marker-start") &&
-        ["line", "path", "polyline", "polygon"].includes(tag) && !inMarker;
-      check(allowed.has(name) || common.has(name) || marker);
+        ["g", "line", "path", "polyline", "polygon"].includes(tag) && !inMarker;
+      check(allowed.has(name) || common.has(name) || marker, tag + " 不支持属性 " + name.slice(0, 40));
       const ref = /^url\(#([a-zA-Z_][\w.-]{0,63})\)$/.exec(value);
       if (ref) {
         check(marker || name === "fill" || name === "stroke");
@@ -96,15 +124,20 @@ export function validateSvg(source) {
           skip = true;
           continue;
         }
-        check(marker ? value === "none" : validValue(name, value));
+        check(marker ? value === "none" : validValue(name, value), tag + " 的 " + name + " 属性值无效");
       }
       if (name === "id") {
-        check(!ids.has(value));
+        check(!ids.has(value), "图解存在重复的元素 ID");
         ids.set(value, tag);
       }
       if (name !== "xmlns") output.setAttribute(name, value);
     }
     if (skip) return false;
+    // A marker nested under a group must not inherit a reference to itself.
+    if (tag === "marker") {
+      output.setAttribute("marker-start", "none");
+      output.setAttribute("marker-end", "none");
+    }
     for (const child of node.childNodes) {
       if (child.nodeType === Node.COMMENT_NODE) continue;
       if (child.nodeType === Node.TEXT_NODE) {
@@ -112,7 +145,8 @@ export function validateSvg(source) {
         else check(!child.data.trim());
         continue;
       }
-      check(child.nodeType === Node.ELEMENT_NODE && elements.has(child.nodeName));
+      check(child.nodeType === Node.ELEMENT_NODE && elements.has(child.nodeName),
+        "图解不支持元素 " + child.nodeName.slice(0, 40));
       const copy = doc.createElementNS(NS, child.nodeName);
       if (visit(child, copy, depth + 1, inMarker || tag === "marker") !== false) output.append(copy);
     }
@@ -120,7 +154,8 @@ export function validateSvg(source) {
   const svg = doc.documentElement;
   visit(root, svg, 0, false);
   for (const [id, marker] of references) {
-    check(marker ? ids.get(id) === "marker" : ["linearGradient", "radialGradient"].includes(ids.get(id)));
+    check(marker ? ids.get(id) === "marker" : ["linearGradient", "radialGradient"].includes(ids.get(id)),
+      "图解内部引用缺失或类型错误：" + id);
   }
   if (!svg.hasAttribute("viewBox")) {
     const size = ["width", "height"].map(name => svg.getAttribute(name)?.replace(/px$/, ""));

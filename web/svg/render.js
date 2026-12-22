@@ -1,5 +1,5 @@
 import { previewSource } from "./protocol.js?v=svg-5";
-import { MAX_SOURCE, validateSvg } from "./validate.js?v=svg-5";
+import { MAX_SOURCE, validateSvg, SvgFormatError } from "./validate.js?v=svg-8";
 import { scheme, darkSurface, imageUrl } from "./theme.js?v=svg-5";
 import { computed, shallowRef, watch } from "../vendor/vue-reactivity.js";
 import { createLoadingState } from "../render/loading.js";
@@ -87,8 +87,8 @@ export function createDiagram(onResize) {
       snapshot.value = svg;
       // A preview may already be identical to the validated final document.
       if (phase === "final" && image.getAttribute("src") === url.value) ready();
-    } catch {
-      if (phase === "final") fallback("格式错误或内容不受支持");
+    } catch (error) {
+      if (phase === "final") fallback(error instanceof SvgFormatError ? error.message : "图解渲染失败");
     }
   }
 

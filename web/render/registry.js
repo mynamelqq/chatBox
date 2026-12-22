@@ -1,11 +1,12 @@
-import { createDiagram } from "../svg/render.js?v=svg-6";
+import { createDiagram } from "../svg/render.js?v=svg-8";
 import { createLayout } from "../html/render.js";
 import { createAppFrame } from "../app-frame/frame.js";
 
 import { createCode } from "./markdown.js";
 import { createChart } from "./chart.js";
 import { createThree } from "./three.js";
-import { createImageCard } from "./image.js";
+import { createImageCard, prepareGallery } from "./image.js?v=gallery-2";
+export { prepareGallery };
 
 const factories = new Map([["html", createLayout], ["app", createAppFrame],
   ["code", createCode], ["chart", createChart], ["three", createThree], ["image", createImageCard]]);

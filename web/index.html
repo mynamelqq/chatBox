@@ -7,9 +7,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="description" content="一个简洁、专注内容的多轮 AI 对话界面。" />
     <title>留白 · AI 对话</title>
-    <link rel="stylesheet" href="/static/style.css?v=visual-13" />
+    <link rel="stylesheet" href="/static/style.css?v=visual-19" />
     <script defer src="/static/vendor/markdown-it.min.js"></script>
-    <script type="module" src="/static/app.js?v=visual-13"></script>
+    <script type="module" src="/static/app.js?v=visual-18"></script>
   </head>
   <body>
     <main class="app-shell home">
@@ -113,7 +113,7 @@
         <label class="field-label" for="profile-model">模型</label>
         <input id="profile-model" class="field-control" type="text" maxlength="160" placeholder="模型名称" required />
         <label class="field-label" for="profile-base-url">Base URL（密钥将发送到此地址）</label>
-        <input id="profile-base-url" class="field-control" type="url" maxlength="300" required placeholder="https://api.example.com" />
+        <input id="profile-base-url" class="field-control" type="text" inputmode="url" maxlength="300" required placeholder="https://api.example.com 或 localhost:3788/v1" />
         <label class="field-label" for="profile-provider-format">接口格式</label>
         <select id="profile-provider-format" class="field-control">
           <option value="anthropic">Anthropic Messages</option>
@@ -121,7 +121,7 @@
           <option value="gemini">Google Gemini</option>
         </select>
         <label class="field-label" for="profile-key">API Key</label>
-        <input id="profile-key" class="field-control" type="password" maxlength="500" autocomplete="new-password" placeholder="输入新分组的密钥" required />
+        <input id="profile-key" class="field-control" type="password" maxlength="500" autocomplete="new-password" placeholder="本机 OpenAI 兼容服务无需认证时可留空" />
         <button id="add-profile" class="dialog-primary" type="submit">保存并切换</button>
       </form>
       <div class="profile-import">
