@@ -1,0 +1,213 @@
+:host {
+  display:block; contain:content; container-type:inline-size; isolation:isolate;
+  overflow-x:auto; font:14px/1.55 var(--sans,system-ui); font-variant-numeric:tabular-nums;
+  color:var(--ink,#19191b); background:var(--paper,#fcfcfc); --edge:var(--line,#e5e5e7); --soft:var(--muted,#66666c);
+  --info:#346799; --success:#08796d; --warning:#965c0b; --danger:#b3382d;
+}
+@media(prefers-color-scheme:dark){
+  :host {color-scheme:dark;color:#f7f5eb;background:#232422;--edge:#454640;--soft:#bdbdb6;
+    --info:#8ec7ff;--success:#68dac6;--warning:#ffcc80;--danger:#ff9489}
+}
+* {box-sizing:border-box; min-width:0; overflow-wrap:anywhere}
+p,h1,h2,h3,h4,h5,h6,pre {margin:0}
+pre {white-space:pre-wrap}
+table {border-collapse:collapse;width:100%}
+th,td {padding:6px;text-align:start;border-bottom:1px solid var(--edge)}
+[data-ui=card],[data-ui=box],[data-ui=row],[data-ui=column] {display:flex;flex-direction:column;gap:8px}
+[data-ui=card] {background:light-dark(#fff,#292a2b);border:1px solid var(--edge);border-radius:16px;padding:clamp(14px,2.5cqi,20px)}
+[data-ui=row] {flex-direction:row;align-items:center;flex-wrap:wrap}
+[data-ui=grid] {display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:12px}
+[data-columns="1"] {--cols:1}
+[data-columns="2"] {--cols:2}
+[data-columns="3"] {--cols:3}
+[data-columns="4"] {--cols:4}
+@container (max-width:480px){[data-ui=grid]{grid-template-columns:1fr!important}}
+[data-gap="0"] {gap:0px} [data-padding="0"] {padding:0px}
+[data-gap="1"] {gap:4px} [data-padding="1"] {padding:4px}
+[data-gap="2"] {gap:8px} [data-padding="2"] {padding:8px}
+[data-gap="3"] {gap:12px} [data-padding="3"] {padding:12px}
+[data-gap="4"] {gap:16px} [data-padding="4"] {padding:16px}
+[data-gap="5"] {gap:20px} [data-padding="5"] {padding:20px}
+[data-gap="6"] {gap:24px} [data-padding="6"] {padding:24px}
+[data-align=start] {align-items:start}
+[data-align=center] {align-items:center}
+[data-align=end] {align-items:end}
+[data-align=stretch] {align-items:stretch}
+[data-wrap=true] {flex-wrap:wrap}
+[data-wrap=false] {flex-wrap:nowrap}
+[data-ui=heading] {font-size:16px;font-weight:600}
+[data-ui=text] {font-weight:400}
+[data-ui=caption] {color:var(--soft);font-size:12px}
+[data-ui=comparison],[data-ui=pros-cons] {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:16px
+}
+:is([data-ui=comparison],[data-ui=pros-cons]) > * {border-top:2px solid var(--edge);padding:12px 0}
+[data-ui=pros-cons] > :first-child {border-color:var(--success)}
+[data-ui=pros-cons] > :nth-child(2) {border-color:var(--danger)}
+[data-ui=metric] {display:grid;gap:3px;font-variant-numeric:tabular-nums}
+[data-ui=metric] > strong {font-size:26px;letter-spacing:-.03em;line-height:1.2}
+[data-ui=quote] {margin:8px 0;padding:6px 14px;border-inline-start:3px solid var(--info);font-size:16px}
+[data-ui=source] {display:block;color:var(--soft);font-size:12px;line-height:1.6}
+[data-ui=rating] {letter-spacing:.08em;color:var(--warning);font-weight:600}
+[data-ui=tree], [data-ui=diff] {font:13px/1.7 var(--mono,monospace);white-space:pre-wrap}
+[data-ui=tree] ul {list-style:none;margin:0;padding-left:14px;border-inline-start:1px solid var(--edge)}
+[data-ui=diff] :is(del,ins) {display:block;padding:2px 8px;text-decoration:none;background:color-mix(in srgb,currentColor 8%,transparent)}
+[data-ui=diff] del {color:var(--danger)}
+[data-ui=diff] ins {color:var(--success)}
+[data-ui=diff] del:before {content:"− "}
+[data-ui=diff] ins:before {content:"+ "}
+[data-ui=accordion] details {border-bottom:1px solid var(--edge)}
+[data-ui=accordion] summary {cursor:pointer;padding:10px 0;font-weight:600}
+[data-ui=accordion] section,[data-ui=tabs] [role=tabpanel] {padding:10px 0}
+[data-ui=tabs] [role=tablist] {display:flex;gap:14px;overflow:auto;border-bottom:1px solid var(--edge)}
+[data-ui=tabs] button {color:var(--soft);border:0;padding:9px 2px;background:transparent;cursor:pointer;flex:none;font:inherit}
+[data-ui=tabs] button[aria-selected=true] {color:inherit;box-shadow:inset 0 -2px var(--info);font-weight:600}
+[data-ui=tabs] [hidden] {display:none!important}
+[data-ui=code] {font-family:monospace}
+[data-ui=stat] {font:600 1.7em/1.2 var(--sans);font-variant-numeric:tabular-nums}
+[data-ui=badge] {font-size:12px;border-radius:20px;padding:2px 9px;background:color-mix(in srgb,currentColor 10%,transparent);align-self:center}
+[data-ui=divider] {border:0;border-top:1px solid var(--edge);width:100%}
+[data-ui=spacer] {flex:1}
+[data-ui=arrow]:empty::before {content:"→"}
+[data-ui=icon] {display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-align:middle}
+[data-ui=icon]::before {content:"";display:block;width:100%;height:100%;background:currentColor;mask:var(--icon) center/contain no-repeat}
+/* Keep native progress semantics while drawing a uniform track across browsers. */
+progress {
+  --fill:var(--accent,var(--series,#19a571));
+  --track:color-mix(in srgb,var(--fill) 11%,transparent);
+  appearance:none; display:block; width:100%; height:7px; border:0;
+  border-radius:999px; overflow:hidden; background:var(--track);
+}
+progress::-webkit-progress-bar {background:transparent}
+progress::-webkit-progress-value {background:var(--fill);border-radius:inherit}
+progress::-moz-progress-bar {background:var(--fill);border-radius:inherit}
+[data-size=sm] {font-size:12px}
+[data-size=md] {font-size:14px}
+[data-size=lg] {font-size:18px}
+[data-color=neutral] {color:var(--soft);--accent:var(--soft)}
+[data-color=info] {color:var(--info);--accent:var(--info)}
+[data-color=success] {color:var(--success);--accent:var(--success)}
+[data-color=warning] {color:var(--warning);--accent:var(--warning)}
+[data-color=danger] {color:var(--danger);--accent:var(--danger)}
+
+/* Static lists keep their labels in the markup, including task status. */
+:is([data-ui=timeline],[data-ui=steps],[data-ui=checklist],[data-ui=bars]) {
+  margin:0;padding:0;list-style:none;
+}
+:is([data-ui=timeline],[data-ui=steps],[data-ui=checklist]) > li {
+  position:relative;padding-inline-start:2.3em;
+}
+:is([data-ui=timeline],[data-ui=steps],[data-ui=checklist]) > li:not(:last-child) {
+  padding-block-end:1em;
+}
+:is([data-ui=timeline],[data-ui=steps],[data-ui=checklist]) > li::before {
+  content:"";position:absolute;inset-inline-start:0;inset-block-start:0;
+  display:grid;place-items:center;box-sizing:border-box;color:var(--accent,var(--info));
+  width:1.55em;height:1.55em;border-radius:50%;font-weight:600;
+}
+[data-ui=timeline] > li::before {
+  width:.7em;height:.7em;inset-inline-start:.425em;inset-block-start:.425em;background:currentColor;
+}
+[data-ui=timeline] > li:not(:last-child)::after {
+  content:"";position:absolute;inset-inline-start:calc(.775em - 1px);inset-block:1.3em -.25em;
+  width:2px;background:var(--edge);
+}
+[data-ui=steps] > li::before {
+  content:counter(list-item);background:color-mix(in srgb,currentColor 12%,transparent);
+}
+[data-ui=checklist] > li::before {
+  border:1px solid var(--soft);border-radius:4px;transform:scale(.82);
+}
+[data-ui=checklist] > li[data-state=done]::before {
+  content:"✓";color:var(--success);border-color:currentColor;background:color-mix(in srgb,currentColor 10%,transparent);
+}
+[data-ui=callout] {
+  margin:0;padding:10px 14px;border-inline-start:3px solid var(--accent,var(--info));
+  background:color-mix(in srgb,var(--accent,var(--info)) 8%,transparent);
+}
+[data-ui=facts] {
+  display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr);gap:8px 16px;margin:0;
+}
+[data-ui=facts] > dt {color:var(--soft)}
+[data-ui=facts] > dd {margin:0;font-weight:500}
+[data-ui=bars] {display:grid;gap:12px}
+[data-ui=bars] > li {
+  display:grid;grid-template-columns:minmax(0,1fr) fit-content(50%);gap:4px 12px;align-items:end;
+}
+[data-ui=bars] > li > strong {text-align:end;font-variant-numeric:tabular-nums}
+[data-ui=bars] > li > progress {grid-column:1/-1;--fill:var(--accent,var(--info))}
+@container (max-width:300px) {
+  [data-ui=facts] {grid-template-columns:1fr;gap:2px}
+  [data-ui=facts] > dd:not(:last-child) {margin-block-end:8px}
+}
+
+/* Attribute-driven dashboards. Scope legacy overrides to multi-card reports. */
+[data-ui=grid] > [data-ui=card]:nth-child(6n+1),progress:nth-of-type(4n+1) {--tone:#1ca46e}
+[data-ui=grid] > [data-ui=card]:nth-child(6n+2),progress:nth-of-type(4n+2) {--tone:#419af2}
+[data-ui=grid] > [data-ui=card]:nth-child(6n+3),progress:nth-of-type(4n+3) {--tone:#9280df}
+[data-ui=grid] > [data-ui=card]:nth-child(6n+4),progress:nth-of-type(4n+4) {--tone:#ef9b3d}
+[data-ui=grid] > [data-ui=card]:nth-child(6n+5) {--tone:#ee7952}
+[data-ui=grid] > [data-ui=card]:nth-child(6n+6) {--tone:#ed5872}
+[data-ui=grid] > [data-ui=card] {--series:var(--tone)}
+[data-ui=grid] [data-ui=icon] {
+  color:var(--accent,var(--series)); width:32px; height:32px;
+  padding:6px;border-radius:10px;background:color-mix(in srgb,currentColor 10%,transparent);
+}
+[data-ui=grid] [data-ui=icon]:not([data-color]) {color:var(--series)}
+[data-ui=stat] small {font:400 13px/1.4 var(--sans);color:var(--soft)}
+[data-ui=grid] [data-ui=card] > [data-ui=row]:first-child {justify-content:space-between}
+[data-ui=grid] [data-ui=card] > [data-ui=row]:first-child [data-ui=badge] {
+  padding:0;background:none;font-size:12px;
+}
+[data-ui=grid] [data-ui=card] > [data-ui=row]:first-child [data-color=warning] {color:var(--soft)}
+[data-ui=card]:has(> [data-ui=grid] > [data-ui=card]) {
+  padding:0!important;border:none!important;background:transparent!important;
+  border-radius:0!important;gap:14px;
+}
+[data-ui=card]:has(> [data-ui=grid]) > [data-ui=divider] {margin:0!important}
+[data-ui=card]:has(> [data-ui=grid]) > [data-ui=row]:first-child {align-items:center!important}
+[data-ui=card]:has(> [data-ui=grid]) > [data-ui=row]:first-child > [data-ui=column] {flex:1 1 220px}
+[data-ui=card]:has(> [data-ui=grid]) h2 {font-size:20px!important;line-height:1.35}
+[data-ui=grid] > [data-ui=card]:has(> [data-ui=stat]) {
+  border:1px solid var(--edge)!important;padding:15px!important;
+  background:transparent!important;gap:8px;
+}
+[data-ui=grid] > [data-ui=card]:has(> [data-ui=stat]) > * {margin-block:0!important}
+[data-ui=grid] > [data-ui=card] > [data-ui=stat] {font-size:23px!important;font-weight:650!important}
+[data-ui=grid] > [data-ui=card] > p {font-size:13px!important}
+[data-ui=grid] > [data-ui=card] > progress {height:6px!important}
+@media(prefers-color-scheme:dark) {
+  [data-ui=card]:has(> [data-ui=grid]) :is(div,span,p,small,strong,h2,h3):not([data-color]) {
+    color:inherit!important;background-color:transparent!important;border-color:var(--edge)!important;
+  }
+}
+
+/* A single ring, or a stack of up to four rings sharing one centre. */
+[data-ui=box]:has(> progress[data-variant=ring]) {
+  display:grid;place-items:center;grid-template:100% / 100%;gap:0;width:116px;max-width:100%;aspect-ratio:1;flex:none;
+}
+[data-ui=box] > progress[data-variant=ring] {grid-area:1/1;--accent:var(--tone);width:100%!important}
+[data-ui=box] > progress[data-variant=ring]:nth-of-type(2) {width:78%!important}
+[data-ui=box] > progress[data-variant=ring]:nth-of-type(3) {width:56%!important}
+[data-ui=box] > progress[data-variant=ring]:nth-of-type(4) {width:34%!important}
+:where(div):not([data-ui]):has(> [data-ui=stat] + progress:not([data-variant]) + [data-ui=caption]) {
+  display:grid;justify-items:center;align-items:center;gap:4px;
+  background:none!important;border:none!important;padding:0!important;width:106px!important;
+}
+:where(div):not([data-ui]):has(> [data-ui=stat] + progress:not([data-variant]) + [data-ui=caption]) > [data-ui=stat] {
+  grid-area:2/1;margin:0!important;font-size:19px!important;z-index:1;
+}
+progress[data-variant=ring],
+:where(div):not([data-ui]) > [data-ui=stat] + progress:not([data-variant]):has(+ [data-ui=caption]) {
+  width:88px!important;max-width:100%;height:auto!important;aspect-ratio:1;
+  background:conic-gradient(var(--fill) var(--completion),var(--track) 0);
+  mask:radial-gradient(closest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));
+}
+progress[data-variant=ring]::-webkit-progress-value,
+:where(div):not([data-ui]) > [data-ui=stat] + progress:not([data-variant]):has(+ [data-ui=caption])::-webkit-progress-value {background:transparent}
+progress[data-variant=ring]::-moz-progress-bar,
+:where(div):not([data-ui]) > [data-ui=stat] + progress:not([data-variant]):has(+ [data-ui=caption])::-moz-progress-bar {background:transparent}
+:where(div):not([data-ui]) > [data-ui=stat] + progress:not([data-variant]):has(+ [data-ui=caption]) {grid-area:2/1}
+@container (max-width:480px) {
+  [data-ui=card]:has(> [data-ui=grid]) h2 {font-size:17px!important;text-wrap:balance}
+}

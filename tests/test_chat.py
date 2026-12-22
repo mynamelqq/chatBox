@@ -41,7 +41,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         body = "".join("data: " + (c if isinstance(c, str) else json.dumps(c)) + "\n\n" for c in chunks)
         return httpx.Response(200, text=body)
 
-    async def send(self, text="", retry=None, images=None):
+    async def send(self, text="", retry=None, images=None, repair=None):
         client = httpx.AsyncClient
 
         def factory(**kwargs):
@@ -50,13 +50,109 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(httpx, "AsyncClient", factory):
             stream = await self.app.chat(self.app.ChatRequest(
-                session_id=self.sid, content=text, retry_of_message_id=retry, images=images or []))
+                session_id=self.sid, content=text, retry_of_message_id=retry, images=images or [], repair=repair))
             return "".join([frame async for frame in stream.body_iterator])
 
     def history(self):
         items = json.loads(self.requests[-1].content)["messages"]
-        self.assertEqual(items[0], {"role": "system", "content": self.app.SVG_INSTRUCTIONS})
+        self.assertEqual(items[0], {"role": "system", "content": self.app.BASE_PROMPT})
         return [item["content"] for item in items[1:]]
+
+    def test_visual_catalog(self):
+        s = self.app
+        catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
+        prompt = s.visual_instructions(catalog)
+        for fence in catalog["fences"].values():
+            self.assertIn(fence, s.BASE_PROMPT)
+        self.assertLess(len(s.BASE_PROMPT), len(prompt) // 3)
+        for value in [*catalog["fences"].values(), *catalog["html"]["attributes"].values(),
+                      *catalog["app"]["libs"], *catalog["app"]["theme"], *catalog["app"]["utilities"],
+                      catalog["html"]["example"], catalog["app"]["example"]]:
+            self.assertIn(value, prompt)
+        self.assertEqual(prompt.count(s.SVG_INSTRUCTIONS), 1)
+        del catalog["app"]["libs"]["echarts"]
+        self.assertNotIn("echarts", s.visual_instructions(catalog))
+        del catalog["fences"]["app"]
+        self.assertNotIn("app-render", s.visual_instructions(catalog))
+
+    async def test_image_routing(self):
+        client = httpx.AsyncClient
+        def upstream(req):
+            self.requests.append(req)
+            if req.url.host == "api.pexels.com":
+                self.assertEqual(req.headers["Authorization"], "photo-key")
+                self.assertEqual(req.url.params["per_page"], "5")
+                return httpx.Response(200, json={"photos": [{"src": {"medium": "https://images.pexels.com/a"},
+                    "url": "https://pexels.com/a", "photographer": "Alice"}]})
+            self.assertEqual(str(req.url), "https://google.serper.dev/images")
+            self.assertEqual(req.headers["X-API-KEY"], "web-key")
+            self.assertEqual(json.loads(req.content), {"q": "Christmas gift box", "num": 5})
+            return httpx.Response(200, json={"images": [
+                {"thumbnailUrl": "javascript:bad", "link": "https://example.com"},
+                {"thumbnailUrl": "https://example.com/a", "link": "https://example.com/gift"}]})
+
+        path = "/api/images/search"
+        body = {"query": "Christmas gift box", "count": 5, "type": "stock"}
+        async with client(transport=httpx.ASGITransport(app=self.app.app), base_url="http://test") as api:
+            with patch.dict(os.environ, PEXELS_API_KEY="photo-key", SERPER_API_KEY=""), \
+                    patch.object(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(upstream))):
+                self.assertIn("stock", self.app.load_prompts()[0])
+                self.assertNotIn("web 用于", self.app.load_prompts()[0])
+                for _ in range(2):
+                    res = await api.post(path, json=body)
+                    self.assertEqual(res.json()["images"][0]["credit"], "Pexels · Alice")
+                body["type"] = "web"
+                self.assertEqual((await api.post(path, json=body)).status_code, 503)
+                os.environ["SERPER_API_KEY"] = "web-key"
+                self.assertIn("web 用于", self.app.load_prompts()[0])
+                res = await api.post(path, json=body)
+                self.assertEqual([r["credit"] for r in res.json()["images"]], ["example.com"])
+                for invalid in ({"type": "unknown"}, {"count": 11}, {"query": "  "}):
+                    self.assertEqual((await api.post(path, json=body | invalid)).status_code, 422)
+                self.assertEqual(len(self.requests), 2)
+
+    def test_visual_catalog_fallback(self):
+        for invalid in ("", "null", '{"fences":{}}'):
+            with patch.object(Path, "read_text", return_value=invalid):
+                prompt, repairs = self.app.load_prompts()
+                self.assertEqual(repairs, {})
+                self.assertIn(self.app.SVG_INSTRUCTIONS, prompt)
+                self.assertNotIn("app-render", prompt)
+
+    async def test_same_rendering_guidance_for_every_conversation(self):
+        s = self.app
+        for question in ("你好", "为什么地球会有四季？", "How do these parts work together?",
+                         "只用文字回答", "做个三维交互应用", "继续调整", "画一张折线图"):
+            with self.subTest(question=question):
+                await self.send(question)
+                messages = json.loads(self.requests[-1].content)["messages"]
+                self.assertEqual(messages[0], {"role": "system", "content": s.BASE_PROMPT})
+                self.assertEqual(messages[-1]["content"], question)
+        self.assertIn("自主选择", s.BASE_PROMPT)
+        self.assertIn("纯文字", s.BASE_PROMPT)
+        self.assertIn("viewBox", s.BASE_PROMPT)
+
+    async def test_component_repair(self):
+        s = self.app
+        prefix = "📊 保留\n~~~html-render\n<p>保留</p>\n~~~\n"
+        bad = "~~~chart-render\n{}\n~~~"
+        self.answer = prefix + bad + "\n结尾"
+        await self.send("做图表")
+        original = (await s.session_messages(self.sid))[-1]
+        repair = {"kind":"chart", "start":len(prefix), "reason":"缺少序列"}
+        self.answer = '~~~chart-render\n{"type":"bar","labels":["A"],"series":[{"data":[1]}]}\n~~~'
+        self.assertIn("event: done", await self.send(retry=original["id"], repair=repair))
+        messages = await s.session_messages(self.sid)
+        self.assertEqual(messages[-1]["content"], prefix + self.answer + "\n结尾")
+        self.assertEqual(messages[-2]["content"], original["content"])
+        history = json.loads(self.requests[-1].content)["messages"]
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0]["content"], s.REPAIR_PROMPTS["chart"])
+        self.assertNotIn("保留", history[-1]["content"])
+        self.assertIn("缺少序列", history[-1]["content"])
+        self.answer = bad + "\n~~~app-render\n1\n~~~"
+        self.assertIn("event: error", await self.send(retry=original["id"], repair=repair))
+        self.assertEqual(await s.session_messages(self.sid), messages)
 
     async def test_resume_svg_without_repeating_generation(self):
         s = self.app
@@ -199,9 +295,89 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             else:
                 instruction = payload["messages"][0]["content"]
             self.assertIn("svg-render", instruction)
-            self.assertEqual(instruction, self.app.SVG_INSTRUCTIONS)
+            self.assertEqual(instruction, self.app.BASE_PROMPT)
+            instruction = self.app.REPAIR_PROMPTS["svg"]
             for token in ('0 0 340 270', 'fill-opacity="0.09"', 'font-size="13"', '开放式箭头', '*一句简短图注*'):
                 self.assertIn(token, instruction)
+
+    async def test_context_window_preserves_turns_and_storage(self):
+        await self.send("old")
+        await self.send("recent")
+        upstream = self.upstream
+        def count_or_chat(request):
+            if request.url.path.endswith("/responses/input_tokens"):
+                items = json.loads(request.content)["input"]
+                self.assertEqual(items[0]["content"], self.app.BASE_PROMPT)
+                return httpx.Response(200, json={"input_tokens": 201000 if len(items) > 4 else 190000})
+            return upstream(request)
+
+        self.upstream = count_or_chat
+        question = "x" * 200000
+        self.assertIn("最早的 1 轮", await self.send(question))
+        self.assertEqual(self.history(), ["recent", "ok", question])
+        self.assertEqual(json.loads(self.requests[-1].content)["max_tokens"], 32768)
+        self.assertEqual(len(await self.app.session_messages(self.sid)), 6)
+
+    async def test_context_boundary_by_provider(self):
+        s = self.app
+        question = "问" * 70000
+        for provider, local, suffix, field in [
+            ("anthropic", False, "/messages/count_tokens", "input_tokens"),
+            ("gemini", False, ":countTokens", "totalTokens"),
+            ("openai", True, "/tokenize", "count"),
+        ]:
+            self.sid = (await s.create_session())["id"]
+            s.runtime_settings.update(provider_format=provider, local_enabled=local, thinking_level="high")
+            upstream = ChatTests.upstream
+            def count_or_chat(request):
+                if request.url.path.endswith(suffix):
+                    self.assertIn(question, request.content.decode())
+                    return httpx.Response(200, json={field: 200000})
+                return upstream(self, request)
+
+            self.upstream = count_or_chat
+            self.frames = {
+                "anthropic": [{"type": "content_block_delta", "delta": {"text": "ok"}}, {"type": "message_stop"}],
+                "gemini": [{"candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}]}],
+            }.get(provider)
+            self.assertIn("event: done", await self.send(question))
+            payload = json.loads(self.requests[-1].content)
+            if provider == "gemini":
+                self.assertEqual(payload["generationConfig"]["maxOutputTokens"], 32768)
+            else:
+                self.assertEqual(payload["max_tokens"], 32768)
+            if provider == "anthropic":
+                self.assertEqual(payload["thinking"]["budget_tokens"], 9216)
+
+    async def test_full_input_keeps_configured_output(self):
+        self.app.MAX_TOKENS = 62768
+        def count_or_chat(request):
+            if request.url.path.endswith("/responses/input_tokens"):
+                return httpx.Response(200, json={"input_tokens": 200000})
+            return ChatTests.upstream(self, request)
+
+        self.upstream = count_or_chat
+        self.assertIn("event: done", await self.send("x" * 200000))
+        self.assertEqual(json.loads(self.requests[-1].content)["max_tokens"], 62768)
+
+    async def test_local_reserves_full_output(self):
+        self.app.MAX_TOKENS = 62768
+        self.app.runtime_settings["local_enabled"] = True
+        def count_or_chat(request):
+            if request.url.path.endswith("/tokenize"):
+                count = 199377 if len(json.loads(request.content)["messages"]) > 2 else 199376
+                return httpx.Response(200, json={"count": count})
+            return ChatTests.upstream(self, request)
+
+        self.upstream = count_or_chat
+        await self.send("old")
+        self.assertIn("最早的 1 轮", await self.send("x" * 200000))
+        self.assertEqual(json.loads(self.requests[-1].content)["max_tokens"], 62768)
+
+    async def test_context_fallback_rejects_oversized_question(self):
+        self.upstream = lambda request: httpx.Response(404)
+        self.assertIn("请缩短消息", await self.send("问" * 210000))
+        self.assertEqual(len(await self.app.session_messages(self.sid)), 1)
 
     async def test_context_limit_and_thinking_budgets(self):
         self.app.runtime_settings["provider_format"] = "anthropic"

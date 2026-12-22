@@ -1,7 +1,6 @@
 // Optional dev-only browser test: node tests/test_svg.cjs (Playwright + Chromium).
 // No real server, upstream credentials or chat data are needed.
 const assert = require("node:assert/strict");
-const path = require("node:path");
 
 module.exports = async function testSvg(page, inspect = async () => {}) {
   page.setDefaultTimeout(5000);
@@ -20,49 +19,15 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
   const chunks = ["节点按顺序出现。\n" + open.slice(0, 6), open.slice(6) + start + rest.slice(0, 13),
     rest.slice(13) + close, "*数据经由", " AI Flux 传递。*\n图后正文\n", open + start + rest + close, fence + "svg\n" + start + rest + close];
   const messages = [{id: 1, role: "user", content: "展示数据路径"}, {id: 2, role: "assistant", content: chunks.join("")}];
-  let saved = false;
-  await page.route("**/*", route => {
-    const url = new URL(route.request().url());
-    const p = url.pathname;
-    if (url.origin !== "http://localhost") {
-      errors.push(url.origin);
-      return route.abort();
-    }
-    if (p === "/" || p.startsWith("/static/")) return route.fulfill({
-      path: path.join(__dirname, "../web", p === "/" ? "index.html" : p.slice(8)),
-    });
-    const data = {
-      "/api/sessions": [{id: "s", title: "图解测试"}],
-      "/api/sessions/s/messages": saved ? messages : [],
-      "/api/sessions/s/draft": {content: "", images: []},
-      "/api/settings": {provider_format: "openai", model: "test", thinking_level: "medium"},
-      "/api/profiles": [],
-    };
-    return route.fulfill({json: data[p] || {}});
-  });
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {value: {writeText(text) { window.copied = text; }}});
-    const original = window.fetch;
-    window.requests = [];
-    window.fetch = async (url, options) => {
-      if (url !== "/api/chat") return original(url, options);
-      requests.push(JSON.parse(options.body));
-      return new Response(new ReadableStream({start(controller) {
-        window.pushText = text => controller.enqueue(new TextEncoder().encode("data: " + JSON.stringify({text}) + "\n\n"));
-        window.stop = done => {
-          if (done) controller.enqueue(new TextEncoder().encode("event: done\ndata: {}\n\n"));
-          controller.close();
-        };
-      }}));
-    };
-  });
-  await page.goto("http://localhost/");
-  await page.waitForSelector(".session-open", {state: "attached"});
+  const save = await require("./chat_fixture.cjs")(page, messages, errors);
   await page.evaluate(async () => {
     const {validateSvg} = await import("/static/svg/validate.js");
     const invalid = [
       '<script>alert(1)</script>', '<foreignObject/>', '<image href="https://example.invalid"/>',
       '<path onload="alert(1)"/>', '<rect fill="url(https://example.invalid)"/>', '<use href="#a"/>',
+      '<circle cx="seventy" r="2" fill="red"/>',
+      '<circle cx="seventy" fill="none" onload="alert(1)"/>',
+      '<g stroke="black"><circle cx="seventy" fill="none"/></g>',
       '<rect fill="u&#114;l(data:text/html,xxx)"/>', '<g style="background:url(x)"/>',
       '<animate/>', '<style>@import "x"</style>', '<rect xml:base="https://example.invalid"/>',
       '<rect xmlns="http://www.w3.org/1999/xhtml"/>', '<path marker-end="url(#unknown)"/>',
@@ -75,6 +40,13 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
       if (!rejected) throw Error("Unexpectedly accepted " + source.slice(0, 100));
     }
     validateSvg('<svg width="100" height="100"><rect width="60" height="40"/></svg>');
+    const {imageUrl} = await import("/static/svg/theme.js");
+    const seasons = validateSvg('<svg viewBox="0 0 340 270"><title>季节</title>' +
+      '<rect width="340" height="270" fill="#ffffff"/><circle cx=" seventy" cy="112" r="1" fill="none"/>' +
+      '<circle cx="70" cy="112" r="29"/><rect width="70" height="30" fill="white"/></svg>');
+    const rendered = decodeURIComponent(imageUrl(seasons,false));
+    if (rendered.includes("seventy") || rendered.includes("#ffffff") ||
+        !rendered.includes('cx="70"') || !rendered.includes('width="70"')) throw Error("Incorrect paper removal");
   });
   await page.fill("#message-input", messages[0].content);
   await page.press("#message-input", "Enter");
@@ -83,6 +55,7 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
   await send(chunks[0]);
   await send(chunks[1]);
   await page.waitForSelector(".svg-card.drawing img");
+  await page.locator(".svg-card .component-status.is-busy").getByText(/预览未完成/).waitFor();
   await inspect("preview");
   await page.evaluate(() => {
     window.preview = document.querySelector(".svg-stage img");
@@ -100,45 +73,41 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
   assert.ok(await page.evaluate(() => preview.isConnected));
   await send(chunks[2]);
   await page.waitForSelector(".svg-card:not(.drawing) img");
+  assert.equal(await page.locator(".svg-card .component-status.is-busy").count(),0);
   assert.ok(await page.evaluate(() => preview.isConnected && preview.src !== before && changes === 1));
   for (const chunk of chunks.slice(3)) await send(chunk);
   await page.waitForFunction(() => document.querySelectorAll(".svg-stage img").length === 2);
-  saved = true;
+  save();
   await page.evaluate(() => stop(true));
   await page.waitForSelector(".message-assistant:not(.is-streaming)");
   assert.ok(await page.evaluate(() => preview.isConnected && changes === 1));
   assert.equal((await page.locator(".message-content pre code").textContent()).trim(), start + rest);
   const card = page.locator(".svg-card").first();
+  const checkWidth = async () => assert.ok(await page.locator(".svg-card").evaluateAll(cards =>
+    cards.every(el => el.offsetWidth === el.parentElement.clientWidth &&
+      el.getBoundingClientRect().left === el.parentElement.getBoundingClientRect().left)));
+  await page.setViewportSize({width: 1920, height: 1080});
+  await checkWidth();
   assert.equal(await card.locator("figcaption").innerText(), "数据经由 AI Flux 传递。");
   assert.ok((await page.locator(".message-assistant .message-content").innerText()).includes("图后正文"));
   await page.mouse.move(0, 0);
-  const opacity = () => card.locator(".svg-tools").evaluate(el => getComputedStyle(el).opacity);
-  assert.equal(await opacity(), "0");
-  await card.getByText("复制源码").focus();
-  assert.equal(await opacity(), "1");
-  await card.getByText("复制源码").blur();
   await card.hover();
-  assert.equal(await opacity(), "1");
-  await card.getByText("复制源码").click();
-  assert.equal(await page.evaluate(() => copied.trim()), start + rest);
-  await card.getByText("放大").click();
-  await page.waitForSelector(".svg-zoom img");
-  await page.keyboard.press("Escape");
-  const [file] = await Promise.all([page.waitForEvent("download"), card.getByText("下载").click()]);
-  assert.equal(file.suggestedFilename(), "diagram.svg");
-  assert.equal(await file.failure(), null);
-  await page.mouse.move(0, 0);
-  await page.evaluate(() => document.activeElement.blur());
+  assert.equal(await card.locator("button,.svg-tools,[download]").count(),0);
   await inspect("final");
   await page.emulateMedia({colorScheme: "dark"});
-  await page.waitForFunction(() => preview.isConnected && changes === 2 && decodeURIComponent(preview.src).includes("#f7f5eb"));
+  assert.ok(await card.evaluate(el=>{
+    const style = getComputedStyle(el);
+    return style.backgroundColor === "rgba(0, 0, 0, 0)" && style.borderTopWidth === "0px" &&
+      style.paddingLeft === "0px" && !decodeURIComponent(el.querySelector("img").src).includes("#f7f5eb");
+  }));
   assert.ok(await page.evaluate(() => {
     const xml = decodeURIComponent(preview.src.split(",")[1]);
     const svg = new DOMParser().parseFromString(xml, "application/xml");
     return svg.querySelectorAll("rect").length === 2 && xml.includes("#345d91");
   }));
   await page.setViewportSize({width: 390, height: 820});
-  assert.equal(await opacity(), "1");
+  await checkWidth();
+  assert.equal(await card.locator("button,.svg-tools,[download]").count(),0);
   assert.ok(await card.evaluate(c => c.getBoundingClientRect().right <= innerWidth));
   await inspect("dark");
   await page.reload();
@@ -170,7 +139,8 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
     await new Promise(resolve => setTimeout(resolve, 350));
     if (!figure.element.querySelector("img")) throw Error("No preview");
     figure.update({source: start + '<script>bad</script></svg>', phase: "final"});
-    if (!figure.element.querySelector("pre") || figure.element.querySelector("img,script")) throw Error("Unsafe fallback");
+    if (figure.element.querySelector(".is-busy") || figure.element.hasAttribute("aria-busy")) throw Error("Loading after error");
+    if (!figure.element.classList.contains("failed") || figure.element.querySelector("pre,img,script")) throw Error("Unsafe fallback");
     figure.update(splitMarkdown(open + start, false)[0]);
     if (!figure.element.textContent.includes("未闭合")) throw Error("Missing fallback");
     figure.destroy();
@@ -180,6 +150,7 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
     next.update({source: start.slice(0, start.indexOf(">") + 1), phase: "drawing"});
     await delay(200);
     if (next.element.querySelector(".svg-stage").style.aspectRatio !== "600 / 235") throw Error("No reserved canvas");
+    if (next.element.querySelector(".svg-stage").clientHeight) throw Error("Empty canvas occupied the page");
     next.update({source: complete, phase: "drawing"});
     await delay(300);
     const img = next.element.querySelector("img");

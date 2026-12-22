@@ -1,0 +1,248 @@
+import { AppFormatError, validateApp } from "./validate.js";
+import { bootstrap, connect } from "./bridge.js";
+import { dependency } from "./dependencies.js";
+import { app } from "../render/catalog.js";
+import { createLoadingState } from "../render/loading.js";
+
+// Keep defaults below app styles and utility classes in both preview and final frames.
+const theme = Object.entries(app?.theme ?? {}).map(([key, value]) => key + ":" + value).join(";");
+const baseStyles = `
+  html,body { background:#fcfcfc!important }
+  /* The conversation owns vertical scrolling. Never change the available
+     width while a new preview is waiting for its measured height. */
+  html { color-scheme:light; overflow-y:hidden!important; overflow-anchor:none }
+  @layer app-defaults {
+    :where(main,section,article,div,form,fieldset,label,input,select,textarea) { min-width:0 }
+    input[type=range] { margin-inline:0 }
+    [_echarts_instance_] { contain:inline-size }
+    :root { ${theme}; color:var(--foreground) }
+    body {
+      box-sizing:border-box; margin:0; padding:0; display:flow-root;
+      font:14px/1.55 system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+      overflow-wrap:anywhere;
+    }
+    h1,h2,h3,p { margin:0 }
+    h1 { font-size:20px }
+    h2 { font-size:17px }
+    h3 { font-size:15px }
+    small { font-size:12px; color:var(--muted-foreground) }
+    .ui-stack,.ui-grid,.ui-field { display:grid; grid-template-columns:minmax(0,1fr) }
+    .ui-stack,.ui-grid,.ui-row { gap:var(--spacing) }
+    .ui-row { display:flex; flex-wrap:wrap; align-items:center }
+    .ui-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)) }
+    .ui-field { gap:4px; min-width:0 }
+    .ui-title { font-size:16px; font-weight:600; line-height:1.4 }
+    .ui-caption { font-size:13px; color:var(--muted-foreground) }
+    .ui-status { display:block; min-height:1.5em; font-variant-numeric:tabular-nums }
+    .ui-header,.ui-actions { display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap }
+    .ui-header { justify-content:space-between; padding-bottom:14px; border-bottom:1px solid #e5e5e7 }
+    .ui-panel,.ui-result { padding:clamp(14px,3vw,22px); border-radius:16px }
+    .ui-panel { background:white; border:1px solid #e5e5e7 }
+    .ui-result { background:#f5f5f6; text-align:center }
+    .ui-value { display:block; font-size:clamp(28px,6vw,40px); line-height:1.25;
+      letter-spacing:-.025em; font-weight:650; font-variant-numeric:tabular-nums }
+    .ui-result > .ui-value { margin:4px 0 }
+    .ui-field :is(input:not([type=checkbox],[type=radio]),select,textarea) { width:100%; min-width:0 }
+    hr { border:0; border-top:1px solid var(--border); margin:var(--spacing) 0 }
+    input,button,select,textarea {
+      box-sizing:border-box; font:inherit; color:inherit; max-width:100%;
+      accent-color:var(--viz-series-1);
+    }
+    button,select,textarea,input:not([type=range],[type=checkbox],[type=radio],[type=color]) {
+      min-height:38px; padding:7px 12px; background:#fff;
+      border:1px solid var(--border); border-radius:var(--radius);
+    }
+    button,select { cursor:pointer }
+    button { font-weight:500 }
+    :is(input,select,textarea):focus-visible { outline-offset:-2px }
+    @media(max-width:480px) {
+      input,select,textarea { font-size:16px }
+      button { min-height:40px }
+    }
+    button:enabled:hover { background:var(--muted) }
+    button[type=submit] { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary) }
+    button[type=submit]:enabled:hover { background:var(--primary); opacity:.88 }
+    :focus-visible { outline:2px solid var(--viz-series-1); outline-offset:2px }
+    :disabled { opacity:.55; cursor:not-allowed }
+  }
+`;
+
+async function hash(code) {
+  const bytes = new TextEncoder().encode(code);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return "'sha256-" + btoa(String.fromCharCode(...new Uint8Array(digest))) + "'";
+}
+
+async function assemble(doc, nonce, preview) {
+  const libraries = Object.fromEntries(await Promise.all(doc.libs.map(async k => [k, await dependency(k)])));
+  const boot = "(" + bootstrap.toString() + ")(" + JSON.stringify(nonce) + "," +
+    JSON.stringify(libraries.lucide || null).replaceAll("<", "\\u003c") + "," + preview + ")";
+  const scripts = [boot, libraries.echarts, libraries.three, ...doc.scripts].filter(Boolean)
+    .map(code => code.replace(/\r\n?/g, "\n"));
+  const hashes = await Promise.all(scripts.map(hash));
+  const policy = "default-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; " +
+    "base-uri 'none'; form-action 'none'; worker-src 'none'; img-src data:; " +
+    "style-src 'unsafe-inline'; script-src " + hashes.join(" ");
+  const css = baseStyles + (libraries.tailwind || "");
+  const tags = scripts.map(code => "<script>" + code + "</script>");
+  return '<!doctype html><html' + doc.htmlAttrs + '><head><meta http-equiv="Content-Security-Policy" content="' +
+    policy + '"><meta name="referrer" content="no-referrer">' + tags.shift() +
+    "<style>" + css + "</style><style data-preview-styles>" + doc.styles.join("\n") + "</style>" +
+    // Keep standalone graphics within their container, leaving chart layers to ECharts.
+    "<style>body{margin:0!important;padding:12px 0!important}@media(min-width:680px){body{padding-block:4px!important}}" +
+    ":is(canvas,svg,img):only-child:not([_echarts_instance_] *){min-width:0!important;max-width:100%}</style>" +
+    "</head><body" + doc.bodyAttrs + ">" + doc.markup + tags.join("") + "</body></html>";
+}
+
+export function createAppFrame(resize) {
+  const element = document.createElement("section");
+  element.className = "app-card";
+  const status = createLoadingState(element);
+  element.append(status.element);
+  let latest, frame, retained, bridge, timer, snapshot, generation = 0;
+  function supported() {
+    return crypto.subtle && crypto.randomUUID && "sandbox" in HTMLIFrameElement.prototype &&
+      window.MessageChannel && "srcdoc" in HTMLIFrameElement.prototype && window.SecurityPolicyViolationEvent;
+  }
+  function clearFrame(message = "") {
+    generation++;
+    clearTimeout(timer);
+    timer = snapshot = null;
+    bridge?.close();
+    bridge = null;
+    frame?.remove();
+    retained?.remove();
+    retained = null;
+    frame = null;
+    if (message) status.begin(message);
+    else status.end();
+    resize();
+  }
+  function showFallback(message) {
+    clearFrame();
+    status.end(message);
+    resize();
+    element.classList.add("failed");
+    element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:message}));
+  }
+  function fail() {
+    showFallback("应用脚本运行异常或加载超时");
+  }
+  async function run(doc, preview = false) {
+    const id = ++generation;
+    if (!preview) status.begin(doc.libs.includes("three") ? "正在加载三维场景" : "正在启动应用");
+    try {
+      const nonce = crypto.randomUUID();
+      const srcdoc = await assemble(doc, nonce, preview);
+      if (generation !== id || !element.isConnected) return;
+      const previousHeight = frame?.style.height;
+      bridge?.close();
+      // Keep the inert preview painted until the final document has measured
+      // its own content, even when both documents have the same height.
+      if (!preview && frame?.dataset.preview) retained = frame;
+      else frame?.remove();
+      frame = document.createElement("iframe");
+      frame.toggleAttribute("data-wide",doc.wide);
+      if (previousHeight) frame.style.height = previousHeight;
+      if (retained) {
+        frame.dataset.staging = "true";
+        frame.inert = true;
+      }
+      if (preview) {
+        frame.inert = true;
+        frame.dataset.preview = "true";
+      }
+      frame.title = "交互应用";
+      frame.setAttribute("aria-label", "交互应用，操作不保存");
+      frame.setAttribute("sandbox", "allow-scripts");
+      frame.referrerPolicy = "no-referrer";
+      frame.allow = ["camera", "microphone", "geolocation", "clipboard-read", "clipboard-write",
+        "payment", "fullscreen", "display-capture", "usb", "serial", "hid", "autoplay"]
+        .map(key => key + " 'none'").join("; ");
+      bridge = connect(frame, nonce, fail, () => {
+        if (retained) {
+          retained.remove();
+          retained = null;
+          delete frame.dataset.staging;
+          frame.inert = false;
+        }
+        if (!preview && generation === id) status.end();
+        resize(element);
+      });
+      if (preview && (snapshot.markup !== doc.markup || snapshot.css !== doc.styles.join("\n"))) bridge.preview(snapshot);
+      frame.srcdoc = srcdoc;
+      element.append(frame);
+      if (preview) status.begin("正在绘制页面 · 暂不可操作");
+      resize();
+    } catch { if (generation === id) fail(); }
+  }
+  async function draw() {
+    timer = null;
+    const current = latest;
+    if (!supported()) {
+      status.end("预览需要支持安全沙箱的浏览器和 localhost 或 HTTPS");
+      return;
+    }
+    const source = current.source;
+    const title = /<title\s*>([^<]{1,100})<\/title>/i.exec(source)?.[1];
+    const phase = /<script[\s>]/i.test(source) ? "正在生成交互逻辑" :
+      /<body[\s>]/i.test(source) ? "正在绘制页面" :
+      /<style[\s>]/i.test(source) ? "正在生成样式" : "正在准备页面";
+    status.begin(frame ? phase + " · 暂不可操作" : (title ? title + " · " : "") + phase);
+    try {
+      const doc = await validateApp(current.source, true);
+      // A closed but empty layout shell is not a useful first preview.
+      if (!snapshot && !doc.markup.replace(/<[^>]*>/g, "").trim() &&
+          !/<(?:input|button|select|textarea|progress|hr)\b|data-lucide=/i.test(doc.markup)) return;
+      const css = doc.styles.join("\n");
+      if (latest !== current || (doc.markup === snapshot?.markup && css === snapshot.css)) return;
+      const first = !snapshot;
+      snapshot = { markup:doc.markup, css };
+      if (first) await run(doc, true);
+      else bridge?.preview(snapshot);
+    } catch (error) {
+      // Keep the last complete frame while a tag or style is still open.
+      if (!frame && error instanceof AppFormatError) status.begin("正在补全页面");
+    }
+  }
+  async function update(block) {
+    if (latest?.source === block.source && latest.phase === block.phase) return;
+    element.classList.remove("failed");
+    const drawing = latest?.phase === "drawing";
+    latest = block;
+    if (block.phase === "drawing") {
+      if (!drawing) clearFrame("正在准备页面");
+      timer ??= setTimeout(draw, snapshot ? 80 : 32);
+      return;
+    }
+    clearTimeout(timer);
+    timer = null;
+    generation++;
+    if (!drawing) clearFrame("正在加载应用");
+    else status.begin("正在检查应用");
+    try {
+      if (block.phase !== "final") throw new AppFormatError("应用代码块未闭合");
+      if (!supported()) {
+        throw new AppFormatError("缺少沙箱或加密能力，请用新版浏览器通过 localhost 或 HTTPS 打开");
+      }
+      const parsed = await validateApp(block.source);
+      if (latest !== block) return;
+      if (block.allowApp === false) throw new AppFormatError("回答未正常结束，应用未启动");
+      await run(parsed);
+    } catch (error) {
+      if (latest !== block) return;
+      showFallback(error instanceof AppFormatError ? error.message :
+        error instanceof SyntaxError ? "应用脚本存在语法错误" : "应用文档不完整或格式不受支持");
+    }
+  }
+  function destroy() {
+    latest = null;
+    clearFrame();
+  }
+  return { element, status, update, destroy, prepareMove() {
+    if (!frame) return;
+    const block = latest;
+    destroy();
+    return () => update(block);
+  } };
+}

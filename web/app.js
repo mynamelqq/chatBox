@@ -1,5 +1,6 @@
-import { splitMarkdown } from "./svg/protocol.js?v=svg-5";
-import { createDiagram } from "./svg/render.js?v=svg-5";
+import { messageText, splitMarkdown } from "./render/protocol.js";
+import { createRenderer } from "./render/registry.js";
+import { renderProse } from "./render/markdown.js";
 
 let sessions = [];
 let currentSessionId = null;
@@ -418,7 +419,7 @@ function createMessage(message, streaming = false) {
 async function copyMessage(message, button) {
   try {
     if (message.content) {
-      await navigator.clipboard.writeText(message.content);
+      await navigator.clipboard.writeText(message.role === "assistant" ? messageText(message.content) : message.content);
     } else if (message.images?.length && navigator.clipboard.write && window.ClipboardItem) {
       const image = message.images[0];
       const raw = atob(image.data);
@@ -441,172 +442,89 @@ async function copyMessage(message, button) {
   }, 1800);
 }
 
-function onDiagramResize() {
+function onDiagramResize(app) {
+  // A click inside the sandbox can resize its result area. Keep the controls in view.
+  if (document.activeElement?.matches(".app-card iframe")) return;
+  if (lastAutoScrollTop !== null && conversation.scrollTop < lastAutoScrollTop - 4 &&
+      conversation.scrollTop + conversation.clientHeight < conversation.scrollHeight - 4) {
+    followConversationBottom = false;
+  }
   if (followConversationBottom) {
+    // Once a live preview fills the reading area, keep its first controls
+    // visible instead of chasing late styles, chart canvases and table rows.
+    if (app?.querySelector("iframe[data-preview]") && app.clientHeight >= conversation.clientHeight) {
+      const shellTop = app.parentElement.getBoundingClientRect().top;
+      const offset = shellTop - conversation.getBoundingClientRect().top;
+      conversation.scrollTop += Math.max(0, offset);
+      followConversationBottom = false;
+      resumeFollowOnUserScroll = false;
+      return;
+    }
     conversation.scrollTop = conversation.scrollHeight;
     lastAutoScrollTop = conversation.scrollTop;
   }
 }
 
-function renderMarkdown(content, markdown, streaming) {
-  const blocks = splitMarkdown(markdown, streaming);
+function renderMarkdown(content, markdown, streaming, allowApp = true) {
+  // A closed fence followed by a newline cannot change as tokens arrive.
+  // Revisit the last SVG until its optional caption can be resolved.
+  const cached = content.parsedPrefix;
+  const offset = cached && markdown.startsWith(cached.text) ? cached.text.length : 0;
+  const tail = splitMarkdown(markdown.slice(offset), streaming);
+  for (const block of tail) if (block.start != null) block.start += offset;
+  const blocks = offset ? cached.blocks.concat(tail) : tail;
+  if (streaming) {
+    const stable = blocks.findLastIndex(b => b.phase === "final" && b.kind !== "svg" && b.end != null);
+    if (stable >= (offset ? cached.blocks.length : 0)) {
+      const end = blocks[stable].end + offset;
+      content.parsedPrefix = {text:markdown.slice(0,end), blocks:blocks.slice(0,stable+1)};
+    }
+  } else content.parsedPrefix = null;
   // Keep completed cards mounted while the trailing Markdown keeps changing.
+  let imageCount = 0;
   blocks.forEach((block, index) => {
+    const skipSearch = block.kind === "image" && ++imageCount > 6;
+    if (offset && index < cached.blocks.length && streaming) return;
     let node = content.children[index];
-    if (node?.blockKind !== block.kind) {
-      const diagram = block.kind === "svg" ? createDiagram(onDiagramResize) : null;
-      const next = diagram?.element || document.createElement(block.kind === "code" ? "pre" : "div");
-      if (block.kind === "code") next.append(document.createElement("code"));
-      next.diagram = diagram;
+    if (node?.blockKind !== block.kind || node.blockStart !== block.start) {
+      const renderer = createRenderer(block.kind, onDiagramResize);
+      const next = renderer?.element || document.createElement("div");
+      next.renderer = renderer;
+      next.blockStart = block.start;
       next.blockKind = block.kind;
       if (node) {
-        node.diagram?.destroy();
+        node.renderer?.destroy();
         node.replaceWith(next);
       } else content.append(next);
       node = next;
     }
-    if (node.diagram) node.diagram.update(block);
+    if (node.renderer) node.renderer.update({ ...block, allowApp, streaming, skipSearch });
     else if (node.blockSource !== block.source) {
-      if (block.kind === "code") node.firstChild.textContent = block.source;
-      else node.innerHTML = markdownToHtml(block.source);
+      if (block.kind === "prose") renderProse(node, block.source, onDiagramResize);
+      else node.textContent = "组件暂时不可用";
       node.blockSource = block.source;
     }
   });
   while (content.children.length > blocks.length) {
-    content.lastElementChild.diagram?.destroy();
+    content.lastElementChild.renderer?.destroy();
     content.lastElementChild.remove();
   }
 }
 
-function markdownToHtml(markdown) {
-  const block = markdown.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;");
-  const lines = block.split("\n");
-  const parts = [];
-  let proseStart = 0;
-  for (let lineIndex = 0; lineIndex + 1 < lines.length; lineIndex++) {
-    const header = splitTableRow(lines[lineIndex]);
-    const separators = splitTableRow(lines[lineIndex + 1]);
-    if (!header || !separators || header.length !== separators.length ||
-        !separators.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))) continue;
-
-    parts.push(renderProse(lines.slice(proseStart, lineIndex).join("\n").trim()));
-    const alignments = separators.map((cell) => {
-      const marker = cell.trim();
-      return marker.startsWith(":") && marker.endsWith(":") ? "center" : marker.endsWith(":") ? "right" : "left";
-    });
-    const tableRow = (cells, tag) => `<tr>${alignments.map((alignment, column) =>
-      `<${tag} class="align-${alignment}">${renderInline(cells[column] || "")}</${tag}>`).join("")}</tr>`;
-    let table = `<div class="table-scroll"><table><thead>${tableRow(header, "th")}</thead><tbody>`;
-    lineIndex++;
-    while (lineIndex + 1 < lines.length && lines[lineIndex + 1].trim() && lines[lineIndex + 1].includes("|")) {
-      table += tableRow(splitTableRow(lines[++lineIndex]) || [], "td");
-    }
-    parts.push(`${table}</tbody></table></div>`);
-    proseStart = lineIndex + 1;
-  }
-  parts.push(renderProse(lines.slice(proseStart).join("\n").trim()));
-  return parts.join("");
-}
-
-function splitTableRow(line) {
-  if (!line.includes("|")) return null;
-  let source = line.trim();
-  if (source.startsWith("|")) source = source.slice(1);
-  if (source.endsWith("|") && !source.endsWith("\\|")) source = source.slice(0, -1);
-  const cells = [];
-  let cell = "";
-  let codeTicks = 0;
-  for (let index = 0; index < source.length; index++) {
-    const character = source[index];
-    if (character === "\\" && source[index + 1] === "|") {
-      cell += "|";
-      index++;
-    } else if (character === "`") {
-      let end = index;
-      while (source[end] === "`") end++;
-      const count = end - index;
-      if (!codeTicks || codeTicks === count) codeTicks = codeTicks ? 0 : count;
-      cell += source.slice(index, end);
-      index = end - 1;
-    } else if (character === "|" && !codeTicks) {
-      cells.push(cell.trim());
-      cell = "";
-    } else {
-      cell += character;
-    }
-  }
-  cells.push(cell.trim());
-  return cells;
-}
-
-function renderInline(text) {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>");
-}
-
-function renderProse(block) {
-  if (!block) return "";
-  const output = [];
-  const lists = [];
-  let paragraph = [];
-  const flushParagraph = () => {
-    if (paragraph.length) output.push(`<p>${renderInline(paragraph.join(" "))}</p>`);
-    paragraph = [];
-  };
-  const closeList = () => {
-    const list = lists.pop();
-    output.push(`</li></${list.type}>`);
-  };
-  for (const line of block.split("\n")) {
-    if (!line.trim()) {
-      flushParagraph();
-      continue;
-    }
-    const listMatch = /^(\s*)([-*+]|\d+[.)])\s+(.+)$/.exec(line);
-    if (listMatch) {
-      flushParagraph();
-      const indent = listMatch[1].replace(/\t/g, "    ").length;
-      const type = /^\d/.test(listMatch[2]) ? "ol" : "ul";
-      while (lists.length && indent < lists.at(-1).indent) closeList();
-      if (lists.length && indent === lists.at(-1).indent && type !== lists.at(-1).type) closeList();
-      if (!lists.length || indent > lists.at(-1).indent) {
-        output.push(`<${type}><li>${renderInline(listMatch[3])}`);
-        lists.push({ indent, type });
-      } else {
-        output.push(`</li><li>${renderInline(listMatch[3])}`);
-      }
-      continue;
-    }
-    if (lists.length && /^\s+/.test(line)) {
-      output.push(` ${renderInline(line.trim())}`);
-      continue;
-    }
-    while (lists.length) closeList();
-    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
-    if (heading) {
-      flushParagraph();
-      output.push(`<h${heading[1].length}>${renderInline(heading[2])}</h${heading[1].length}>`);
-    } else {
-      paragraph.push(line.trim());
-    }
-  }
-  flushParagraph();
-  while (lists.length) closeList();
-  return output.join("");
-}
 
 class ConnectionLost extends Error {}
 
-async function streamChat(content, images, onText, retryOfMessageId = null) {
+async function streamChat(content, images, onText, retryOfMessageId = null, repair = null) {
   const session_id = currentSessionId;
   // getRandomValues also works for a LAN deployment served over plain HTTP.
   const request_id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
     byte => byte.toString(16).padStart(2, "0")).join("");
+  const liveMessage = repair ? {} : messages.at(-1);
+  liveMessage.requestId = request_id;
   let received = 0;
   for (let attempt = 0; ; attempt++) {
     const payload = attempt ? { session_id, request_id, resume_from: received } :
-      { session_id, request_id, content, images, retry_of_message_id: retryOfMessageId };
+      { session_id, request_id, content, images, retry_of_message_id: retryOfMessageId, ...(repair && {repair}) };
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -617,10 +535,12 @@ async function streamChat(content, images, onText, retryOfMessageId = null) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.detail || "请求失败，请稍后重试。");
       }
-      return await readChatStream(response, text => {
+      const { warning, notice } = await readChatStream(response, text => {
         onText(text);
         received++;
       });
+      liveMessage.completed = !warning;
+      return [notice, warning].filter(Boolean).join("");
     } catch (error) {
       if (!(error instanceof ConnectionLost)) throw error;
       if (attempt >= 3) throw new Error("流式连接中断，无法续传，请查看历史或重试。");
@@ -643,7 +563,7 @@ async function readChatStream(response, onText) {
       if (!dataLine) continue;
       const data = JSON.parse(dataLine.slice(5).trim() || "{}");
       if (event.startsWith("event: error")) throw new Error(data.detail || "流式请求失败");
-      if (event.startsWith("event: done")) return data.warning || "";
+      if (event.startsWith("event: done")) return data;
       if (data.text) onText(data.text);
     }
     if (done) break;
@@ -677,7 +597,7 @@ function appendError(text) {
     summary.textContent = "查看未保存的部分回答";
     const partial = document.createElement("div");
     partial.style.whiteSpace = "pre-wrap";
-    partial.textContent = text.partial;
+    partial.textContent = messageText(text.partial);
     details.append(summary, partial);
     message.style.minWidth = "0";
     message.style.overflowWrap = "anywhere";
@@ -686,7 +606,7 @@ function appendError(text) {
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "关闭";
-  close.onclick = () => { errorMessage = ""; render(); };
+  close.onclick = () => { errorMessage = ""; render(true); };
   box.append(message, close);
   messageList.append(box);
 }
@@ -702,8 +622,11 @@ function render(preserveExisting = false) {
   const existing = preserveExisting ? previousArticles : [];
   const byId = new Map(existing.filter(node => node.messageData?.id).map(node => [node.messageData.id, node]));
   const live = existing.find(node => node.classList.contains("is-streaming"));
-  const newest = live && messages.findLast(message => message.role === "assistant" &&
-    !byId.has(message.id) && message.content === live.dataset.rawContent);
+  // Associate only the new reply of this turn, never another version with identical text.
+  const candidates = live ? messages.filter(message => message.role === "assistant" &&
+    !byId.has(message.id) && message.content === live.dataset.rawContent &&
+    (message === live.messageData || message.id)) : [];
+  const newest = candidates.length === 1 ? candidates[0] : null;
   const elements = messages.map((message, index) => {
     const previous = byId.get(message.id) || (message === newest ? live : existing[index]);
     const reusable = previous && previous.classList.contains(`message-${message.role}`) &&
@@ -716,6 +639,7 @@ function render(preserveExisting = false) {
       isLoading && index === messages.length - 1 && message.role === "assistant" && !message.content
         ? createThinking() : createMessage(message);
     if (reusable) {
+      if (element === live) element.streamCompleted = live.messageData.completed === true;
       element.messageData = message;
       updateMessageInfo(element, message);
       if ((!isLoading || message.id) && element.classList.contains("is-streaming")) {
@@ -732,12 +656,22 @@ function render(preserveExisting = false) {
   const retained = new Set(elements);
   for (const article of previousArticles) {
     if (!retained.has(article)) {
-      article.querySelectorAll(".svg-card").forEach(card => card.diagram.destroy());
+      article.querySelectorAll(".message-content > *").forEach(card => card.renderer?.destroy());
+      article.remove();
     }
   }
   if (preserveExisting) {
     elements.forEach((element, index) => {
-      if (messageList.children[index] !== element) messageList.insertBefore(element, messageList.children[index] || null);
+      const anchor = messageList.children[index] || null;
+      if (anchor === element) return;
+      if (element.isConnected && messageList.moveBefore) messageList.moveBefore(element, anchor);
+      else {
+        // Legacy DOM moves reload frames. Reconnect them with a fresh bridge.
+        const restore = element.isConnected ? [...element.querySelectorAll(".app-card")]
+          .map(card => card.renderer.prepareMove()) : [];
+        messageList.insertBefore(element, anchor);
+        restore.forEach(mount => mount?.());
+      }
     });
     while (messageList.children.length > elements.length) messageList.lastElementChild.remove();
   } else {
@@ -777,7 +711,7 @@ function updateStreamMarkdown(article) {
     article.dataset.pendingMarkdown = "true";
     return;
   }
-  renderMarkdown(content, markdown, streaming);
+  renderMarkdown(content, markdown, streaming, streaming || article.streamCompleted === true);
   article.dataset.renderedContent = markdown;
   delete article.dataset.pendingMarkdown;
 }
@@ -796,6 +730,7 @@ function appendStreamText(message, text) {
   if (!article || article.classList.contains("message-thinking")) {
     const replacement = createMessage(message, true);
     replacement.dataset.messageIndex = index;
+    replacement.dataset.requestId = message.requestId;
     if (article) article.replaceWith(replacement);
     else messageList.append(replacement);
     article = replacement;
@@ -1246,6 +1181,55 @@ async function sendMessage(event) {
     input.focus({ preventScroll: true });
   }
 }
+
+messageList.addEventListener("render-failure", event => {
+  const node = event.target.closest(".render-shell, .svg-card");
+  if (!node || node.querySelector(".repair-action")) return;
+  const action = document.createElement("button");
+  action.type = "button";
+  action.className = "repair-action";
+  action.textContent = "修复组件";
+  action.title = "调用当前模型，仅重新生成此组件，保留原回答";
+  const reason = String(event.detail).slice(0,256);
+  action.onclick = async () => {
+    const message = node.closest(".message").messageData;
+    if (!message.id || isLoading || switching || isNavigating) {
+      action.textContent = "请稍后重试";
+      return;
+    }
+    const blockIndex = Array.from(node.parentElement.children).indexOf(node);
+    const repair = {kind:node.blockKind, reason,
+      start:Array.from(message.content.slice(0,node.blockStart)).length};
+    action.disabled = true;
+    action.textContent = "正在修复…";
+    isLoading = true;
+    input.disabled = resetButton.disabled = true;
+    resizeInput();
+    try {
+      errorMessage = "";
+      const session = currentSessionId;
+      const known = new Set(messages.map(m=>m.id));
+      await streamChat("", [], () => {}, message.id, repair);
+      if (currentSessionId !== session) return;
+      messages = await request(`/api/sessions/${session}/messages`);
+      const index = messages.findLastIndex(m=>!known.has(m.id) && m.reply_to === message.reply_to);
+      followConversationBottom = false;
+      render(true);
+      const answer = messageList.children[index];
+      (answer?.querySelector(".message-content")?.children[blockIndex] ||
+        answer)?.scrollIntoView({block:"center"});
+    } catch (error) {
+      errorMessage = error.message;
+    } finally {
+      action.disabled = false;
+      action.textContent = "修复组件";
+      isLoading = input.disabled = resetButton.disabled = false;
+      resizeInput();
+      render(true);
+    }
+  };
+  node.prepend(action);
+});
 
 async function retryMessage(messageId) {
   if (!messageId || isLoading || switching || isNavigating) return;

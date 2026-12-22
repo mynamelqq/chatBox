@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "fences": { "svg": "svg-render", "html": "html-render", "app": "app-render", "chart": "chart-render", "three": "three-render", "image": "image-render" },
+  "three": {
+    "shapes": ["box","sphere","cone","cylinder","torus","octahedron"],
+    "example": {"title":"圆锥与球","objects":[{"shape":"cone","position":[-1,0,0]},{"shape":"sphere","position":[1,0,0],"color":"#18765d"}]}
+  },
+  "chart": {
+    "types": ["line", "bar", "pie", "donut", "radar", "scatter", "heatmap", "sankey", "treemap", "gauge", "candlestick"],
+    "example": {"type":"line","title":"月销量","labels":["一月","二月"],"series":[{"name":"销量","data":[20,35]}]}
+  },
+  "html": {
+    "tags": "main section article header footer aside nav address figure figcaption blockquote dl dt dd time b i u s mark sub sup kbd samp abbr cite q del ins caption tfoot wbr div span p strong em small code pre h1 h2 h3 h4 h5 h6 ul ol li table thead tbody tr th td progress br hr",
+    "attributes": {
+      "data-ui": "card box row column grid text heading caption code badge stat progress divider spacer icon arrow timeline steps checklist callout facts bars comparison pros-cons metric quote source tree diff rating accordion tabs",
+      "data-state": "done pending",
+      "data-align": "start center end stretch",
+      "data-wrap": "true false",
+      "data-columns": "1 2 3 4",
+      "data-gap": "0 1 2 3 4 5 6",
+      "data-padding": "0 1 2 3 4 5 6",
+      "data-color": "neutral info success warning danger",
+      "data-size": "sm md lg",
+      "data-name": "activity arrow-right check circle database server user zap footprints droplet moon-star timer flame heart-pulse wallet book-open target clock calendar circle-check trending-up chart-column",
+      "data-variant": "bar ring"
+    },
+    "roles": "progressbar group list listitem region status",
+    "fontSizePx": [10, 40],
+    "textOnly": "badge icon arrow progress",
+    "css": "color background-color border border-radius padding padding-top padding-right padding-bottom padding-left margin margin-top margin-right margin-bottom margin-left gap font-size font-weight text-align line-height width height display flex-direction justify-content align-items flex-wrap grid-template-columns grid-template-rows grid-auto-flow grid-column-start grid-column-end grid-row-start grid-row-end row-gap column-gap flex-grow flex-shrink flex-basis align-self align-content justify-self justify-items order min-width max-width min-height max-height box-sizing box-shadow text-shadow letter-spacing text-transform text-decoration-line text-decoration-color text-decoration-style text-overflow overflow-wrap word-break white-space font-style font-variant-numeric opacity background-image background-position-x background-position-y background-size border-collapse aspect-ratio vertical-align list-style-type",
+    "maxGridTracks": 64,
+    "limits": { "bytes": 131072, "nodes": 1000, "depth": 24, "rules": 128 },
+    "example": "<div data-ui=\"card\"><strong>核心链路</strong><progress data-ui=\"progress\" value=\"80\" max=\"100\"></progress><span data-ui=\"caption\">已完成 80%</span></div>"
+  },
+  "app": {
+    "utilities": {
+      "ui-stack": "纵向分组",
+      "ui-row": "可换行横排",
+      "ui-grid": "自适应等宽列",
+      "ui-field": "标签与控件",
+      "ui-title": "小标题",
+      "ui-caption": "辅助文字",
+      "ui-status": "预留一行的反馈区",
+      "ui-header": "左侧标题和说明，右侧次要操作",
+      "ui-panel": "薄边框分组，适合少量独立内容",
+      "ui-result": "浅灰核心结果区，内含说明和 ui-value",
+      "ui-value": "突出显示单个关键数值",
+      "ui-actions": "可换行的操作按钮组"
+    },
+    "theme": {
+      "--background": "#fcfcfc",
+      "--foreground": "#19191b",
+      "--muted": "#efeff1",
+      "--muted-foreground": "#606067",
+      "--border": "#d8d8dd",
+      "--primary": "#19191b",
+      "--primary-foreground": "#ffffff",
+      "--viz-series-1": "#3566ae",
+      "--viz-series-2": "#18765d",
+      "--viz-series-3": "#a45318",
+      "--radius": "10px",
+      "--spacing": "12px"
+    },
+    "tags": "html head title body script form main section article header footer nav aside hgroup button input textarea select option label output canvas details summary fieldset legend b i sub sup",
+    "attributes": "id type value max min step placeholder for checked selected disabled readonly multiple rows cols width height open name data-lucide",
+    "inputModes": "numeric decimal text",
+    "inputTypes": "text number range checkbox radio date color",
+    "libs": {
+      "tailwind": ["2.2.19", "tailwind.css"],
+      "lucide": ["0.468.0", "icons.json"],
+      "echarts": ["6.0.0", "echarts.min.js"],
+      "three": ["0.160.1", "three.min.js"]
+    },
+    "limits": { "bytes": 262144, "nodes": 2000, "depth": 32 },
+    "example": "<!doctype html><html><head><title>计数</title></head><body><button id=\"count\">0</button><script>const b=document.querySelector('#count');b.onclick=()=>b.textContent=Number(b.textContent)+1;</script></body></html>"
+  }
+}

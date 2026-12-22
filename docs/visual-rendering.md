@@ -1,0 +1,229 @@
+# 聊天消息可视化技术框架报告
+
+## 1. 交付范围
+
+同一条助手消息可以交替出现 Markdown、静态卡片、矢量图、统计图和可操作的网页应用。服务端继续传输和保存原始 Markdown。图形、页面实例和用户操作只存在于浏览器中。原生 JavaScript 管理消息列表，SVG 继续用 Vue Reactivity。没有新增数据库表、SSE 事件、构建工具或运行服务。
+
+| 需求 | 围栏 | 浏览器呈现 | 生成中 | 历史打开 |
+| --- | --- | --- | --- | --- |
+| 进度、统计、布局、表格 | `html-render` | div 内的 Shadow DOM | 每约 120 ms 提交完整子项 | 自动重建 |
+| 精确连线、结构图 | `svg-render` | Data URL 图片 | 校验可闭合的快照 | 按当前主题重建 |
+| 统计图 | `chart-render` | 本地 ECharts | 闭合后校验 JSON | 自动重建 |
+| 三维几何 | `three-render` | 沙箱中运行本地 Three.js | 闭合后校验 JSON | 接近视口再加载 |
+| 输入、计算、算法模拟 | `app-render` | 原生 sandbox iframe | 渐进预览，闭合后启用交互 | 接近视口再加载 |
+| 示例源代码 | 普通 html、js、css、svg 等 | pre/code | 追加文字 | 显示原文 |
+
+仅助手正文的显式围栏启用上述能力。用户输入、带引用前缀的示例和外层普通代码围栏内的样例不会启动应用。渲染器不会把静态块升级为应用。
+
+## 2. 从模型到浏览器
+
+```text
+web/render/catalog.json ──→ server.py 生成 VISUAL_INSTRUCTIONS
+         │                      ↓
+         │              云端三种接口 / 本地模型
+         │                      ↓
+         │              SSE 文本帧 → SQLite 保留原文
+         ↓                      ↓
+浏览器校验规则 ← web/app.js 收到累积文本或历史消息
+                       ↓
+           render/protocol.js 识别围栏与阶段
+                       ↓
+           render/registry.js 创建并复用对应实例
+                 ├─ html/render.js
+                 ├─ svg/render.js
+                 ├─ render/chart.js
+                 ├─ render/three.js
+                 ├─ render/markdown.js
+                 └─ app-frame/frame.js
+```
+
+[能力清单](../web/render/catalog.json) 记录协议版本、围栏、标签、属性、枚举、限制、示例和可选库。服务端启动时将其与 SVG 绘图规范组合。Anthropic 使用 system，Gemini 使用 systemInstruction，OpenAI 兼容接口和本地模型使用首条 system 消息。前端单独验证每个块。模型提示只负责引导生成。清单加载失败时浏览器保留旧 SVG 和普通代码展示。
+
+[分块器](../web/render/protocol.js) 识别反引号和波浪线围栏，保留起点、源码、类型和 drawing、final、incomplete 阶段。流式追加时缓存以完整围栏和换行结束的前缀。最后一个 SVG 仍需检查后续图注。`request_id` 与 `resume_from` 负责同一轮补帧。临时回答保留在原消息节点上，历史同步时只关联唯一匹配的新增助手消息，再按消息 ID 复用。
+
+所有普通对话、追问和整条重试共用一份由能力清单生成的精简说明。模型结合用户意图和上下文判断是否配图，以及采用哪种组件。服务器不按问题关键词筛选能力。仅在用户点击「修复组件」时，服务器按已知的组件类型提供专项规范。
+
+点击「修复组件」后，前端发送原回答 ID、组件类型、Unicode 码点偏移和诊断。服务端从当前会话取回原文，跳过普通源码围栏中的嵌套例子。只向当前模型发送原问题文字、诊断与目标源码，要求返回单一同类型围栏。截断、未修改、围栏不匹配等情况不写入。通过基础检查后仅替换目标区间并新增回答版本。浏览器对新版本再次执行组件校验，仍有错误时可继续修复。
+
+历史图表、三维和应用由 IntersectionObserver 在距离视口 800px 内首次启动。滚走时不销毁，以保留操作状态。公式、代码高亮、静态图标和三维依赖按需加载。内置三维视图在操作与容器尺寸变化时重绘。
+
+[加载状态](../web/render/loading.js) 独立于画面更新。图解、卡片、图表、应用和三维场景生成期间持续显示当前阶段和已用秒数。流动指示条不代表完成百分比。启用减少动态效果时仅显示静态标记和计时。最终渲染、出错或销毁时停止计时。
+
+实例接口为 `element`、`update(block)`、`destroy()`。块类型或起点改变时销毁旧实例。重试产生独立版本。支持 `moveBefore` 的浏览器能在消息重排时保留 iframe。旧浏览器移动活动 iframe 时会重新建立沙箱和通信通道，操作状态会重置。
+
+## 3. 模型可以直接输出的示例
+
+### 三维场景
+
+```three-render
+{"title":"圆锥与球","objects":[{"shape":"cone","position":[-1,0,0]},{"shape":"sphere","position":[1,0,0],"color":"#18765d"}]}
+```
+
+最多 100 个对象，形状可选 box、sphere、cone、cylinder、torus、octahedron。position、scale、rotation 为三元数组，旋转单位是弧度。颜色写成六位十六进制。自定义动画可使用 `app-render` 和 `<html data-libs="three">`，脚本直接引用全局 THREE，不提供 OrbitControls 或远程资源。
+
+### 可切换静态卡片
+
+```html-render
+<div data-ui="tabs">
+  <section><h3>本周</h3><div data-ui="metric">已完成<strong>8 项</strong></div></section>
+  <section><h3>下周</h3><p>计划完成 10 项</p></section>
+</div>
+```
+
+将 tabs 换为 accordion 即可折叠。宿主在定稿后创建控件，卡片无需脚本。comparison 和 pros-cons 按子项分列。quote、source、rating、tree 分别用于引用、来源、评级文字和层级列表。diff 使用 del 和 ins 区分删除与新增内容。
+
+### 原生图表
+
+```chart-render
+{"type":"bar","title":"月销量","labels":["一月","二月","三月"],"series":[{"name":"销量","data":[20,35,50]}]}
+```
+
+`line`、`bar`、`radar`、`heatmap` 可以有多组数据，热力图每组一行。雷达图至少三个维度。`pie`、`donut`、`treemap` 用一组非负数。`gauge` 用一个 0 到 100 的百分数。`scatter` 每项为 [x,y]。`candlestick` 每项为 [开,收,低,高]。`sankey` 的 labels 是节点名，每项为 [起点下标,终点下标,流量]，下标从 0 开始，禁止环路。最多 16 组，每组最多 1000 项。浏览器仅从已校验字段构造配置。
+
+正文使用 markdown-it 15.2.0，禁用原始 HTML 和图片加载。KaTeX 0.19.1 的 WOFF2 字体已内嵌在本地 CSS，highlight.js 11.13.0 使用常用语言包。对应许可在 web/vendor。运行 `node tests/test_p0.cjs` 可用 Playwright 与 Chromium 验证这些能力。
+
+### 静态进度
+
+```html-render
+<div data-ui="card">
+  <div data-ui="row">
+    <span data-ui="icon" data-name="activity"></span>
+    <strong>处理进度</strong>
+    <span data-ui="spacer"></span>
+    <span data-ui="badge" data-color="success">80%</span>
+  </div>
+  <progress data-ui="progress" value="80" max="100"></progress>
+  <span data-ui="caption">已完成 8 项，共 10 项</span>
+</div>
+```
+
+模型选择标签、内容、排列和属性。[theme.css](../web/html/theme.css) 提供 32 种 `data-ui` 样式。原生 HTML 表格、引用、列表也可以直接使用。
+
+| 用途 | data-ui | 写法 |
+| --- | --- | --- |
+| 分组与布局 | card、box、row、column、grid | 卡片、容器、横排、纵排和网格。间距每级 4px，网格支持 1 至 4 列 |
+| 文本与指标 | text、heading、caption、code、badge、stat | 正文、标题、注释、代码、徽标和关键数值 |
+| 进度 | progress | 用 progress 标签，data-variant 可选 bar 或 ring。box 内放 2 至 4 个 ring 可组成同心环 |
+| 辅助元素 | divider、spacer、icon、arrow | 分隔线、弹性留白、本地图标和箭头 |
+| 时间线 | timeline | ol 内每个 li 表示一个事件，时间写在正文里 |
+| 编号步骤 | steps | ol 内的 li 自动编号 |
+| 静态任务清单 | checklist | ul 内的 li 用 data-state 标明 done 或 pending，文字写明状态，勾选标记不可点击 |
+| 提示框 | callout | aside 配合 data-color 表示提示级别 |
+| 键值详情 | facts | dl 内交替放 dt 和 dd，容器宽度不超过 300px 时上下排列 |
+| 横向条形对比 | bars | ul 内每个 li 按顺序放名称、数值和 progress，各项使用相同的 max |
+
+下面的发布摘要演示了六种可独立使用的组合。静态块随内容自然展开，长卡片与聊天正文一起纵向滚动。
+
+```html-render
+<section data-ui="column" data-gap="4">
+  <dl data-ui="facts"><dt>版本</dt><dd>2.1</dd><dt>环境</dt><dd>预发布</dd></dl>
+  <ol data-ui="timeline"><li>09:00 开始构建</li><li>09:15 部署完成</li></ol>
+  <ul data-ui="bars">
+    <li><span>接口测试</span><strong>20/20</strong><progress aria-label="接口测试通过数" value="20" max="20" data-color="success"></progress></li>
+    <li><span>界面测试</span><strong>16/20</strong><progress aria-label="界面测试通过数" value="16" max="20"></progress></li>
+  </ul>
+  <aside data-ui="callout" data-color="warning">还有 4 项界面测试未通过，暂缓发布。</aside>
+  <ul data-ui="checklist"><li data-state="done">已备份配置</li><li data-state="pending">待复查失败用例</li></ul>
+  <strong>复查步骤</strong>
+  <ol data-ui="steps"><li>核对失败截图</li><li>修复后重新运行测试</li></ol>
+</section>
+```
+
+[分词器](../web/html/parse.js) 在字符串上跟踪引号、标签栈和闭合边界。每次预览重新解析累计片段，保留完整顶层节点和嵌套 div 布局里已经闭合的子项。第二条进度的属性只收到一半时，第一条仍在原位置。定稿时由浏览器在独立文档的惰性 template 内解析，支持标准 HTML 实体、未加引号的属性和可省略的结束标签。解析节点不会直接挂载。更新按节点比较，未变的子树保留。
+
+[校验器](../web/html/validate.js) 逐节点创建安全副本。陌生容器只保留可用子项。脚本、事件、嵌套页面、资源和导航能力不会带入副本。无效属性单独忽略，无法解释的进度显示占位，避免显示错误比例。没有可用内容、围栏残缺、超出结构限制时才显示错误提示。上限为 128 KiB、24 层、1,000 个节点，流式阶段按分词计数。
+
+[样式过滤](../web/html/styles.js) 用未挂载的 CSSOM 解析简写、注释和各条声明。静态布局只复制受支持的展示属性及受控函数，忽略资源地址、定位、越界选择器和模型提供的 @ 规则。安全样式保留在 Shadow DOM 内。静态网格按展开后的行、列分别限制为 64 条轨道。窄屏下样式表中的 2–4 列等宽卡片自动转为单列，保留带行标的网格和多周热力图。每块最多处理 128 条静态样式规则。iframe 在独立沙箱内使用更宽的样式范围，允许媒体查询，保留 CSP。无效的样式和普通属性局部忽略，危险的应用标记和不完整的脚本仍阻止应用启动。
+
+### SVG 图解
+
+```svg-render
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 54" fill="currentColor">
+  <title>模型输出</title>
+  <rect x="40" y="8" width="260" height="38" rx="7" fill="#0d9488" fill-opacity=".1" stroke="#0d9488"/>
+  <text x="170" y="32" text-anchor="middle" font-size="13" font-weight="600">模型输出</text>
+</svg>
+```
+
+[SVG 专项报告](svg-rendering.md) 说明快照生成、XML 校验、颜色注入、图片解码、图注。图片默认以视口高度的 65% 和聊天区可用空间共同约束。没有 Blob URL 需要回收。
+
+### 交互模拟
+
+```app-render
+<!doctype html>
+<html data-libs="tailwind lucide">
+<head><title>成员分数</title></head>
+<body>
+  <div class="flex items-center gap-2 flex-wrap">
+    <i data-lucide="database"></i>
+    <label for="score">成员 A</label>
+    <input id="score" type="number" value="10">
+    <button>更新</button><output>10</output>
+  </div>
+  <script>
+    const score = document.querySelector("#score");
+    document.querySelector("button").onclick = () => {
+      document.querySelector("output").textContent = score.value;
+    };
+  </script>
+</body>
+</html>
+```
+
+[文档校验](../web/app-frame/validate.js) 接受一个完整 html 根、可选 head 和一个 body。head 只接受 UTF-8 字符集、标题和内嵌样式。脚本只能是 body 的直接子节点，统一按原顺序移到内容之后。Acorn 按 ES2022 检查语法。文档上限 256 KiB、2,000 个分词计数单位、32 层和 12 段脚本。语法合法不代表行为安全。
+
+交互文档可以使用 `ui-stack`、`ui-row`、`ui-grid`、`ui-field` 排列内容，用 `ui-title`、`ui-caption` 和 `ui-status` 设置文字层次与反馈区。主题变量与类名见 [能力清单](../web/render/catalog.json)。默认样式放在低优先级 CSS 层，应用可以按需覆盖。
+
+默认沿用聊天页的 #fcfcfc 底色、字体和正文左右边界。用 `ui-header` 排列标题和次要操作，`ui-result` 和 `ui-value` 突出结果，`ui-actions` 放置按钮组。普通工具随正文排版，正文后的大型图表可以利用两侧留白。手机端字段按可用宽度换行。历史应用自身声明的内部样式仍优先于默认组件样式。
+
+首次预览按约 32 ms 合并更新，空布局等待可见内容。已有预览后按约 80 ms 合并更新。正文出现前显示标题和当前阶段，出现预览后继续提示生成阶段与「暂不可操作」，直到正式 iframe 首次有效测量。模型被引导先输出精简样式与首屏 HTML，后续分区样式和正文一起更新。分词器临时补齐 html、body、main、section 等布局容器，保留已完成的内容。半截标签和不完整属性等待后续文本。已校验的 HTML 与样式进入只读 iframe，预览只加载宿主通信脚本和所需的本地样式、图标。模型脚本及 ECharts 留到定稿。宿主通过专用端口将后续布局发给预览页，在沙箱内部比较和更新节点。布局和样式均未改变时不重绘。预览控件不能输入，默认结果来自模型写入的初始 HTML。纯 JavaScript 绘制的内容须等定稿。
+
+应用中的本地 form 可以监听 submit。沙箱不授予 allow-forms，宿主桥在 iframe 内拦截提交按钮，完成输入校验后仅派发本地 submit 事件。禁止 action、formaction 及实际网络提交。
+
+完整文档和围栏校验通过后，保留只读预览，在相同宽度下加载独立的交互 iframe。收到首次有效测量后再移除预览，同时启用正式控件。截断或校验失败时销毁预览并显示错误提示。流式末尾只有结束围栏时等待换行或正常 done。截断警告不会触发末行自动启动。新回答和历史消息中已明确闭合并通过校验的应用在挂载时自动启动一次，后续文字和重连续传不替换 srcdoc。切换会话、刷新或删除实例后，操作结果丢弃。再次运行从原始 HTML 开始。历史只保存 Markdown，不接收应用状态快照。
+
+高度测量覆盖正文和直接子元素，跳过固定定位浮层与工具提示。连续变化合并后读取最新布局。宽度变化时重新计算，连续跟随视口等量增长时抑制反馈循环。用户操作时同宽内最多保留 96px 的缩短空间，缓解聊天底部的滚动跳动。
+
+## 4. 沙箱权限和边界
+
+- [宿主页](../web/index.html) 用 `frame-src 'none'` 限制 URL 导航。应用由宿主创建 srcdoc，sandbox 仅授予 allow-scripts，不授予同源、弹窗、表单提交、顶层导航或下载权限。禁用摄像头、麦克风、定位、剪贴板等能力，引用策略为 no-referrer。
+- [文档外壳](../web/app-frame/frame.js) 在首段脚本之前设置 CSP。default-src、connect-src、frame-src、object-src、base-uri、form-action 和 worker-src 全部设为 none。图片仅 data，样式仅内嵌，脚本按装配后的内容计算 SHA-256 哈希。哈希约束批准执行的代码文本，无法评判代码意图。
+- [通信桥](../web/app-frame/bridge.js) 检查来源窗口、opaque origin、随机挑战值和唯一端口。握手后使用 MessageChannel，子页只报告尺寸和异常，宿主发送主题和停止信号，另向只读预览实例发送已校验的布局。应用高度从 160px 起随内容调整，不按视口高度截断。10 秒内未收到首次尺寸、脚本异常或再次导航加载都会停止应用。宿主不传递密钥、对话历史、文件或 API 代理。
+- 浏览器需提供 Web Crypto、srcdoc、sandbox、MessageChannel 等能力。建议 localhost 或 HTTPS。普通局域网 HTTP 可能无法启动应用。原生浏览器防护无法提供可证明的全通道断网或 CPU、内存硬配额。握手超时也无法可靠中止占满主线程的脚本。不要把这个功能当成面向任意敌对程序的独立执行服务。
+
+设计依据见 [HTML 沙箱导航规则](https://html.spec.whatwg.org/multipage/browsing-the-web.html#allowed-by-sandboxing-to-navigate)、[CSP 规范](https://www.w3.org/TR/CSP3/) 和 [postMessage 来源检查](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)。
+
+## 5. 本地资源和发布
+
+| 发行包 | 版本 | 随包文件与用途 |
+| --- | --- | --- |
+| acorn | 8.15.0 | dist/acorn.mjs 作为 acorn.js，校验应用脚本时动态导入 |
+| tailwindcss | 2.2.19 | 从 dist/utilities.min.css 提取 25 个工具类，见 [tailwind.css](../web/vendor/tailwind.css) |
+| lucide-static | 0.468.0 | 22 个本地 SVG 收入 icons.json，静态布局用 mask，应用用 data-lucide 与 createIcons 适配器 |
+| echarts | 6.0.0 | dist/echarts.min.js，图表及声明 echarts 的应用使用 |
+| three | 0.160.1 | build/three.min.js，三维视图及声明 three 的应用使用 |
+
+发行包通过 npm 的 SHA-512 integrity 校验。第三方许可及 ECharts NOTICE 位于 [web/vendor](../web/vendor)。应用选择库时只能填写清单中的名称，浏览器从当前站点读取固定资源，不需要 CDN。Tailwind 和 Lucide 均为子集。ECharts 需要显式设置容器高度。
+
+新增能力时同步更新清单、校验器、主题或装配代码、示例测试和 [package.py](../package.py) 的 FILES。重启服务并刷新前端，确保模型说明和浏览器规则来自同一版本。关闭应用功能可移除清单 fences 中的 app 项，并同步部署前后端。
+
+## 6. 验收和复测
+
+| 范围 | 结果 |
+| --- | --- |
+| [后端](../tests/test_chat.py) | 覆盖三种云端格式、本地模型、能力清单、续传、重试、截断、统一提示词与局部修复 |
+| [组件浏览器回归](../tests/test_p1.cjs) | 覆盖本地依赖、三维操作、选项卡与折叠、组件修复和长会话按需加载 |
+| [SVG 浏览器回归](../tests/test_svg.cjs) | 通过。覆盖渐进图形、图注、无工具栏展示、主题、历史和销毁 |
+| [混排浏览器回归](../tests/test_visual.cjs) | 通过。覆盖 iframe 渐进预览、节点复用、脚本延迟启动、未闭合属性、非法输入、CRLF、尾行围栏、历史自动加载、键盘操作、移动视口、本地依赖与实例销毁 |
+| 交互状态 | 成员 A 从 10 改为 75，断线、补帧和历史同步后仍为 75。刷新后自动回到 10。重试旧问题产生独立应用，重排后分别保留 10 和 75 |
+| 网络与权限 | Chromium 147.0.7727.57 拦截 Fetch、XHR、WebSocket、外部脚本、图片、样式、弹窗、表单和顶层导航。对照测试中仅有子页策略时自身导航到达模拟端点，加入宿主页 frame-src 后该请求被拦截 |
+
+复测使用 Python 项目依赖和开发用 Playwright、Chromium。命令如下。
+
+```sh
+python -B -m unittest discover -s tests -v
+node tests/test_svg.cjs
+node tests/test_visual.cjs
+```
+
+浏览器测试使用 [本地路由夹具](../tests/chat_fixture.cjs) 和模拟 SSE。未调用真实收费模型，未验证其他浏览器或低配置设备。模型能否持续输出高质量布局仍需真实对话评估。

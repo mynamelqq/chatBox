@@ -1,86 +1,34 @@
 import { previewSource } from "./protocol.js?v=svg-5";
-import { MAX_SOURCE, validateSvg } from "./validate.js?v=svg-4";
-import { scheme, imageUrl } from "./theme.js?v=svg-4";
+import { MAX_SOURCE, validateSvg } from "./validate.js?v=svg-5";
+import { scheme, darkSurface, imageUrl } from "./theme.js?v=svg-5";
 import { computed, shallowRef, watch } from "../vendor/vue-reactivity.js";
-
-function button(label, action) {
-  const node = document.createElement("button");
-  node.type = "button";
-  node.textContent = label;
-  node.onclick = action;
-  return node;
-}
-
-function zoom(image) {
-  const dialog = document.createElement("dialog");
-  dialog.className = "svg-zoom";
-  dialog.setAttribute("aria-label", image.alt);
-  const viewport = document.createElement("div");
-  const large = image.cloneNode();
-  viewport.append(large);
-  let scale = 1;
-  const resize = delta => {
-    scale = Math.min(4, Math.max(1, scale + delta));
-    large.style.width = scale * 100 + "%";
-  };
-  const bar = document.createElement("header");
-  bar.append(button("缩小", () => resize(-0.5)), button("放大", () => resize(0.5)),
-    button("关闭", () => dialog.close()));
-  dialog.append(bar, viewport);
-  dialog.onclose = () => dialog.remove();
-  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
-  document.body.append(dialog);
-  dialog.showModal();
-  return dialog;
-}
+import { createLoadingState } from "../render/loading.js";
 
 export function createDiagram(onResize) {
   const element = document.createElement("figure");
   element.className = "svg-card";
-  const bar = document.createElement("div");
-  bar.className = "svg-tools";
   const caption = document.createElement("figcaption");
-  const status = document.createElement("span");
-  status.setAttribute("role", "status");
+  const status = createLoadingState(element);
   const stage = document.createElement("div");
   stage.className = "svg-stage";
-  let source = "", phase = "", lastPreview = "", dialog, timer;
+  let source = "", phase = "", lastPreview = "", timer;
   const image = new Image();
   image.decoding = "async";
   const snapshot = shallowRef(null);
-  const dark = shallowRef(scheme.matches);
+  const dark = shallowRef(darkSurface());
   const url = computed(() => snapshot.value ? imageUrl(snapshot.value, dark.value) : "");
-  const copy = button("复制源码", async () => {
-    const original = source;
-    try {
-      await navigator.clipboard.writeText(original);
-      copy.textContent = "已复制";
-    } catch {
-      copy.textContent = "复制失败";
-    }
-    setTimeout(() => { copy.textContent = "复制源码"; }, 1500);
-  });
-  const download = button("下载", () => {
-    const link = document.createElement("a");
-    link.download = "diagram.svg";
-    link.href = image.src;
-    link.click();
-  });
-  const expand = button("放大", () => { dialog = zoom(image); });
-  bar.append(status, copy, download, expand);
-  element.append(stage, caption, bar);
+  element.append(status.element, stage, caption);
 
   function reserve(svg) {
     const [, , width, height] = svg.getAttribute("viewBox").split(/[,\s]+/).map(Number);
     stage.style.aspectRatio = width + " / " + height;
+    stage.style.maxWidth = Math.max(340, width * 1.25) + "px";
     image.style.aspectRatio = "auto " + width + " / " + height;
   }
 
   function reset() {
     clearTimeout(timer);
     timer = null;
-    dialog?.close();
-    dialog = null;
     snapshot.value = null;
     image.removeAttribute("src");
     stage.style.aspectRatio = "";
@@ -92,21 +40,14 @@ export function createDiagram(onResize) {
     reset();
     element.classList.remove("drawing");
     element.classList.add("failed");
-    status.textContent = reason;
-    copy.hidden = false;
-    download.hidden = expand.hidden = true;
-    const pre = document.createElement("pre");
-    const code = document.createElement("code");
-    code.textContent = source;
-    pre.append(code);
-    stage.append(pre);
+    element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:reason}));
+    status.end(reason);
     onResize();
   }
 
   function ready() {
     element.classList.remove("drawing");
-    status.textContent = "";
-    download.hidden = expand.hidden = copy.hidden = false;
+    status.end();
   }
 
   // Decode offscreen. Vue invalidates the previous callback on a new URL
@@ -131,11 +72,11 @@ export function createDiagram(onResize) {
     }
     if (stale) return;
     const svg = snapshot.value;
-    dialog?.close();
     image.alt = svg.querySelector("title")?.textContent.trim() || "SVG 图解";
     image.src = next;
     if (image.parentNode !== stage) stage.replaceChildren(image);
     if (phase === "final") ready();
+    else status.begin("正在绘制图解 · 预览未完成");
     onResize();
   });
 
@@ -192,9 +133,8 @@ export function createDiagram(onResize) {
     if (!phase || phase !== "drawing" || !block.source.startsWith(source)) {
       reset();
       element.classList.remove("failed");
-      status.textContent = "正在绘制";
+      status.begin("正在绘制图解");
       element.classList.add("drawing");
-      copy.hidden = expand.hidden = download.hidden = true;
     }
     source = block.source;
     phase = block.phase;
@@ -205,13 +145,17 @@ export function createDiagram(onResize) {
     clearTimeout(timer);
     timer = null;
     if (phase === "incomplete") fallback("代码块未闭合");
-    else draw(source);
+    else {
+      status.begin("正在完成图解");
+      draw(source);
+    }
   }
 
-  function refreshTheme() { dark.value = scheme.matches; }
+  function refreshTheme() { dark.value = darkSurface(); }
   scheme.addEventListener("change", refreshTheme);
   return { element, update, destroy() {
     scheme.removeEventListener("change", refreshTheme);
+    status.end();
     reset();
     stop();
     source = "";

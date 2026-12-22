@@ -9,4 +9,5 @@ vllm serve `
   --served-model-name Qwen3___5-9B `
   --host 127.0.0.1 `
   --port $Port `
+  --max-model-len 262144 `
   --trust-remote-code

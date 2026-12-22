@@ -72,6 +72,12 @@ export function validateSvg(source) {
     const allowed = elements.get(tag);
     check(allowed && node.namespaceURI === root.namespaceURI && (depth === 0 || tag !== "svg"));
     check(depth < 32 && ++count <= 1500 && node.attributes.length <= 40);
+    // A non-painted placeholder can have an unfinished numeric coordinate.
+    // Still validate every other attribute, namespace and child before omitting it.
+    const invisible = ["circle", "ellipse", "rect", "line"].includes(tag) &&
+      node.getAttribute("fill") === "none" && !node.closest("[stroke]") &&
+      !node.hasChildNodes() && !node.hasAttribute("id");
+    let skip = false;
     for (const attr of node.attributes) {
       const name = attr.name;
       const value = attr.value.trim();
@@ -86,6 +92,10 @@ export function validateSvg(source) {
         check(marker || name === "fill" || name === "stroke");
         references.push([ref[1], marker]);
       } else {
+        if (invisible && allowed.has(name) && !length(value)) {
+          skip = true;
+          continue;
+        }
         check(marker ? value === "none" : validValue(name, value));
       }
       if (name === "id") {
@@ -94,6 +104,7 @@ export function validateSvg(source) {
       }
       if (name !== "xmlns") output.setAttribute(name, value);
     }
+    if (skip) return false;
     for (const child of node.childNodes) {
       if (child.nodeType === Node.COMMENT_NODE) continue;
       if (child.nodeType === Node.TEXT_NODE) {
@@ -103,8 +114,7 @@ export function validateSvg(source) {
       }
       check(child.nodeType === Node.ELEMENT_NODE && elements.has(child.nodeName));
       const copy = doc.createElementNS(NS, child.nodeName);
-      visit(child, copy, depth + 1, inMarker || tag === "marker");
-      output.append(copy);
+      if (visit(child, copy, depth + 1, inMarker || tag === "marker") !== false) output.append(copy);
     }
   }
   const svg = doc.documentElement;

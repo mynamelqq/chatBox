@@ -1,0 +1,145 @@
+import { catalog } from "./catalog.js";
+import { createLoadingState } from "./loading.js";
+
+let loading;
+function loadCharts() {
+  if (!loading) loading = import("../vendor/echarts.min.js").then(() => window.echarts);
+  return loading;
+}
+
+function check(ok) { if (!ok) throw Error("图表数据格式不正确"); }
+const number = n => Number.isFinite(n) && Math.abs(n) <= 1e100;
+const name = s => typeof s === "string" && s.trim() && s.length <= 100;
+const tuple = (a, n) => Array.isArray(a) && a.length === n && a.every(number);
+
+// Build every option here. Model output is data only, never executable ECharts options.
+export function parseChart(source) {
+  check(source.length <= 131072);
+  const {type, title = "", labels = [], series} = JSON.parse(source);
+  check(catalog.chart.types.includes(type) && (title === "" || name(title)));
+  check(Array.isArray(labels) && labels.length <= 1000 && labels.every(name));
+  check(Array.isArray(series) && series.length && series.length <= 16);
+  const groups = series.map((s,i) => {
+    const key = s.name ?? "系列 " + (i + 1);
+    check(name(key) && Array.isArray(s.data) && s.data.length && s.data.length <= 1000);
+    return {name:key, data:s.data};
+  });
+  const {data} = groups[0];
+  const option = {
+    animation:false, color:["#3566ae","#18765d","#c45b37","#8260b1","#b38528","#478da2"],
+    tooltip:{renderMode:"richText", confine:true}, aria:{enabled:true},
+    legend:{type:"scroll", bottom:0, show:groups.length > 1},
+  };
+  const single = () => check(groups.length === 1);
+  const grid = {top:24, bottom:46, left:42, right:24};
+  const category = {type:"category", data:labels, axisLabel:{hideOverlap:true}};
+  const value = {type:"value", splitLine:{lineStyle:{color:"#ececf0"}}};
+  if (type === "scatter") {
+    option.series = groups.map(s => {
+      check(s.data.every(a => tuple(a,2)));
+      return {...s,type};
+    });
+    Object.assign(option,{grid,xAxis:value,yAxis:value});
+  } else if (type === "sankey") {
+    single();
+    check(labels.length > 1 && labels.length <= 100 && new Set(labels).size === labels.length);
+    const edges = labels.map(() => []);
+    const links = data.map(a => {
+      check(tuple(a,3));
+      const [i,j,v] = a;
+      check([i,j].every(k => Number.isInteger(k) && k >= 0 && k < labels.length) && v > 0);
+      edges[i].push(j);
+      return {source:labels[i],target:labels[j],value:v};
+    });
+    const visited = new Set(), path = new Set();
+    function visit(i) {
+      check(!path.has(i));
+      if (visited.has(i)) return;
+      path.add(i);
+      edges[i].forEach(visit);
+      path.delete(i);
+      visited.add(i);
+    }
+    labels.forEach((_,i) => visit(i));
+    option.series = [{type,data:labels.map(name => ({name})),links, right:"20%", draggable:false}];
+  } else if (type === "gauge") {
+    single();
+    check(data.length === 1 && number(data[0]) && data[0] >= 0 && data[0] <= 100);
+    option.series = [{type,detail:{formatter:"{value}%"},data:[{name:groups[0].name,value:data[0]}]}];
+  } else if (type === "candlestick") {
+    single();
+    check(data.length === labels.length && data.every(a => tuple(a,4) &&
+      a[2] <= Math.min(a[0],a[1]) && a[3] >= Math.max(a[0],a[1])));
+    Object.assign(option,{grid,xAxis:category,yAxis:{...value,scale:true},series:[{type,data}]});
+  } else {
+    check(groups.every(s => s.data.length === labels.length && s.data.every(number)));
+    if (type === "line" || type === "bar") {
+      Object.assign(option,{grid,xAxis:category,yAxis:value,series:groups.map(s => ({type,...s}))});
+      option.tooltip.trigger = "axis";
+    } else if (type === "radar") {
+      check(labels.length >= 3 && labels.length <= 24);
+      option.radar = {indicator:labels.map(name => ({name})),radius:"60%"};
+      option.series = [{type,data:groups.map(s => ({name:s.name,value:s.data}))}];
+    } else if (type === "heatmap") {
+      const points = groups.flatMap((s,y) => s.data.map((v,x) => [x,y,v]));
+      const values = points.map(p => p[2]);
+      Object.assign(option,{grid,xAxis:category,yAxis:{type:"category",data:groups.map(s => s.name)},
+        visualMap:{min:Math.min(...values),max:Math.max(...values),orient:"horizontal",bottom:0,left:"center"},
+        series:[{type,data:points}]});
+      option.legend.show = false;
+    } else {
+      single();
+      check(["pie","donut","treemap"].includes(type) && data.every(v => v >= 0));
+      const parts = data.map((value,i) => ({name:labels[i],value}));
+      option.series = [type === "treemap" ? {type,data:parts,roam:false,nodeClick:false,breadcrumb:{show:false}} :
+        {type:"pie",data:parts,radius:[type === "donut" ? "42%" : 0,"68%"]}];
+    }
+  }
+  return {title,option};
+}
+
+export function createChart(resize) {
+  const element = document.createElement("div");
+  const status = createLoadingState(element);
+  const title = document.createElement("strong");
+  const stage = document.createElement("div");
+  stage.className = "chart-stage";
+  let chart, latest;
+  const observer = new ResizeObserver(() => { if (stage.clientWidth) chart?.resize(); });
+  function dispose() {
+    observer.disconnect();
+    chart?.dispose();
+    chart = null;
+    latest = null;
+  }
+  async function update(block) {
+    if (latest?.source === block.source && latest.phase === block.phase) return;
+    if (chart) dispose();
+    latest = block;
+    if (element.firstChild !== status.element) element.replaceChildren(status.element);
+    status.begin(block.phase === "drawing" ? "正在生成图表数据" : "正在绘制图表");
+    if (block.phase === "drawing") return;
+    try {
+      check(block.phase === "final");
+      const parsed = parseChart(block.source);
+      const ec = await loadCharts();
+      if (latest !== block) return;
+      title.textContent = parsed.title;
+      element.replaceChildren(title,stage);
+      chart = ec.init(stage);
+      chart.setOption(parsed.option);
+      observer.observe(stage);
+      status.end();
+    } catch (error) {
+      if (latest !== block) return;
+      dispose();
+      status.end();
+      const reason = block.phase === "incomplete" ? "图表围栏未闭合" :
+        error instanceof SyntaxError ? "图表 JSON 无法解析" : "图表数据格式不正确或绘图库不可用";
+      element.textContent = reason;
+      element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:reason}));
+    }
+    resize();
+  }
+  return {element,update,destroy() { status.end(); dispose(); }};
+}

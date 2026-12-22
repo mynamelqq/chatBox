@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import os
+import re
 import sqlite3
 import uuid
 from collections import deque
@@ -12,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Literal
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 from dotenv import load_dotenv
@@ -20,6 +21,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from image_search import ImageSearch, image_rule, search_images
 
 load_dotenv()
 
@@ -29,6 +31,8 @@ MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-20250514")
 LOCAL_MODEL_PATH = os.getenv("VLLM_MODEL_PATH", r"F:\AAA model\Qwen3___5-9B")
 LOCAL_MODEL_NAME = os.getenv("VLLM_MODEL_NAME", "Qwen3___5-9B")
 MAX_TOKENS = int(os.getenv("ANTHROPIC_MAX_TOKENS", "32768"))
+MAX_INPUT_TOKENS = 200_000
+LOCAL_CONTEXT_WINDOW = 262_144  # Qwen3.5-9B max_position_embeddings
 CONNECT_TIMEOUT = float(os.getenv("ANTHROPIC_CONNECT_TIMEOUT", "15"))
 READ_TIMEOUT = float(os.getenv("ANTHROPIC_READ_TIMEOUT", "180"))
 WRITE_TIMEOUT = float(os.getenv("ANTHROPIC_WRITE_TIMEOUT", "30"))
@@ -53,19 +57,159 @@ PROFILE_DEFAULT_FORMAT: ProviderFormat = "openai"
 
 logger = logging.getLogger("uvicorn.error")
 
-SVG_INSTRUCTIONS = """在用户要求画图，或图解能明显帮助理解架构、数据流、结构和算法时，可在 Markdown 正文中插入静态 SVG。
-每张图用独立的 ```svg-render 代码块，开头和结尾围栏各占一行。用户要看源码时用普通 ```svg。不要用图片模型或 Mermaid。
-绘图前先确定节点数、分层、文字行数和连接方向。优先自上而下的单列流程或双列分支。复杂图拆成几幅，避免缩小字号。
+SVG_CONTRACT = """每张图用独立的 ```svg-render 代码块，开头和结尾围栏各占一行。用户要看源码时用普通 ```svg。不要用图片模型或 Mermaid。
+根据内容安排布局，复杂图可拆分，保持文字清晰。
 画布透明，不画整张底色、外框、阴影或重复大标题。用 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 270" fill="currentColor"> 起笔，270 换成实际内容高度加底部留白。首个子元素用简短 title 描述图意。
-以宽 340 为基准，四周留 5–10。单列宽 260、x=40。双列宽 156、x=5 和 179，文字中心分别为 83、257。主节点居中 x=170（文字锚点）。行间留 16–32 给连线。其他画布按比例调整所有尺寸。
+以宽 340 为基准，四周留 5–10，其他画布按比例调整。
 节点用圆角矩形 rx=7 或 8，描边宽 1，填充与描边同色，仅用 fill-opacity="0.09" 至 "0.12" 降低填充浓度。中性 #888888，常规分支 #64748b，重点分支 #0d9488。同类同色，避免大面积实色。
 文字用 fill="currentColor"、text-anchor="middle"，主标签 font-size="13" font-weight="600"，说明字号 10.5–11、字重 400。左右内边距至少 8，每行按汉字约一个字号估算。长文精简或分行，每行间距 16–18，并增高节点。单行框高约 38，双行 44–61，三行约 72。
-双行节点示例（坐标应按实际布局调整）：
-<g><rect x="40" y="4" width="260" height="44" rx="7" fill="#0d9488" fill-opacity="0.09" stroke="#0d9488"/><text x="170" y="21" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">请求进入</text><text x="170" y="37" text-anchor="middle" font-size="11" fill="currentColor">客户端发送消息</text></g>
 连线从边缘中点到目标边缘，优先水平或垂直折线。分支共用主干，避免交叉、穿框和压字。用 stroke="#999" stroke-width="1.5" fill="none"。有方向时用开放式箭头，如 <path d="M170 48 V61 M166 56 L170 61 L174 56" fill="none" stroke="#999" stroke-width="1.5"/>。
 按阅读顺序逐个输出完整 g 和连接线，及时闭合以便预览。检查每行文字在框内、箭头方向符合语义、最后一个节点未被裁切。转义 XML 中的 & 和 <，闭合 svg 和围栏。需要补充说明时，紧接围栏下一行写 *一句简短图注*，不要空行或重复图中文字。
 仅用 svg、title、desc、g、rect、circle、ellipse、line、path、polyline、polygon、text、tspan、defs、marker、linearGradient、radialGradient、stop。
 仅用原生展示属性。仅允许 url(#id) 引用已定义的图内渐变或 marker-end/marker-start 箭头。禁止 style、class、脚本、事件、动画、图片、外链、DTD 和 XML 声明。"""
+
+
+SVG_INSTRUCTIONS = "在用户要求画图，或图解能明显帮助理解架构、数据流、结构和算法时，可在 Markdown 正文中插入静态 SVG。\n" + SVG_CONTRACT
+
+
+def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
+    """Generate the model contract from the same catalog used by the browser."""
+    fences = {k: v for k, v in catalog["fences"].items() if selected is None or k in selected}
+    html, app = catalog["html"], catalog["app"]
+    vendor = WEB_DIR / "vendor"
+    rules = [
+        f"消息可视化规范 v{catalog['version']}。普通解释优先 Markdown，示例源码用普通 html/css/js/svg 围栏。",
+        "仅在有助于理解时穿插以下渲染块，围栏独占一行。无法满足限制时改用 Markdown，不跨消息续写应用。",
+        "图形和组件与正文共享阅读顺序。直接从用户关心的结果开始，已有标题不重复。外层透明、左对齐、宽度随正文，无页面级边距、品牌栏、整页边框、阴影或大面积底色。分组用留白或细分隔线，同一层级保持一致。强调色集中在关键数据和操作。",
+    ]
+    if "image" in fences:
+        rules.append(image_rule(fences["image"]))
+    if "svg" in fences:
+        rules.append(SVG_INSTRUCTIONS.replace("svg-render", fences["svg"]))
+    if "three" in fences:
+        three = catalog["three"]
+        rules.append(f"交互三维几何用 ```{fences['three']}，仅写 JSON。shape 可选 " +
+                     " ".join(three["shapes"]) + "，position、scale、rotation 为 xyz 三元数组，旋转用弧度，颜色 #rrggbb。例 " +
+                     json.dumps(three["example"], ensure_ascii=False))
+    rules.append(r"公式用行内 \( ... \) 或独立行 \[ ... \]，代码块标明语言。")
+    if "chart" in fences and "chart" in catalog:
+        chart = catalog["chart"]
+        rules.extend([
+            f"数据图优先用 ```{fences['chart']}，仅写 JSON，type 可选 " + " ".join(chart["types"]),
+            "例 " + json.dumps(chart["example"], ensure_ascii=False),
+            "labels 为分类，series 各组 data 与分类等长。pie/donut/treemap 用一组非负数，gauge 用单个百分数，"
+            "candlestick 每项 [开,收,低,高]。scatter 省略 labels，每项 [x,y]。heatmap 每组为一行。"
+            "sankey 用一组，labels 为节点名，每项 [起点下标,终点下标,流量]，从0开始且无环。",
+        ])
+    if "html" in fences:
+        rules.extend([
+            f"静态卡片、对比、列表、进度用 ```{fences['html']}，直接写 HTML 片段。展示标签 " + html["tags"],
+            "优先预定义样式，布局容器可嵌套，逐个闭合子项。只含文本的 data-ui 为 " + html["textOnly"],
+            "tabs 与 accordion 直系子项用 <section><h3>标题</h3><p>详情</p></section>。comparison 与 pros-cons 每列一个 section。metric 用 strong 突出数值，diff 用 del 和 ins，rating 直接写星级文字。",
+            "。".join(f"{name} 可选 {values}" for name, values in html["attributes"].items()),
+            "icon 必须给 data-name，progress 用同名标签且 0≤value≤max，max>0。间距每级4px。属性值加引号。",
+            f"CSS Grid 行列分别最多 {html['maxGridTracks']} 条轨道。",
+            "progress 的 data-variant 支持 bar 和 ring。",
+            "时间线用 ol[data-ui=timeline]，编号步骤用 ol[data-ui=steps]，任务清单用 ul[data-ui=checklist]，每项用 li，任务项写 data-state=done 或 pending 和可见状态文字。提示用 aside[data-ui=callout] 配 data-color，详情用 dl[data-ui=facts] 交替放 dt、dd。",
+            "横向对比用 ul[data-ui=bars]，每个 li 依次放 span 标签、strong 数值和 progress，所有条使用相同 max，progress 加 aria-label。",
+            "可用 title、aria-label、class、style、id、aria-labelledby。role 可选 " + html["roles"] + "。progressbar 可用非负数 aria-valuemin、aria-valuemax、aria-valuenow。",
+            "可选 style 放最前，优先使用局部类、子元素和后代选择器，例如 .summary strong。不支持的样式会被忽略，关键信息要用可见文字表达。",
+            f"字号用 {html['fontSizePx'][0]}–{html['fontSizePx'][1]}px，支持小数。优先使用预定义布局和原生 progress，避免大段重复 CSS。",
+            "优先用预设组件、非负尺寸、标准颜色、渐变、Flex 和 Grid。仅支持展示样式。",
+            "禁止脚本、事件、表单、外链、@规则、定位或自定义变量。例 " + html["example"],
+        ])
+    if "app" in fences and (vendor / "acorn.js").is_file():
+        rules.extend([
+            f"需要输入、计算或交互模拟时用 ```{fences['app']}。输出完整 HTML 文档，视觉上作为聊天正文中的内嵌组件，运行状态不保存。",
+            "直接呈现主要内容，已有说明无需重复。按需使用标题和分区，避免层层套卡。操作反馈靠近相关控件，频繁更新时保持布局稳定。",
+            "文字、节点和可交互结构优先用原生 HTML 配合 CSS Grid/Flex。密集绘制或连续动画可用 Canvas。静态矢量图另用 svg-render 围栏。",
+            "宿主已提供基础排版、按钮、输入框和下拉框样式。优先继承，按需用 var(--foreground) 等主题变量：" + " ".join(app["theme"]),
+            "默认沿用正文 14px、小标题 16px 的比例，重复排列的元素用紧凑间距，优先让主要内容和操作控件同时可见。",
+            "可选用内置 class，按需覆盖样式：" + "、".join(f"{key}（{value}）" for key, value in app["utilities"].items()),
+            "html 根仅可有 lang 和 data-libs。head 可省略，仅放 UTF-8 charset、title 和内嵌 style。",
+            "body 不带属性，使用展示标签及 " + app["tags"] + "。属性值加引号，显式闭合非空标签。",
+            "允许 class style title role data-* aria-* 及 " + app["attributes"] + "。input 类型 " + app["inputTypes"],
+            "input 和 textarea 可选 inputmode 值 " + app["inputModes"] + "。",
+            "为尽早显示预览，精简 head（尽量控制在 600 字符以内），尽早开始 body。按阅读顺序逐个闭合内容块。较长样式可在 body 内分段用 style 随分区输出。初始值及能确定的默认结果直接写在 HTML 中，避免整个界面依赖脚本生成。预览期只显示布局，文档和围栏完整后才启用交互。",
+            "随容器宽度调整布局，优先换行或重排，避免整体缩小文字或让用户横向滚动才能看清主要内容。",
+            "本地表单可用 form 和 submit 按钮，在 submit 监听器内 preventDefault 并更新页面。不要指定 action 或发起网络提交。",
+            "仅在 body 末尾直接放无属性 script，用原生 DOM 和 ES2022 绑定事件。禁止内联事件属性、网络、导航、外链、存储、嵌套页面和动态执行代码。",
+            "可在 html 的 data-libs 中用空格分隔所需本地库，不写资源路径。未列出的库不可用。",
+        ])
+        for name, (version, filename) in app["libs"].items():
+            path = vendor / filename
+            if not path.is_file():
+                continue
+            if name == "three":
+                api = "三维场景用全局 THREE，使用本地几何体、灯光与透视相机，按容器设置画布尺寸；无外部资源或 OrbitControls"
+            elif name == "tailwind":
+                api = "工具类 " + " ".join(line.split("{")[0].lstrip(".") for line in path.read_text().splitlines())
+            elif name == "lucide":
+                api = "用 i 的 data-lucide 属性，名称 " + html["attributes"]["data-name"] + "，动态内容调用 lucide.createIcons()"
+            else:
+                api = "统计图表可用 echarts.init(有明确高度的容器).setOption(配置)"
+            rules.append(f"{name} {version} {api}")
+        rules.append("最小交互例 " + app["example"])
+    return "\n".join(rules)
+
+
+def conversation_prompt(catalog: dict) -> str:
+    """Advertise the same capabilities for every topic and language."""
+    fences = catalog["fences"]
+    rules = [
+        "根据用户目标和对话上下文自主选择表达方式，遵守用户指定的格式和详略。"
+        "如果读者需要在脑中拼出关系、位置、变化或步骤，主动把关键关系画出来，即使用户没有要求配图。"
+        "图解能显著降低理解难度时，直接在相关段落给出完整可渲染的图，配简短说明，不要只描述画面或询问是否需要。"
+        "文字已经足够清楚或用户要求纯文字时不配图。",
+        r"正文用 Markdown，公式用 \(...\) 或 \[...\]。每个组件用独立三反引号代码块，"
+        "首行紧跟下列类型名，末行单独闭合。展示源码用普通语言代码块。除平台图片搜索外只用本地资源。",
+    ]
+    if "image" in fences:
+        rules.append(image_rule(fences["image"]))
+    if "svg" in fences:
+        rules.append(f"{fences['svg']}：示意图。用完整静态 <svg viewBox=\"0 0 340 270\">，高度按内容调整。"
+                     "首项 title，透明画布，不绘制整图底色和外框。坐标与尺寸用数字。用原生几何图形、path、text 和展示属性。用简洁标签、方向箭头或分阶段小图突出关系，"
+                     "文字清晰不重叠，禁止 style、class、脚本和外链。")
+    if "chart" in fences:
+        chart = catalog["chart"]
+        rules.append(f"{fences['chart']}：定量关系用 JSON。类型 " + " ".join(chart["types"]) +
+                     "。例 " + json.dumps(chart["example"], ensure_ascii=False, separators=(",", ":")) +
+                     "。分类与数值等长。scatter 用 [x,y]，热力图每组一行，sankey 用 [源索引,目标索引,流量]，"
+                     "仪表盘用单个百分数，K线用 [开,收,低,高]。")
+    if "html" in fences:
+        rules.append(f"{fences['html']}：结构化排版。静态 HTML 片段，无脚本、表单或外链。"
+                     "data-ui 可选 " + catalog["html"]["attributes"]["data-ui"] +
+                     "。tabs 和 accordion 的每项用 <section><h3>标题</h3><p>内容</p></section>。")
+    if "three" in fences:
+        three = catalog["three"]
+        rules.append(f"{fences['three']}：可旋转几何体。JSON 示例 " +
+                     json.dumps(three["example"], ensure_ascii=False, separators=(",", ":")) +
+                     "。shape 可选 " + " ".join(three["shapes"]) + "。scale 和 rotation 都是三元数组，旋转用弧度。")
+    if "app" in fences and (WEB_DIR / "vendor/acorn.js").is_file():
+        libs = [name for name, (_, file) in catalog["app"]["libs"].items() if (WEB_DIR / "vendor" / file).is_file()]
+        rules.append(f"{fences['app']}：需要操作、计算或模拟时输出完整 HTML 文档。"
+                     "原生响应式布局，内嵌 style，body 末尾必须有无属性 script，用 ES2022 绑定事件。"
+                     "禁止内联事件、网络、导航、存储、嵌套页面。html 的 data-libs 可按需用空格列出 " +
+                     " ".join(libs) + "。三维库使用全局 THREE。")
+    return "\n".join(rules)
+
+
+def load_prompts() -> tuple[str, dict[str, str]]:
+    try:
+        catalog = json.loads((WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
+        if catalog.get("version") != 1 or not catalog.get("fences"):
+            raise ValueError("组件清单缺失或版本不匹配")
+        repairs = {
+            kind: visual_instructions(catalog, {kind}) +
+            "\n只修复指定组件。返回一个相同类型的完整围栏，不添加解释，保留原意和数据。"
+            for kind in catalog["fences"]
+        }
+        return conversation_prompt(catalog), repairs
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "使用 Markdown 回答。需要图解时遵循以下规范。\n" + SVG_INSTRUCTIONS, {}
+
+
+BASE_PROMPT, REPAIR_PROMPTS = load_prompts()
 
 
 def normalize_base_url(value: str) -> str:
@@ -198,6 +342,104 @@ def provider_history(rows: list[dict], provider_format: ProviderFormat) -> list[
     return history
 
 
+async def count_input(client, url, headers, payload, provider, local):
+    if local:
+        endpoint = url.removesuffix("/v1/chat/completions") + "/tokenize"
+        body = {key: payload[key] for key in ("model", "messages", "chat_template_kwargs")}
+        field = "count"
+    elif provider == "anthropic":
+        endpoint = url + "/count_tokens"
+        body = {key: value for key, value in payload.items() if key != "max_tokens"}
+        field = "input_tokens"
+    elif provider == "gemini":
+        endpoint = url.split(":streamGenerateContent")[0] + ":countTokens"
+        model = unquote(endpoint.rsplit("/models/", 1)[1].removesuffix(":countTokens"))
+        body = {"generateContentRequest": {**payload, "model": "models/" + model}}
+        field = "totalTokens"
+    else:
+        endpoint = url.removesuffix("/chat/completions") + "/responses/input_tokens"
+        items = []
+        for message in payload["messages"]:
+            content = message["content"]
+            if isinstance(content, list):
+                content = [{"type": "input_text", "text": part["text"]} if "text" in part else
+                           {"type": "input_image", "image_url": part["image_url"]["url"]} for part in content]
+            items.append({"role": message["role"], "content": content})
+        body = {"model": payload["model"], "input": items}
+        field = "input_tokens"
+    try:
+        response = await client.post(endpoint, headers=headers, json=body)
+        response.raise_for_status()
+        count = response.json().get(field)
+        if type(count) is int and count > 0:
+            return count
+    except (httpx.HTTPError, ValueError, AttributeError):
+        pass
+    logger.warning("Token count unavailable for %s, estimating input size", provider)
+    return None
+
+
+async def fit_context(client, url, headers, payload, provider, local, instructions):
+    key = "contents" if provider == "gemini" else "messages"
+    prefix = 1 if provider == "openai" else 0
+    system, history = payload[key][:prefix], payload[key][prefix:]
+    starts = [i for i, item in enumerate(history) if item["role"] == "user"]
+    input_limit = MAX_INPUT_TOKENS
+    if local:
+        input_limit = min(input_limit, LOCAL_CONTEXT_WINDOW - payload["max_tokens"])
+        if input_limit <= 0:
+            raise StreamFailure("配置的最大输出额度已达到本地模型的上下文上限。")
+
+    def message_parts(item):
+        parts = item.get("parts", item.get("content"))
+        return [{"text": parts}] if isinstance(parts, str) else parts
+
+    # Short text requests need no extra round trip. Count UTF-8 bytes plus template overhead.
+    size = len(instructions.encode()) + 64
+    for item in history:
+        size += 16 + sum(len(part["text"].encode()) if "text" in part else input_limit
+                         for part in message_parts(item))
+        if size > input_limit:
+            break
+    else:
+        return 0
+
+    def estimate(item):
+        total = 16
+        for part in message_parts(item):
+            if "text" not in part:
+                total += 4096
+                continue
+            value = part["text"]
+            ascii_chars = len(value.encode("ascii", "ignore"))
+            total += (ascii_chars + 2) // 3 + (len(value) - ascii_chars) * 2
+        return total
+
+    # Find the longest suffix starting at a user question. Never cut a message or image.
+    low, high = 0, len(starts) - 1
+    index = 0
+    best = None
+    estimates = None
+    while low <= high:
+        offset = starts[index]
+        payload[key] = system + history[offset:]
+        used = None if estimates is not None else await count_input(client, url, headers, payload, provider, local)
+        if used is None:
+            if estimates is None:
+                estimates = [estimate(item) for item in history]
+            used = estimate({"content": instructions}) + sum(estimates[offset:])
+        if used <= input_limit:
+            best = index
+            high = index - 1
+        else:
+            low = index + 1
+        index = (low + high) // 2
+    if best is None:
+        raise StreamFailure(f"当前问题和系统提示超出 {input_limit:,} token 输入额度，请缩短消息或减少图片。")
+    payload[key] = system + history[starts[best]:]
+    return best
+
+
 def anthropic_payload(model: str, history: list[dict[str, object]], thinking_level: str) -> dict[str, object]:
     payload: dict[str, object] = {"model": model, "max_tokens": MAX_TOKENS, "messages": history}
     # Claude 5 uses adaptive thinking and effort instead of a token budget.
@@ -236,6 +478,12 @@ class ImageAttachment(BaseModel):
     name: str = Field(default="图片", max_length=240)
 
 
+class ComponentRepair(BaseModel):
+    start: int = Field(ge=0)
+    kind: Literal["svg", "html", "app", "chart", "three", "image"]
+    reason: str = Field(max_length=256)
+
+
 class ChatRequest(BaseModel):
     session_id: str
     request_id: uuid.UUID | None = None
@@ -243,6 +491,7 @@ class ChatRequest(BaseModel):
     content: str = ""
     images: list[ImageAttachment] = Field(default_factory=list, max_length=MAX_IMAGES_PER_MESSAGE)
     retry_of_message_id: int | None = Field(default=None, ge=1)
+    repair: ComponentRepair | None = None
 
 
 class SessionCreate(BaseModel):
@@ -320,6 +569,7 @@ runtime_settings = {
 
 
 app = FastAPI(title="留白 Chat API", version="0.1.0")
+app.post("/api/images/search")(search_images)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
@@ -829,6 +1079,54 @@ def sse_response(frames):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+def component_span(text: str, repair: ComponentRepair) -> tuple[int, int, str]:
+    """Offsets are Unicode code points. Skip examples nested in ordinary code fences."""
+    opening = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$", re.M)
+    cursor = 0
+    while match := opening.search(text, cursor):
+        marker, info = match.groups()
+        if marker.startswith("`") and "`" in info:
+            cursor = match.end()
+            continue
+        close = re.compile(r"^ {0,3}" + marker[0] + "{" + str(len(marker)) + r",}[ \t]*\r?$", re.M)
+        end = close.search(text, match.end())
+        if match.start() == repair.start and info.strip() == repair.kind + "-render":
+            stop = end.end() if end else len(text)
+            return match.start(), stop, text[match.end()+1:end.start() if end else stop]
+        if not end or match.start() >= repair.start:
+            break
+        cursor = end.end()
+    raise HTTPException(status_code=422, detail="未找到对应的组件，请刷新会话。")
+
+
+def repaired_answer(original, span, kind, output):
+    text = output.strip()
+    lines = text.splitlines()
+    opening = re.fullmatch(r"(`{3,}|~{3,})[ \t]*" + kind + "-render", lines[0]) if lines else None
+    if not opening or len(lines) < 3:
+        raise StreamFailure("未返回完整的修复组件。")
+    marker = opening[1]
+    close = re.compile(r" {0,3}" + marker[0] + "{" + str(len(marker)) + r",}[ \t]*")
+    if not close.fullmatch(lines[-1]) or any(close.fullmatch(line) for line in lines[1:-1]):
+        raise StreamFailure("修复结果必须只有一个组件。")
+    body = "\n".join(lines[1:-1]).strip()
+    if not body or body == span[2].strip():
+        raise StreamFailure("模型未给出新的修复内容。")
+    if kind == "image":
+        try:
+            ImageSearch(**json.loads(body))
+        except (ValueError, TypeError) as exc:
+            raise StreamFailure("图片搜索参数无效。") from exc
+    if kind in ("chart", "three"):
+        try:
+            parsed = json.loads(body)
+            if not isinstance(parsed, dict) or not parsed.get("objects" if kind == "three" else "series"):
+                raise ValueError()
+        except ValueError as exc:
+            raise StreamFailure("修复结果缺少有效的组件数据。") from exc
+    return original[:span[0]] + text + original[span[1]:]
+
+
 @app.post("/api/chat")
 async def chat(request: ChatRequest) -> StreamingResponse:
     key = (request.session_id, request.request_id)
@@ -861,6 +1159,9 @@ async def chat(request: ChatRequest) -> StreamingResponse:
             status_code=503,
             detail="服务端尚未配置 API Key，请在顶部的“配置接口”中填写。",
         )
+    repair = request.repair
+    if repair and (not request.retry_of_message_id or request.content or request.images):
+        raise HTTPException(status_code=422, detail="修复时请指定原回答。")
     if request.retry_of_message_id is None and not request.content.strip() and not request.images:
         raise HTTPException(status_code=422, detail="请输入消息或选择图片。")
     if request.retry_of_message_id is None:
@@ -874,11 +1175,16 @@ async def chat(request: ChatRequest) -> StreamingResponse:
             raise HTTPException(status_code=404, detail="会话不存在，请新建会话。")
         if request.retry_of_message_id is not None:
             target = connection.execute(
-                "SELECT id, role, reply_to FROM messages WHERE session_id = ? AND id = ?",
+                "SELECT id, role, reply_to, content FROM messages WHERE session_id = ? AND id = ?",
                 (request.session_id, request.retry_of_message_id),
             ).fetchone()
             if target is None:
                 raise HTTPException(status_code=404, detail="要重试的消息不存在。")
+            if repair:
+                if target["role"] != "assistant":
+                    raise HTTPException(status_code=422, detail="只能修复助手消息。")
+                original, _ = parse_stored_content(target["content"], False)
+                span = component_span(original, repair)
             question_id = target["id"] if target["role"] == "user" else target["reply_to"]
             if question_id is None:
                 question_id = connection.execute(
@@ -913,19 +1219,28 @@ async def chat(request: ChatRequest) -> StreamingResponse:
         else:
             raise HTTPException(status_code=422, detail="找不到对应的用户提问。")
 
+    instructions = BASE_PROMPT
+    if repair:
+        if repair.kind not in REPAIR_PROMPTS:
+            raise HTTPException(status_code=503, detail="组件规范不可用，暂时无法修复。")
+        instructions = REPAIR_PROMPTS[repair.kind]
+        question, _ = parse_stored_content(history_rows[-1]["content"], history_rows[-1].get("has_images"))
+        task = json.dumps({"原问题": question, "组件类型": repair.kind + "-render",
+                           "诊断": repair.reason, "源码": span[2]}, ensure_ascii=False)
+        history_rows = [{"role": "user", "content": task, "has_images": False}]
     history = provider_history(history_rows, provider_format)
     if provider_format == "anthropic":
         payload = anthropic_payload(model, history, thinking_level)
-        payload["system"] = SVG_INSTRUCTIONS
+        payload["system"] = instructions
         headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
         messages_url = f"{base_url}/messages" if base_url.endswith("/v1") else f"{base_url}/v1/messages"
     elif provider_format == "gemini":
         payload = {"contents": history, "generationConfig": {"maxOutputTokens": MAX_TOKENS}}
-        payload["systemInstruction"] = {"parts": [{"text": SVG_INSTRUCTIONS}]}
+        payload["systemInstruction"] = {"parts": [{"text": instructions}]}
         headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
         messages_url = gemini_stream_url(base_url, model)
     else:
-        payload = {"model": model, "messages": [{"role": "system", "content": SVG_INSTRUCTIONS}, *history],
+        payload = {"model": model, "messages": [{"role": "system", "content": instructions}, *history],
                    "max_tokens": MAX_TOKENS}
         if is_local:
             payload["chat_template_kwargs"] = {"enable_thinking": thinking_level != "low"}
@@ -950,6 +1265,7 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 proxy=None if is_local else UPSTREAM_PROXY_URL,
                 trust_env=False,
             ) as client:
+                omitted = await fit_context(client, messages_url, headers, payload, provider_format, is_local, instructions)
                 for attempt in range(MAX_PROVIDER_ATTEMPTS):
                     async with client.stream("POST", messages_url, json={**payload, "stream": True}, headers=headers) as response:
                         if response.status_code in TRANSIENT_STATUS_CODES and attempt < MAX_PROVIDER_ATTEMPTS - 1:
@@ -989,6 +1305,10 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 detail = f"{limit}，未收到正文。请缩短上下文或降低思考强度。" if limit else "第三方 AI 服务没有返回文本内容。"
                 yield f"event: error\ndata: {json.dumps({'detail': detail}, ensure_ascii=False)}\n\n"
                 return
+            if repair:
+                if limit:
+                    raise StreamFailure("修复结果不完整。")
+                full_content = repaired_answer(original, span, repair.kind, full_content)
             with db_connection() as connection:
                 connection.execute(
                     "INSERT INTO messages (session_id, role, content, created_at, model, provider_format, thinking_level, reply_to) "
@@ -997,6 +1317,8 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 )
                 connection.execute("UPDATE sessions SET updated_at = ? WHERE id = ?", (now_iso(), request.session_id))
             result = {}
+            if omitted:
+                result["notice"] = f"为保留最大输出额度，本次未发送最早的 {omitted} 轮对话，历史记录仍保留。"
             if limit:
                 result["warning"] = f"{limit}，已保存部分回答。可发送“继续”让模型接着写，或精简上下文后重试。"
             yield f"event: done\ndata: {json.dumps(result, ensure_ascii=False)}\n\n"
