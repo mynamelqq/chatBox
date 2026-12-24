@@ -5,6 +5,8 @@ export function check(condition) {
   if (!condition) throw Error("不支持的标记、属性或内容不完整");
 }
 
+export class MarkupError extends Error {}
+
 function decode(text) {
   const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
   return text.replace(/&(amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);/gi, (raw, key) =>
@@ -14,7 +16,7 @@ function decode(text) {
 const layoutContainers = new Set("main section article header footer aside div ul ol li dl table thead tbody tr".split(" "));
 const appContainers = new Set([...layoutContainers, "html", "body", "nav", "form", "fieldset"]);
 
-export function parse(source, limits, partial = false, appPreview = false) {
+export function parse(source, limits, partial = false, appPreview = false, inlineSvg = false) {
   check(new TextEncoder().encode(source).length <= limits.bytes && !source.includes("\0"));
   const root = { children: [] };
   const stack = [root];
@@ -43,14 +45,15 @@ export function parse(source, limits, partial = false, appPreview = false) {
     tag.lastIndex = pos;
     const match = tag.exec(source);
     if (!match) break;
-    const name = match[2].toLowerCase();
+    const svg = inlineSvg && (parent.svg || match[2] === "svg");
+    const name = svg ? match[2] : match[2].toLowerCase();
     let cursor = tag.lastIndex;
     const attrs = Object.create(null);
     if (!match[1]) {
       attribute.lastIndex = cursor;
       let attr;
       while ((attr = attribute.exec(source))) {
-        const key = attr[1].toLowerCase();
+        const key = svg ? attr[1] : attr[1].toLowerCase();
         check(!(key in attrs) && Object.keys(attrs).length < 40);
         attrs[key] = decode(attr[2] ?? attr[3] ?? attr[4] ?? "");
         cursor = attribute.lastIndex;
@@ -61,29 +64,45 @@ export function parse(source, limits, partial = false, appPreview = false) {
     if (!close) break;
     pos = end.lastIndex;
     if (match[1]) {
-      check(parent.name === name && !close[1]);
+      if (parent.name !== name || close[1]) {
+        const expected = parent.name ? "，应先闭合 <" + parent.name.slice(0,40) + ">" : "";
+        throw new MarkupError("多余或错位的结束标签 </" + name.slice(0,40) + ">" + expected);
+      }
       stack.pop();
       stack.at(-1).children.push(parent);
       continue;
     }
     check(stack.length <= limits.depth);
     const node = { name, attrs, children: [] };
+    if (svg) {
+      node.svg = true;
+      if (close[1]) parent.children.push(node);
+      else stack.push(node);
+      continue;
+    }
     if (["input", "br", "hr", "meta", "wbr", "img", "source", "link", "area", "base", "col", "embed", "track"].includes(name)) {
       parent.children.push(node);
       continue;
     }
-    check(!close[1]);
+    if (close[1]) throw new MarkupError("请显式闭合 <" + name.slice(0,40) + ">，不能自闭合");
     if (name === "style" || name === "script") {
       const terminator = new RegExp("</" + name + "\\s*>", "ig");
       terminator.lastIndex = pos;
       const stop = terminator.exec(source);
-      if (!stop) { pos = cursor; break; }
+      if (!stop) {
+        if (!partial) throw new MarkupError("缺少 </" + name + ">");
+        pos = cursor;
+        break;
+      }
       node.children.push(source.slice(pos, stop.index));
       pos = terminator.lastIndex;
       parent.children.push(node);
     } else stack.push(node);
   }
-  if (!partial) check(pos === source.length && stack.length === 1);
+  if (!partial) {
+    if (pos !== source.length) throw new MarkupError("第 " + source.slice(0,pos).split("\n").length + " 行标记不完整或属性格式错误");
+    if (stack.length !== 1) throw new MarkupError("缺少 </" + stack.at(-1).name.slice(0,40) + ">");
+  }
   else {
     // Expose closed items in a nested grid before the outer report closes.
     // Only layout containers may remain open. Never complete a partial leaf.

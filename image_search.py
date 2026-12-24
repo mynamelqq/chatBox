@@ -34,15 +34,18 @@ def validate_gallery(body):
 
 
 def image_rule(fence):
-    choices = {"stock": "通用摄影和装饰素材，优先英文检索", "web": "特定实体、商品、地点和全网图片"}
+    choices = {"stock": "通用摄影，勿冒充特定对象", "web": "特定对象，搜全名+外观或界面特征"}
     enabled = [k for k in KEYS if os.getenv(KEYS[k], "").strip()]
     if not enabled:
         return f"{fence} 未启用，禁止生成。"
-    return (f'{fence}：每组一个 JSON {{"layout":"single","items":[{{"query":"ocean","type":"{enabled[0]}"}}]}}。'
+    example = ('"query":"名称 平台 功能截图","type":"web"' if "web" in enabled
+               else '"query":"ocean","type":"stock"')
+    return (f'{fence}：列举、推荐或比较具体对象时，若外观、界面或使用场景能帮助辨认或选择，主动用图文列表，每项配图并写明适用场景，避免重复表格。'
+            '{"layout":"list","items":[{' + example + ',"title":"名称","description":"适用场景"}]}。'
             "组内1–6项，全篇最多6种搜索，可复用。single 大图，row 并排，grid 网格，hero 左主右双图（说明另写），"
             "masonry 瀑布流，carousel 横滑，list 左图右文。type 仅 " +
             "，".join(k + " 用于" + choices[k] for k in enabled) +
-            "。query ≤160字，禁隐私和网址。每项可加 title、subtitle、description、count（候选1–10选一）。图片不证明商品或价格。")
+            "。每组一个JSON围栏。query ≤160字，禁隐私和网址。可加 subtitle、count（候选1–10选一）。配图仅供参考，不证明商品或价格。")
 
 
 def https_host(url):

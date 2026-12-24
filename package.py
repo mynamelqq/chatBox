@@ -9,6 +9,8 @@ OUTPUT = ROOT / "dist" / "chatBox-release.zip"
 FILES = (
     "README.md",
     "docs/svg-rendering.md",
+    "docs/gc-references.svg",
+    "docs/visual-gallery.svg",
     "docs/visual-rendering.md",
     "docs/rendering-principles.md",
     "requirements.txt",

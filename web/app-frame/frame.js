@@ -18,28 +18,28 @@ const baseStyles = `
     :root { ${theme}; color:var(--foreground) }
     body {
       box-sizing:border-box; margin:0; padding:0; display:flow-root;
-      font:14px/1.55 system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+      font:13px/1.5 system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
       overflow-wrap:anywhere;
     }
     h1,h2,h3,p { margin:0 }
-    h1 { font-size:20px }
-    h2 { font-size:17px }
-    h3 { font-size:15px }
+    h1 { font-size:17px }
+    h2 { font-size:15px }
+    h3 { font-size:14px }
     small { font-size:12px; color:var(--muted-foreground) }
     .ui-stack,.ui-grid,.ui-field { display:grid; grid-template-columns:minmax(0,1fr) }
     .ui-stack,.ui-grid,.ui-row { gap:var(--spacing) }
     .ui-row { display:flex; flex-wrap:wrap; align-items:center }
     .ui-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)) }
     .ui-field { gap:4px; min-width:0 }
-    .ui-title { font-size:16px; font-weight:600; line-height:1.4 }
+    .ui-title { font-size:15px; font-weight:600; line-height:1.4 }
     .ui-caption { font-size:13px; color:var(--muted-foreground) }
     .ui-status { display:block; min-height:1.5em; font-variant-numeric:tabular-nums }
     .ui-header,.ui-actions { display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap }
     .ui-header { justify-content:space-between; padding-bottom:14px; border-bottom:1px solid #e5e5e7 }
-    .ui-panel,.ui-result { padding:clamp(14px,3vw,22px); border-radius:16px }
+    .ui-panel,.ui-result { padding:12px; border-radius:10px }
     .ui-panel { background:white; border:1px solid #e5e5e7 }
     .ui-result { background:#f5f5f6; text-align:center }
-    .ui-value { display:block; font-size:clamp(28px,6vw,40px); line-height:1.25;
+    .ui-value { display:block; font-size:clamp(20px,4vw,26px); line-height:1.25;
       letter-spacing:-.025em; font-weight:650; font-variant-numeric:tabular-nums }
     .ui-result > .ui-value { margin:4px 0 }
     .ui-field :is(input:not([type=checkbox],[type=radio]),select,textarea) { width:100%; min-width:0 }
@@ -49,7 +49,7 @@ const baseStyles = `
       accent-color:var(--viz-series-1);
     }
     button,select,textarea,input:not([type=range],[type=checkbox],[type=radio],[type=color]) {
-      min-height:38px; padding:7px 12px; background:#fff;
+      min-height:34px; padding:6px 10px; background:#fff;
       border:1px solid var(--border); border-radius:var(--radius);
     }
     button,select { cursor:pointer }
@@ -64,6 +64,25 @@ const baseStyles = `
     button[type=submit]:enabled:hover { background:var(--primary); opacity:.88 }
     :focus-visible { outline:2px solid var(--viz-series-1); outline-offset:2px }
     :disabled { opacity:.55; cursor:not-allowed }
+  }
+`;
+
+// Limit standalone diagrams with controls, leaving chart layers and icons alone.
+const diagramStyles = `
+  svg [hidden] { display:none!important }
+  svg[viewBox] { max-width:100% }
+  body:has(> main > :is(canvas[width][height],svg[viewBox])):has(input,button) {
+    font-size:14px; line-height:1.5;
+  }
+  body > main:has(> :is(canvas[width][height],svg[viewBox])):has(input,button) {
+    padding:10px 12px; border-radius:10px;
+    & > header :is(h1,h2,.ui-title) { font-size:15px; line-height:1.4 }
+    & > :is(canvas[width][height],svg[viewBox]) {
+      display:block; max-width:min(100%,420px); margin:10px auto;
+    }
+    & > label { margin-block:5px; font-size:13px }
+    & > p + button { margin-top:8px }
+    & > button { font-size:13px; padding-block:6px; border-radius:7px }
   }
 `;
 
@@ -90,7 +109,8 @@ async function assemble(doc, nonce, preview) {
     "<style>" + css + "</style><style data-preview-styles>" + doc.styles.join("\n") + "</style>" +
     // Keep standalone graphics within their container, leaving chart layers to ECharts.
     "<style>body{margin:0!important;padding:12px 0!important}@media(min-width:680px){body{padding-block:4px!important}}" +
-    ":is(canvas,svg,img):only-child:not([_echarts_instance_] *){min-width:0!important;max-width:100%}</style>" +
+    ":is(canvas,svg,img):only-child:not([_echarts_instance_] *){min-width:0!important;max-width:100%}" +
+    (doc.libs.some(lib => lib === "three" || lib === "echarts") ? "" : diagramStyles) + "</style>" +
     "</head><body" + doc.bodyAttrs + ">" + doc.markup + tags.join("") + "</body></html>";
 }
 
@@ -142,7 +162,6 @@ export function createAppFrame(resize) {
       if (!preview && frame?.dataset.preview) retained = frame;
       else frame?.remove();
       frame = document.createElement("iframe");
-      frame.toggleAttribute("data-wide",doc.wide);
       if (previousHeight) frame.style.height = previousHeight;
       if (retained) {
         frame.dataset.staging = "true";

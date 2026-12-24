@@ -68,6 +68,9 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("three-render", s.REPAIR_PROMPTS["three"])
         # Independent budgets so shortening the full contract cannot penalize compact mode.
         for mode, limit in {"compact": 2000, "full": 5300, "specialized": 4300}.items():
+            self.assertIn(s.ANSWER_GUIDE, s.CHAT_CONTRACTS[mode])
+            self.assertNotIn("面试", s.CHAT_CONTRACTS[mode])
+            self.assertNotIn(s.ANSWER_GUIDE, s.REPAIR_PROMPTS["app"])
             self.assertLess(len(s.CHAT_CONTRACTS[mode]), limit)
             for name in (*catalog["html"]["controls"], *catalog["html"]["bindings"]):
                 self.assertIn(name, s.CHAT_CONTRACTS[mode])

@@ -136,6 +136,13 @@ module.exports = async function testVisual(page) {
     if (daily.style.justifyContent !== "space-between" || daily.style.alignItems !== "flex-start" ||
         daily.firstChild.style.marginTop !== "7px") throw Error("daily layout");
     await validateApp(app.example);
+    for (const [invalid, expected] of [
+      ["<main></div>", "应先闭合 <main>"],
+      ["<script>let = ;</script>", "第 1 段应用脚本第 1 行"],
+    ]) {
+      const reason = await validateApp(app.example.replace("<body>", "<body>"+invalid)).then(()=>"", e=>e.message);
+      if (!reason.includes(expected)) throw Error("missing diagnostic: "+reason);
+    }
     const themed = await validateApp(app.example.replace("<head>",
       '<head><style>.box{background:var(--muted);border:1px solid var(--border)}.bad{background:var(--muted) url(https://test.invalid/a)}</style>'));
     if (!themed.styles[0].includes("background: var(--muted)") ||
@@ -147,6 +154,15 @@ module.exports = async function testVisual(page) {
         compact.styles.join("") !== (await validateApp(large,true)).styles.join("")) throw Error("desktop density");
     const drawing = await validateApp(large.replace("<body>", "<body><canvas></canvas>"));
     if (drawing.styles.length !== 1) throw Error("canvas density");
+    const diagram = '<svg viewBox="0 0 340 200"><title>状态</title><g hidden id="off">' +
+      '<rect class="node" width="80" height="40"/></g></svg>';
+    for (const preview of [true,false]) {
+      const doc = await validateApp(app.example.replace("<body>", "<body>"+diagram), preview);
+      const template = document.createElement("template");
+      template.innerHTML = doc.markup;
+      if (!template.content.querySelector('svg[viewBox="0 0 340 200"] > g#off[hidden] > rect.node'))
+        throw Error("inline SVG diagram");
+    }
     await validateApp(app.example.replace("<body>", '<body><input type="number" inputmode="decimal" value="568">'));
     const mixed = layout('<style>@import "https://test.invalid/a"; :host{display:none}' +
       '.ok:hover{position:fixed}.ok,.other{background:url(https://test.invalid/a);position:fixed;color:#123456;box-shadow:0 1px 4px #0002}' +
@@ -183,6 +199,8 @@ module.exports = async function testVisual(page) {
       if (!rejected) throw Error("accepted: " + code.slice(0,50));
     }
     for (const invalid of ['<script src="x"></script>', '<a href="x">x</a>', '<iframe></iframe>', '<form action="https://test.invalid"></form>',
+      '<svg viewBox="0 0 10 10"><rect onclick="x"/></svg>', '<svg viewBox="0 0 10 10"><foreignObject/></svg>',
+      '<svg viewBox="0 0 10 10"><script>0</script></svg>', '<div/>',
       '<button onclick="x"></button>', '<script>let = ;</script>', '<meta http-equiv="refresh">']) {
       if (await validateApp(app.example.replace("<body>", "<body>"+invalid)).then(()=>true,()=>false)) throw Error(invalid);
     }
@@ -229,7 +247,8 @@ module.exports = async function testVisual(page) {
   assert.match(await activity.innerText(), /暂不可操作/);
   await activity.locator("span:last-child").waitFor();
   assert.match(await activity.innerText(), /\d+ 秒/);
-  assert.equal(await activity.evaluate(el=>getComputedStyle(el,"::before").animationName), "component-spin");
+  const reducedMotion = await page.evaluate(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  assert.equal(await activity.evaluate(el=>getComputedStyle(el,"::before").animationName), reducedMotion ? "none" : "component-spin");
   await checkCanvas(preview);
   assert.equal(await preview.locator("button").count(),0);
   assert.ok(await page.locator("iframe").evaluate(el=>el.inert));
@@ -314,7 +333,7 @@ module.exports = async function testVisual(page) {
   messages.push({id:3,role:"user",content:"第二个问题"},{id:4,role:"assistant",content:"第二个回答",reply_to:3});
   await page.setViewportSize({width:1380,height:900});
   assert.ok(await page.locator(".app-card").first().evaluate(card=>
-    card.clientWidth > card.parentElement.clientWidth &&
+    card.clientWidth === card.parentElement.clientWidth &&
     card.closest(".conversation").scrollWidth === card.closest(".conversation").clientWidth));
   await page.reload();
   await page.locator(".session-open").first().click();

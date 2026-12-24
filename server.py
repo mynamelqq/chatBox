@@ -59,16 +59,26 @@ logger = logging.getLogger("uvicorn.error")
 
 SVG_RULES = {
     "canvas": '透明静态 <svg viewBox="0 0 340 270">，高度随内容调整，首项 title，无外框。',
-    "nodes": '流程可用 g[data-node=neutral|normal|focus]>rect+text+text?，指定矩形位置和宽度，自动框高、居中。其他图自由布局。',
+    "relations": '关系图画节点和连线，禁文字箭头。主线实箭头，分支分列，共享目标只画一次，断线留缺口画叉。',
+    "nodes": '节点例 <g data-node="focus"><rect x="8" y="8" width="120"/><text>目标</text></g>。neutral 辅助、normal 常规、focus 关键。单行高38，双行高52，文字自动居中。其他图自由布局。',
+    "edges": '连框边避开文字。例<path d="M128 27H190 M185 22L190 27L185 32" fill="none" stroke="#28665f"/>。XML转义&和<。',
     "security": '禁脚本、事件、动画、图片、外链、style、class、文档声明。',
     "format": '独立 ```svg-render 围栏，逐组闭合。原生展示属性，仅图内 url(#id)。',
     "elements": 'svg title desc g rect circle ellipse line path polyline polygon text tspan defs marker linearGradient radialGradient stop',
-    "example": '<g data-node="focus"><rect x="8" y="8" width="120"/><text>标题</text><text>说明</text></g>',
-    "review": '箭头从边缘连接，避免交叉压字。XML 转义 & 和 <。可紧接围栏写 *一句简短图注*。',
+    "review": '节点对齐，留足字宽，用形状区分状态。可紧接围栏写 *一句简短图注*。',
 }
-SVG_COMPACT_KEYS = ("canvas", "nodes", "security")
+SVG_COMPACT_KEYS = ("canvas", "relations", "nodes", "edges", "security")
 SVG_CONTRACT = "\n".join(SVG_RULES.values())
 SVG_INSTRUCTIONS = "svg-render " + SVG_CONTRACT
+APP_LAYOUT = (
+    "main直属canvas或svg[viewBox]，宽100%上限420px，标题15px标签12–14px。"
+    "唯一id，先定义再绑定，初始化即绘制，核验初值与切换结果。"
+)
+ANSWER_GUIDE = (
+    "遵守用户格式和详略要求，结合上下文自主选择回答深度：简单问题直给结论，多问逐项回应；"
+    "复杂、抽象或原理问题由浅入深讲透，先立核心模型，再举具体例子讲清过程、依据与边界，补全关联分类和对比，善用小标题与表格。\n"
+    "紧扣用户目标，说明假设，区分事实与推断，不虚构，避免无意义重复。"
+)
 
 
 def html_signature(html, detailed=False):
@@ -78,14 +88,14 @@ def html_signature(html, detailed=False):
         return "|".join(k for k, v in controls.items() if v == kind)
 
     lines = [
-        "HTML片段，禁脚本、事件、表单、外链、定位和@规则。",
+        "HTML片段，禁脚本/事件/表单/外链/定位/@规则。",
         "data-ui=" + attrs["data-ui"],
         f'row/grid(data-min-width?:{html["minWidth"][0]}..{html["minWidth"][1]}) badge(data-color) icon(data-name) '
         f'progress(value,max,data-variant?:{attrs["data-variant"].replace(" ","|")}) tabs/accordion>section>h3+内容',
-        'div[data-control]内写标签，data-key=唯一英文变量，data-value=初值。',
-        names("range") + "(" + ",".join(f"data-{k}={v}" for k,v in html["range"].items()) + ") "
-        + names("options") + '(data-options="甲|乙",从0编号) ' + names("flag") + '(0|1) ' + names("action") + '(无key)',
-        *[f"{k}={v}" for k,v in html["bindings"].items()],
+        'div[data-control]写标签，data-key=变量，data-value=初值；'
+        + names("range") + "(data-min/max/step默认" + "/".join(str(html["range"][k]) for k in ("min","max","step")) + ") "
+        + names("options") + '(data-options="甲|乙",0起) ' + names("flag") + '(0|1) ' + names("action") + '(无key)',
+        " ".join(f"{k}={v}" for k,v in html["bindings"].items()),
     ]
     if detailed:
         lines.extend([
@@ -134,6 +144,7 @@ def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
             fences["app"] + " 完整HTML。html[lang?,data-libs?]，库名空格分隔。head仅charset/title/style。"
             "body无属性，按序闭合，预填初值。末尾无属性script，ES2022。表单阻止默认提交。",
             "禁内联事件、网络、导航、外链、存储、嵌套页面、动态执行代码。",
+            APP_LAYOUT,
             "展示标签及 " + app["tags"],
             "class style title role data-* aria-* " + app["attributes"],
             "input.type=" + app["inputTypes"] + " inputmode=" + app["inputModes"],
@@ -161,12 +172,10 @@ def conversation_prompt(catalog: dict, mode: str = "compact") -> str:
     """Advertise the same capabilities for every topic and language."""
     fences = catalog["fences"]
     rules = [
-        "遵守用户格式和详略要求，按目标、上下文和复杂度自主选择回答深度。简单问题直接答。复杂问题先给结论，"
-        "分节解释原因、条件、取舍、操作和验证方法。说明必要假设，不虚构环境。表格只做简短对照，细节在正文展开。",
-        "逐段判断视觉收益。若需在脑中还原位置、结构、过程或变化，即使已有表格或用户没要求绘图，也主动就地给出完整图解和简短看点。纯文字要求优先。",
-        "趋势用图表，结构用 SVG，实景用图片，组合和简单联动用 HTML，自定义逻辑用应用。"
-        "突出关键关系，同义元素颜色、字号、对齐一致。留白分组，避免套卡和重复标题。窄屏换行，控件有默认值、范围和即时反馈。难以绘制时保留文字。",
-        r"Markdown 正文，公式 \(...\) 或 \[...\]。每个组件独立三反引号围栏，首行标类型，末行闭合。源码用普通语言块。除图片搜索外只用本地资源。",
+        ANSWER_GUIDE,
+        "除非要求纯文字，讲原理、结构、流程或动态机制时主动配可视化组件，正文独立读懂、图文互补；即使已有表格，空间或状态变化也配图，勿用文本箭头或字符画。",
+        "选型：结构/关系/流程用 svg-render，数据用 chart-render，参数联动用 html-render，状态切换/因果模拟用 app-render；可组合互补，忌重复。",
+        r"Markdown，公式 \(…\) 或 \[…\]，代码标明语言；组件各用独立三反引号围栏并严格闭合。",
     ]
     if mode != "specialized":
         fences = {k:v for k,v in fences.items() if k != "three"}
@@ -187,12 +196,14 @@ def conversation_prompt(catalog: dict, mode: str = "compact") -> str:
     if "chart" in fences:
         chart = catalog["chart"]
         rules.append(fences["chart"] + " JSON {type,title?,labels?,series:[{name?,data:[]}]} type=" +
-                     "|".join(chart["types"]) + "。分类等长，散点[x,y]，热图每组一行，桑基[源索引,目标索引,流量]，仪表单百分数，K线[开,收,低,高]。线柱可加unit,xTitle,yTitle,stacked。")
+                     "|".join(chart["types"]) + "。分类等长，散点[x,y]，热图每组一行，桑基[源,终,流量]，仪表单百分数，K线[开,收,低,高]，线柱可设unit/xTitle/yTitle/stacked。")
     if "html" in fences:
         rules.append(fences["html"] + " " + html_signature(catalog["html"]))
     if "app" in fences and (WEB_DIR / "vendor/acorn.js").is_file():
         libs = [name for name, (_, file) in catalog["app"]["libs"].items() if (WEB_DIR / "vendor" / file).is_file()]
-        rules.append(fences["app"] + " 完整HTML，内嵌style，body末尾无属性script。禁内联事件、网络、导航、存储、嵌套页面、动态执行。html[data-libs]空格选 " + " ".join(libs))
+        rules.append(fences["app"] + " <html><head><style>…</style></head><body><main>…</main><script>…</script></body></html>。"
+                     "禁内联事件/网络/导航/存储/嵌套页/动态执行，勿自闭合。类 ui-header ui-panel ui-result ui-status ui-actions。"
+                     + APP_LAYOUT + "html[data-libs]空格选 " + " ".join(libs))
     return "\n".join(rules)
 
 
@@ -208,7 +219,7 @@ def load_contracts() -> tuple[dict[str, str], dict[str, str]]:
         }
         return {mode: conversation_prompt(catalog, mode) for mode in ("compact", "full", "specialized")}, repairs
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {"compact": "使用 Markdown 回答。需要图解时遵循以下规范。\n" + SVG_INSTRUCTIONS}, {}
+        return {"compact": ANSWER_GUIDE + "\n使用 Markdown 回答。需要图解时遵循以下规范。\n" + SVG_INSTRUCTIONS}, {}
 
 
 def load_prompts():

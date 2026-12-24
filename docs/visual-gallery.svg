@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 752" font-family="system-ui, Microsoft YaHei, sans-serif" font-size="16" fill="#183b38">
+<title>留白的六种可视化组件示意</title>
+<defs>
+  <linearGradient id="cone"><stop stop-color="#216763"/><stop offset=".68" stop-color="#82d7bb"/><stop offset="1" stop-color="#449d92"/></linearGradient>
+  <radialGradient id="ball" cx=".68" cy=".28" r=".75"><stop stop-color="#ffe3aa"/><stop offset="1" stop-color="#ce7334"/></radialGradient>
+  <g id="land"><rect width="104" height="82" rx="9" fill="#d9eef5"/><circle cx="76" cy="23" r="11" fill="#ffbc61"/><path d="M0 58L33 19 83 75H0" fill="#81bcb6"/><path d="M0 69L26 52 47 64 78 43 104 63V74Q104 82 96 82H8Q0 82 0 74" fill="#276a65"/></g>
+  <g id="panel"><rect width="416" height="230" rx="16" fill="#fff" stroke="#d8e5e2"/><path d="M22 54H394" stroke="#e3eae9"/></g>
+</defs>
+<rect width="880" height="752" rx="20" fill="#eff5f3"/>
+<g transform="translate(16 15)">
+<use href="#panel"/><text x="24" y="36" font-weight="700" font-size="21">联网图文</text><text x="392" y="35" text-anchor="end" fill="#31796e" font-family="monospace">image-render</text>
+<use href="#land" x="24" y="73"/><use href="#land" x="156" y="73" transform="translate(416 0) scale(-1 1)"/><use href="#land" x="288" y="73"/>
+<g text-anchor="middle"><text x="76" y="180">晨光</text><text x="208" y="180">山谷</text><text x="340" y="180">日落</text></g>
+<text x="24" y="213" fill="#536b68">并排对照候选景色，可查看图片来源</text>
+</g>
+<g transform="translate(448 15)">
+<use href="#panel"/><text x="24" y="36" font-weight="700" font-size="21">参数卡片</text><text x="392" y="35" text-anchor="end" fill="#31796e" font-family="monospace">html-render</text>
+<text x="24" y="94">总预算  2,000 元</text><text x="392" y="94" text-anchor="end">住宿占比  35%</text>
+<path d="M28 121H388" stroke="#e0ebe8" stroke-width="8" stroke-linecap="round"/><path d="M28 121H154" stroke="#178378" stroke-width="8" stroke-linecap="round"/><circle cx="154" cy="121" r="10" fill="#fff" stroke="#178378" stroke-width="4"/>
+<text x="24" y="172" font-size="22" font-weight="700">住宿 700 元</text><text x="392" y="172" text-anchor="end" font-size="22" font-weight="700">剩余 1,300 元</text>
+<text x="24" y="213" fill="#536b68">拖动滑块，两项金额同步更新</text>
+</g>
+<g transform="translate(16 261)">
+<use href="#panel"/><text x="24" y="36" font-weight="700" font-size="21">关系图</text><text x="392" y="35" text-anchor="end" fill="#31796e" font-family="monospace">svg-render</text>
+<g stroke="#398b80" stroke-width="2" fill="none"><path d="M208 106V124H104V144M208 124H312V144M98 138L104 144 110 138M306 138L312 144 318 138"/></g>
+<rect x="140" y="68" width="136" height="38" rx="19" fill="#216763"/><rect x="36" y="146" width="136" height="36" rx="8" fill="#d9f1ed"/><rect x="244" y="146" width="136" height="36" rx="8" fill="#ffebce"/>
+<g text-anchor="middle"><text x="208" y="93" fill="white">浏览器</text><text x="104" y="170">静态页面</text><text x="312" y="170">聊天接口</text></g>
+<text x="24" y="213" fill="#536b68">用分支、连线和标签说明结构</text>
+</g>
+<g transform="translate(448 261)">
+<use href="#panel"/><text x="24" y="36" font-weight="700" font-size="21">统计图</text><text x="392" y="35" text-anchor="end" fill="#31796e" font-family="monospace">chart-render</text>
+<text x="24" y="84">月销量（件）</text><path d="M26 165H390" stroke="#abc7c1"/>
+<g transform="translate(84 165)" text-anchor="middle"><rect x="-22" y="-36" width="44" height="36" rx="4" fill="#93d1c4"/><text y="-42">20</text><text y="20">1 月</text></g>
+<g transform="translate(169 165)" text-anchor="middle"><rect x="-22" y="-63" width="44" height="63" rx="4" fill="#93d1c4"/><text y="-69">35</text><text y="20">2 月</text></g>
+<g transform="translate(254 165)" text-anchor="middle"><rect x="-22" y="-50.4" width="44" height="50.4" rx="4" fill="#93d1c4"/><text y="-56.4">28</text><text y="20">3 月</text></g>
+<g transform="translate(339 165)" text-anchor="middle"><rect x="-22" y="-75.60000000000001" width="44" height="75.60000000000001" rx="4" fill="#167b70"/><text y="-81.60000000000001">42</text><text y="20">4 月</text></g>
+<text x="24" y="213" fill="#536b68">悬停查看数值，四月销量最高</text>
+</g>
+<g transform="translate(16 507)">
+<use href="#panel"/><text x="24" y="36" font-weight="700" font-size="21">三维场景</text><text x="392" y="35" text-anchor="end" fill="#31796e" font-family="monospace">three-render</text>
+<ellipse cx="207" cy="162" rx="142" ry="18" fill="#e4efed"/><path d="M92 152L143 66 194 152Z" fill="url(#cone)"/><ellipse cx="143" cy="152" rx="51" ry="13" fill="url(#cone)"/><circle cx="267" cy="120" r="45" fill="url(#ball)"/>
+<text x="24" y="213" fill="#536b68">拖动旋转，切换正视、侧视或俯视</text>
+</g>
+<g transform="translate(448 507)">
+<use href="#panel"/><text x="24" y="36" font-weight="700" font-size="21">交互模拟</text><text x="392" y="35" text-anchor="end" fill="#31796e" font-family="monospace">app-render</text>
+<text x="24" y="86">队列  ·  先入先出</text><g text-anchor="middle">
+<rect x="24" y="106" width="60" height="50" rx="8" fill="#ffebce"/><text x="54" y="138" font-size="21">A</text><rect x="94" y="106" width="60" height="50" rx="8" fill="#d9f1ed"/><text x="124" y="138" font-size="21">B</text><rect x="164" y="106" width="60" height="50" rx="8" fill="#d9f1ed"/><text x="194" y="138" font-size="21">C</text>
+<rect x="265" y="106" width="126" height="50" rx="10" fill="#216763"/><text x="328" y="137" fill="white">出队一步</text></g><text x="24" y="181" fill="#a85319">下一个移出 A</text>
+<text x="24" y="213" fill="#536b68">点击出队后，B 成为新的队首</text>
+</g>
+</svg>

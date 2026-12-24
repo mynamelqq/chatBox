@@ -1,13 +1,22 @@
 import { app, html } from "../render/catalog.js";
 import { keyword, unwrap } from "../render/normalize.js";
-import { check, parse } from "../html/parse.js";
+import { check, parse, MarkupError } from "../html/parse.js";
 import { inlineStyle, styleSheet } from "../html/styles.js";
 import { has } from "../html/validate.js";
+import { validateSvg, SvgFormatError } from "../svg/validate.js";
 
 export class AppFormatError extends Error {}
 
 const escape = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 const visible = node => typeof node !== "string" || node.trim();
+
+// HTML permits boolean attributes and unquoted values. Requote parsed tokens
+// before passing them through the same SVG allowlist as standalone diagrams.
+function svgXml(node) {
+  if (typeof node === "string") return escape(node);
+  const attrs = Object.entries(node.attrs).map(([k,v]) => ' ' + k + '="' + escape(v) + '"').join("");
+  return "<" + node.name + attrs + ">" + node.children.map(svgXml).join("") + "</" + node.name + ">";
+}
 
 // Normalize oversized desktop typography without scaling the frame or touching
 // drawing coordinates, fixed dimensions, media queries or inline styles.
@@ -51,7 +60,13 @@ function presentation(attrs, root = false) {
 export async function validateApp(source, preview = false) {
   check(source.length <= app.limits.bytes);
   const text = preview ? source : unwrap(source, "html");
-  const roots = parse(text.trim().replace(/^<!doctype\s+html>/i, ""), app.limits, preview, preview);
+  let roots;
+  try {
+    roots = parse(text.trim().replace(/^<!doctype\s+html>/i, ""), app.limits, preview, preview, true);
+  } catch (error) {
+    if (error instanceof MarkupError) throw new AppFormatError(error.message);
+    throw error;
+  }
   // Supply optional document containers only around already parsed tokens.
   // Scripts must still be complete, top-level and pass the syntax check.
   const root = roots.length === 1 && roots[0].name === "html" ? roots[0] : {attrs:{}, children:roots};
@@ -82,6 +97,19 @@ export async function validateApp(source, preview = false) {
   function render(node, top = false) {
     if (typeof node === "string") return escape(node);
     const { name, attrs, children } = node;
+    if (name === "svg") {
+      try {
+        const graphic = validateSvg(svgXml(node), { inline:true });
+        for (const key of ["width","height"]) {
+          if (attrs[key]) graphic.setAttribute(key, attrs[key]);
+          else graphic.removeAttribute(key);
+        }
+        return new XMLSerializer().serializeToString(graphic);
+      } catch (error) {
+        if (error instanceof SvgFormatError) throw new AppFormatError("内嵌 SVG：" + error.message);
+        throw error;
+      }
+    }
     if (name === "style") {
       styles.push(styleSheet(children[0], true));
       return "";
@@ -124,12 +152,18 @@ export async function validateApp(source, preview = false) {
   const markup = body.children.map(node => render(node, true)).join("");
   check(markup.trim());
   compactTypography(styles, markup, libs);
-  const shell = { htmlAttrs:presentation(root.attrs, true), bodyAttrs:presentation(body.attrs),
-    wide: libs.includes("echarts") || /<canvas\b/i.test(markup) };
+  const shell = { htmlAttrs:presentation(root.attrs, true), bodyAttrs:presentation(body.attrs) };
   if (preview) return { ...shell, markup, libs: libs.filter(name => name !== "echarts" && name !== "three"), scripts: [], styles };
   if (!scripts.length) throw new AppFormatError("应用缺少完整脚本，静态内容请使用 html-render");
   check(scripts.length <= 12);
   const acorn = await import("../vendor/acorn.js");
-  for (const code of scripts) acorn.parse(code, { ecmaVersion: 2022 });
+  for (const [index,code] of scripts.entries()) {
+    try {
+      acorn.parse(code, { ecmaVersion: 2022 });
+    } catch (error) {
+      if (!(error instanceof SyntaxError) || !error.loc) throw error;
+      throw new AppFormatError(`第 ${index+1} 段应用脚本第 ${error.loc.line} 行第 ${error.loc.column+1} 列存在语法错误`);
+    }
+  }
   return { ...shell, markup, libs, scripts, styles };
 }

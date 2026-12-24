@@ -124,7 +124,7 @@ function styleNode(group, kind) {
   });
 }
 
-export function validateSvg(source) {
+export function validateSvg(source, { inline = false } = {}) {
   check(source.length <= MAX_SOURCE, "图解超过长度限制");
   check(!/<!(?!--)|<\?/.test(source), "图解不允许文档声明或处理指令");
   // Escape bare ampersands in labels without double-encoding XML references.
@@ -148,7 +148,15 @@ export function validateSvg(source) {
       node.getAttribute("fill") === "none" && !node.closest("[stroke],[style]") &&
       !node.hasChildNodes() && !node.hasAttribute("id");
     let skip = false;
+    // Inline diagrams use app CSS and script-controlled visibility in the sandbox.
+    if (inline) {
+      for (const attr of node.attributes) {
+        if (/^(class|role|hidden|aria-[\w-]+|data-[\w-]+)$/.test(attr.name))
+          output.setAttribute(attr.name, attr.value);
+      }
+    }
     for (const [name, raw] of presentation(node)) {
+      if (inline && name === "hidden") continue;
       const value = raw.replace(/^url\(\s*(['"]?)(#[a-zA-Z_][\w.-]{0,63})\1\s*\)$/, "url($2)");
       const marker = (name === "marker-end" || name === "marker-start") &&
         ["g", "line", "path", "polyline", "polygon"].includes(tag) && !inMarker;
