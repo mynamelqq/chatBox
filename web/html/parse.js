@@ -1,6 +1,5 @@
 // Strict HTML subset. Tokenization never attaches source to an HTML parser.
-// Keep incomplete children off the committed tree, even when the browser
-// would implicitly close their tags.
+// Preview plain text as it arrives, but never infer attributes or raw code.
 export function check(condition) {
   if (!condition) throw Error("不支持的标记、属性或内容不完整");
 }
@@ -15,6 +14,7 @@ function decode(text) {
 
 const layoutContainers = new Set("main section article header footer aside div ul ol li dl table thead tbody tr".split(" "));
 const appContainers = new Set([...layoutContainers, "html", "body", "nav", "form", "fieldset"]);
+const textContainers = new Set("p span strong b em i small h1 h2 h3 h4 h5 h6 dt dd td th label figcaption blockquote code pre output".split(" "));
 
 export function parse(source, limits, partial = false, appPreview = false, inlineSvg = false) {
   check(new TextEncoder().encode(source).length <= limits.bytes && !source.includes("\0"));
@@ -36,8 +36,11 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
     }
     if (source[pos] !== "<") {
       const next = source.indexOf("<", pos);
-      if (next < 0 && partial) break;
       const value = source.slice(pos, next < 0 ? source.length : next);
+      if (next < 0 && partial) {
+        if (parent !== root && !parent.svg) parent.children.push(decode(value.replace(/&(?:#x?[\da-f]*|[a-z]*)$/i,"")));
+        break;
+      }
       if (parent !== root || value.trim()) parent.children.push(decode(value));
       pos += value.length;
       continue;
@@ -64,13 +67,23 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
     if (!close) break;
     pos = end.lastIndex;
     if (match[1]) {
-      if (parent.name !== name || close[1]) {
-        const expected = parent.name ? "，应先闭合 <" + parent.name.slice(0,40) + ">" : "";
+      // HTML5 permits omitting </body> immediately before </html> once inner tags are closed.
+      if (inlineSvg && !close[1] && name === "html" && parent.name === "body" && stack.at(-2)?.name === "html") {
+        stack.pop();
+        stack.at(-1).children.push(parent);
+      }
+      const current = stack.at(-1);
+      if (current.name !== name || close[1]) {
+        const expected = current.name ? "，应先闭合 <" + current.name.slice(0,40) + ">" : "";
         throw new MarkupError("多余或错位的结束标签 </" + name.slice(0,40) + ">" + expected);
       }
       stack.pop();
-      stack.at(-1).children.push(parent);
+      stack.at(-1).children.push(current);
       continue;
+    }
+    if (inlineSvg && !svg && name === "body" && parent.name === "head" && stack.at(-2)?.name === "html") {
+      stack.pop();
+      stack.at(-1).children.push(parent);
     }
     check(stack.length <= limits.depth);
     const node = { name, attrs, children: [] };
@@ -105,10 +118,11 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
   }
   else {
     // Expose closed items in a nested grid before the outer report closes.
-    // Only layout containers may remain open. Never complete a partial leaf.
+    // Only known containers with visible children can contribute a preview.
     for (let i = stack.length - 1; i > 0; i--) {
       const container = stack[i];
-      if (((appPreview ? appContainers : layoutContainers).has(container.name)) && container.children.some(child =>
+      if (!container.svg && (textContainers.has(container.name) ||
+          (appPreview ? appContainers : layoutContainers).has(container.name)) && container.children.some(child =>
           typeof child !== "string" || child.trim())) {
         stack[i-1].children.push(container);
       }

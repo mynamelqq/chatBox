@@ -1,5 +1,5 @@
 import { catalog } from "./catalog.js";
-import { asList, keyword, numeric, readData } from "./normalize.js";
+import { asList, keyword, numeric, readData, previewData } from "./normalize.js";
 import { createLoadingState } from "./loading.js";
 
 let loading;
@@ -16,7 +16,10 @@ const tuple = (a, n) => Array.isArray(a) && a.length === n && a.every(number);
 // Build every option here. Model output is data only, never executable ECharts options.
 export function parseChart(source) {
   check(source.length <= 131072);
-  const raw = readData(source);
+  return buildChart(readData(source));
+}
+
+function buildChart(raw, partial = false) {
   const type = keyword(raw.type);
   const title = raw.title ?? "";
   const labels = (raw.labels ?? raw.categories ?? []).map(v => number(v) ? String(v) : v);
@@ -25,12 +28,21 @@ export function parseChart(source) {
   check(catalog.chart.types.includes(type) && (title === "" || name(title)));
   check(Array.isArray(labels) && labels.length <= 1000 && labels.every(name));
   check(Array.isArray(series) && series.length && series.length <= 16);
+  if (partial && !series.at(-1)?.data?.length) series = series.slice(0,-1);
+  check(series.length);
   const groups = series.map((s,i) => {
     const key = s.name ?? "系列 " + (i + 1);
     check(name(key) && Array.isArray(s.data) && s.data.length && s.data.length <= 1000);
     return {name:key, data:s.data.map(v => Array.isArray(v) ? v.map(numeric) : numeric(v))};
   });
   const {data} = groups[0];
+  if (partial && !["scatter","sankey","gauge"].includes(type)) {
+    // Keep the first series intact while the next one is arriving.
+    check(data.length <= labels.length);
+    if (!["bar","line","heatmap","candlestick"].includes(type)) labels.length = data.length;
+    if (groups.length > 1 && groups.at(-1).data.length < labels.length &&
+        !["bar","line","heatmap"].includes(type)) groups.pop();
+  }
   const option = {
     animation:false, color:["#3566ae","#18765d","#c45b37","#8260b1","#b38528","#478da2"],
     tooltip:{renderMode:"richText", confine:true}, aria:{enabled:true},
@@ -74,11 +86,12 @@ export function parseChart(source) {
     option.series = [{type,detail:{formatter:"{value}%"},data:[{name:groups[0].name,value:data[0]}]}];
   } else if (type === "candlestick") {
     single();
-    check(data.length === labels.length && data.every(a => tuple(a,4) &&
+    check((partial || data.length === labels.length) && data.every(a => tuple(a,4) &&
       a[2] <= Math.min(a[0],a[1]) && a[3] >= Math.max(a[0],a[1])));
     Object.assign(option,{grid,xAxis:category,yAxis:{...value,scale:true},series:[{type,data}]});
   } else {
-    check(groups.every(s => s.data.length === labels.length && s.data.every(number)));
+    check(groups.every(s => (s.data.length === labels.length ||
+      (partial && s.data.length < labels.length)) && s.data.every(number)));
     if (type === "line" || type === "bar") {
       const {unit="",xTitle="",yTitle="",stacked=false} = raw;
       check(typeof stacked === "boolean" && [unit,xTitle,yTitle].every(s=>typeof s==="string" && s.length<=32));
@@ -119,35 +132,59 @@ export function createChart(resize) {
   const title = document.createElement("strong");
   const stage = document.createElement("div");
   stage.className = "chart-stage";
-  let chart, latest;
+  let chart, latest, timer, signature;
   const observer = new ResizeObserver(() => { if (stage.clientWidth) chart?.resize(); });
   function dispose() {
+    clearTimeout(timer);
+    timer = signature = null;
     observer.disconnect();
     chart?.dispose();
     chart = null;
     latest = null;
   }
-  async function update(block) {
+  function update(block) {
     if (latest?.source === block.source && latest.phase === block.phase) return;
-    if (chart) dispose();
     latest = block;
-    if (element.firstChild !== status.element) element.replaceChildren(status.element);
-    status.begin(block.phase === "drawing" ? "正在生成图表数据" : "正在绘制图表");
-    if (block.phase === "drawing") return;
+    if (!status.element.parentNode) element.replaceChildren(status.element,title);
+    if (block.phase === "drawing") {
+      status.begin("正在生成图表数据");
+      timer ??= setTimeout(() => { timer = null; paint(latest); }, chart ? 80 : 32);
+      return;
+    }
+    clearTimeout(timer);
+    timer = null;
+    status.begin("正在绘制图表");
+    return paint(block);
+  }
+  async function paint(block) {
+    const partial = block.phase === "drawing";
     let parsed;
     try {
-      check(block.phase === "final");
-      parsed = parseChart(block.source);
+      if (partial) {
+        const raw = previewData(block.source);
+        if (!raw) return;
+        if (!chart && name(raw.title)) title.textContent = raw.title;
+        parsed = buildChart(raw,true);
+      } else {
+        check(block.phase === "final");
+        parsed = parseChart(block.source);
+      }
+      const key = JSON.stringify(parsed.option);
+      if (partial && key === signature && title.textContent === parsed.title) return;
       const ec = await loadCharts();
       if (latest !== block) return;
       title.textContent = parsed.title;
-      element.replaceChildren(title,stage);
-      chart = ec.init(stage);
-      chart.setOption(parsed.option);
-      observer.observe(stage);
-      status.end();
+      if (!chart) {
+        element.append(stage);
+        chart = ec.init(stage);
+        observer.observe(stage);
+      }
+      if (key !== signature) chart.setOption(parsed.option, true);
+      signature = key;
+      if (partial) status.detail(parsed.groups.reduce((n,s)=>n+s.data.length,0) + " 个数据点");
+      else status.end();
     } catch (error) {
-      if (latest !== block) return;
+      if (latest !== block || partial) return;
       dispose();
       status.end();
       const reason = block.phase === "incomplete" ? "图表围栏未闭合" :

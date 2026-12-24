@@ -248,7 +248,7 @@ module.exports = async function testVisual(page) {
   await activity.locator("span:last-child").waitFor();
   assert.match(await activity.innerText(), /\d+ 秒/);
   const reducedMotion = await page.evaluate(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
-  assert.equal(await activity.evaluate(el=>getComputedStyle(el,"::before").animationName), reducedMotion ? "none" : "component-spin");
+  assert.equal(await activity.evaluate(el=>getComputedStyle(el,"::after").animationName), reducedMotion ? "none" : "component-sweep");
   await checkCanvas(preview);
   assert.equal(await preview.locator("button").count(),0);
   assert.ok(await page.locator("iframe").evaluate(el=>el.inert));
@@ -403,6 +403,62 @@ module.exports = async function testVisual(page) {
   await page.waitForTimeout(150);
   assert.equal(await page.locator("iframe").count(),0);
   await page.evaluate(()=>testCard.update({phase:"final",source:
+    '<main class="ui-panel ui-stack"><svg viewBox="0 0 340 120">' +
+    '<g data-node="normal"><rect x="6" y="41" width="84"/><text>输入</text></g>' +
+    '<g data-node="focus"><rect x="250" y="34" width="84"/><text>输出</text><text>传感器</text></g>' +
+    '<g fill="none" stroke="currentColor" stroke-width="2">' +
+    '<path id="link" d="M90 60H250 M244 54L250 60L244 66"/>' +
+    '<path id="cut" hidden d="M90 60H158 M182 60H250 M165 55L175 65 M175 55L165 65"/></g></svg>' +
+    '<div class="ui-actions"><button>断开输入</button><button>恢复输入</button></div>' +
+    '<p class="ui-status" aria-live="polite"></p><button class="ui-reset">重置</button></main>' +
+    '<script>function draw(off){document.querySelector("#link").toggleAttribute("hidden",off);' +
+    'document.querySelector("#cut").toggleAttribute("hidden",!off);' +
+    'document.querySelector("p").textContent=off?"已断开":"已连接"}' +
+    'document.querySelectorAll("button").forEach((b,i)=>b.onclick=()=>draw(i===0));draw(false)</script>'}));
+  const demo = page.frameLocator("iframe");
+  await demo.locator(".ui-actions").waitFor();
+  for (const width of [680,340,260]) {
+    await page.evaluate(w=>testCard.element.style.width=w+"px",width);
+    await page.waitForFunction(w=>document.querySelector("iframe").clientWidth===w,width);
+    const layout = await demo.locator("main").evaluate(main=>{
+      const [first, second, reset] = main.querySelectorAll("button");
+      return [first.offsetTop===second.offsetTop,first.offsetWidth===second.offsetWidth,
+        reset.offsetWidth<main.clientWidth/2, main.scrollWidth<=main.clientWidth];
+    });
+    assert.deepEqual(layout,[width>=340,true,true,true]);
+  }
+  await demo.locator(".ui-actions button").first().click();
+  assert.equal(await demo.locator("#link").isVisible(),false);
+  assert.equal(await demo.locator("#cut").isVisible(),true);
+  assert.equal(await demo.locator("p").innerText(),"已断开");
+  await demo.locator(".ui-reset").click();
+  assert.equal(await demo.locator("#link").isVisible(),true);
+  assert.equal(await demo.locator("p").innerText(),"已连接");
+  await page.evaluate(()=>testCard.update({phase:"final",source:
+    '<main class="ui-panel ui-stack"><svg viewBox="0 0 300 60"><rect height="40" y="10" width="60"/></svg>' +
+    '<div class="ui-steps"></div><p class="ui-status"></p></main>' +
+    '<script>uiSteps(3,i=>{document.querySelector("rect").setAttribute("x",(i-1)*100);' +
+    'document.querySelector("p").textContent="位置 "+i})</script>'}));
+  const steps = demo.locator(".ui-steps");
+  const prev = steps.locator("button").first(), next = steps.locator("button").last();
+  await next.waitFor();
+  for (const width of [260,340,680]) {
+    await page.evaluate(w=>testCard.element.style.width=w+"px",width);
+    await page.waitForFunction(w=>document.querySelector("iframe").clientWidth===w,width);
+    assert.ok(await steps.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    for (const [control,i] of [[null,1],[next,2],[prev,1],[next,2],[next,3],[next,1]]) {
+      if (control) await control.click();
+      assert.equal(await prev.isDisabled(),i===1);
+      assert.equal(await next.innerText(),i===3?"重新演示":"下一步");
+      assert.equal(await steps.locator("output").innerText(),"第 "+i+" / 3 步");
+      const percent = await steps.locator("output").evaluate(el=>parseFloat(el.style.getPropertyValue("--step-progress")));
+      assert.ok(Math.abs(percent - 100*i/3) < .01);
+      assert.equal(await demo.locator("rect").getAttribute("x"),String((i-1)*100));
+      assert.equal(await demo.locator("p").innerText(),"位置 "+i);
+    }
+  }
+  await page.evaluate(()=>testCard.element.style.width="710px");
+  await page.evaluate(()=>testCard.update({phase:"final",source:
     '<html><body><div class="ui-grid" style="min-height:100vh"><span class="ui-caption">A</span><span class="ui-status">B</span></div>' +
     '<div role="tooltip" style="position:absolute;top:3000px">hint</div><script>void 0</script></body></html>'}));
   const probe = page.frameLocator("iframe").locator(".ui-grid");
@@ -422,6 +478,12 @@ module.exports = async function testVisual(page) {
   await page.evaluate(()=>testCard.element.style.width="340px");
   await page.waitForFunction(()=>document.querySelector("iframe").clientHeight===604);
   assert.equal(await columns(),1);
+  await probe.evaluate(()=>window.dispatchEvent(new Event("error")));
+  await page.locator(".app-reload").waitFor();
+  assert.match(await page.evaluate(()=>testCard.element.textContent),/应用脚本运行异常/);
+  await page.locator(".app-reload").click();
+  await probe.waitFor();
+  assert.equal(await page.locator(".app-reload").count(),0);
   await page.evaluate(()=>{testCard.destroy(); testCard.element.remove();});
   assert.deepEqual(errors,[]);
 };

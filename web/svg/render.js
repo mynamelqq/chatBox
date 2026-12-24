@@ -1,5 +1,5 @@
 import { previewSource } from "./protocol.js?v=svg-5";
-import { MAX_SOURCE, validateSvg, SvgFormatError } from "./validate.js?v=svg-8";
+import { MAX_SOURCE, validateSvg, SvgFormatError } from "./validate.js?v=svg-9";
 import { scheme, darkSurface, imageUrl } from "./theme.js?v=svg-5";
 import { computed, shallowRef, watch } from "../vendor/vue-reactivity.js";
 import { createLoadingState } from "../render/loading.js";
@@ -19,6 +19,41 @@ export function createDiagram(onResize) {
   const url = computed(() => snapshot.value ? imageUrl(snapshot.value, dark.value) : "");
   element.append(status.element, stage, caption);
 
+  // Enlarge the validated image only. Keep the conversation at its current scroll position.
+  let viewer;
+  function enlarge() {
+    if (phase !== "final" || !image.src || viewer) return;
+    const dialog = document.createElement("dialog");
+    dialog.className = "diagram-viewer";
+    dialog.setAttribute("aria-label", image.alt);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "关闭";
+    close.onclick = () => dialog.close();
+    const viewport = document.createElement("div");
+    viewport.tabIndex = 0;
+    const copy = image.cloneNode();
+    copy.style.width = Math.min(2400, Math.max(image.naturalWidth * 1.25, image.clientWidth * 1.6)) + "px";
+    viewport.append(copy);
+    dialog.append(close, viewport);
+    document.body.append(dialog);
+    viewer = dialog;
+    dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+    dialog.onclose = () => {
+      dialog.remove();
+      if (viewer === dialog) viewer = null;
+    };
+    dialog.showModal();
+    viewport.focus();
+  }
+  stage.addEventListener("click", enlarge);
+  stage.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      enlarge();
+    }
+  });
+
   function reserve(svg) {
     const [, , width, height] = svg.getAttribute("viewBox").split(/[,\s]+/).map(Number);
     stage.style.aspectRatio = width + " / " + height;
@@ -27,6 +62,10 @@ export function createDiagram(onResize) {
   }
 
   function reset() {
+    viewer?.close();
+    stage.removeAttribute("role");
+    stage.removeAttribute("tabindex");
+    stage.removeAttribute("aria-label");
     clearTimeout(timer);
     timer = null;
     snapshot.value = null;
@@ -46,6 +85,9 @@ export function createDiagram(onResize) {
   }
 
   function ready() {
+    stage.setAttribute("role", "button");
+    stage.tabIndex = 0;
+    stage.setAttribute("aria-label", "放大查看 " + image.alt);
     element.classList.remove("drawing");
     status.end();
   }
@@ -139,7 +181,7 @@ export function createDiagram(onResize) {
     source = block.source;
     phase = block.phase;
     if (phase === "drawing") {
-      if (!timer) timer = setTimeout(preview, 120);
+      if (!timer) timer = setTimeout(preview, lastPreview ? 80 : 32);
       return;
     }
     clearTimeout(timer);

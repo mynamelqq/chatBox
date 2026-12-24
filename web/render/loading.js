@@ -8,7 +8,10 @@ export function createLoadingState(host) {
   const label = document.createElement("span");
   const elapsed = document.createElement("span");
   elapsed.setAttribute("aria-hidden", "true");
-  element.append(label, elapsed);
+  const count = document.createElement("span");
+  count.className = "preview-count";
+  count.setAttribute("aria-hidden","true");
+  element.append(label, count, elapsed);
   let timer;
 
   function begin(message) {
@@ -33,8 +36,11 @@ export function createLoadingState(host) {
     element.classList.remove("is-busy");
     element.hidden = !message;
     label.textContent = message;
+    count.textContent = "";
     elapsed.textContent = "";
   }
 
-  return {element, begin, end};
+  return {element, begin, end, detail(value) {
+    if (count.textContent !== value) count.textContent = value;
+  }};
 }

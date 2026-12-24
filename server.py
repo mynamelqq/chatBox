@@ -58,26 +58,89 @@ PROFILE_DEFAULT_FORMAT: ProviderFormat = "openai"
 logger = logging.getLogger("uvicorn.error")
 
 SVG_RULES = {
-    "canvas": '透明静态 <svg viewBox="0 0 340 270">，高度随内容调整，首项 title，无外框。',
-    "relations": '关系图画节点和连线，禁文字箭头。主线实箭头，分支分列，共享目标只画一次，断线留缺口画叉。',
-    "nodes": '节点例 <g data-node="focus"><rect x="8" y="8" width="120"/><text>目标</text></g>。neutral 辅助、normal 常规、focus 关键。单行高38，双行高52，文字自动居中。其他图自由布局。',
-    "edges": '连框边避开文字。例<path d="M128 27H190 M185 22L190 27L185 32" fill="none" stroke="#28665f"/>。XML转义&和<。',
-    "security": '禁脚本、事件、动画、图片、外链、style、class、文档声明。',
+    "canvas": '透明<svg viewBox="0 0 520 260">(简图0 0 340 270)，首项title，按内容调宽高，留足字宽，复杂图分层。',
+    "relations": '根据要解释的关系构图，突出重点，相关内容就近分组，比较项保持尺度与位置一致。标签避开连线，图后附*一句简短图注*。',
+    "nodes": '可选节点例<g data-node="focus"><rect x="24" y="44" width="140"/><text>名称</text><text>属性</text></g>。neutral(灰)/normal(蓝)/focus(绿)/warn(橙)单/双行高38/52自动居中，仅节点内text省略坐标；分区用region设height顶留36。其他图形优先用原生SVG自由构图。',
+    "edges": '优先正交折线(H/V)或直连框边，避障折线。例<path d="M164 70H220 M215 65L220 70L215 75" fill="none" stroke="#64748b"/>。XML转义&和<。',
+    "security": '禁脚本/事件/动画/图片/外链/style/class/文档声明。',
     "format": '独立 ```svg-render 围栏，逐组闭合。原生展示属性，仅图内 url(#id)。',
     "elements": 'svg title desc g rect circle ellipse line path polyline polygon text tspan defs marker linearGradient radialGradient stop',
-    "review": '节点对齐，留足字宽，用形状区分状态。可紧接围栏写 *一句简短图注*。',
+    "review": '核对节点对齐、连线方向、文字边界。图注紧接闭合围栏另起一行。',
 }
 SVG_COMPACT_KEYS = ("canvas", "relations", "nodes", "edges", "security")
 SVG_CONTRACT = "\n".join(SVG_RULES.values())
 SVG_INSTRUCTIONS = "svg-render " + SVG_CONTRACT
+SVG_DESIGN = (
+    "【SVG构图】按知识内容选择视觉语言，避免把所有图画成同款矩形框流程图："
+    "层级结构用分层/嵌套区域；因果机制用主干、分支、汇聚与虚线反馈回路；"
+    "数量变化用等比例条带、面积或前后对照；时间演进用时间轴/阶段截面；"
+    "原理与函数用坐标轴、曲线、交点、参考虚线与阴影；空间关系用几何分区与标注；"
+    "状态变化并排展示初态、操作与结果并保持参照对齐。仅独立对象才用节点框，鼓励用原生SVG图元自由构图。"
+)
+SVG_STYLE = (
+    "【SVG视觉规范】规整网格、稳定中轴与均衡留白；主节点、普通节点和辅助说明拉开层级。"
+    "连线用柔和中性色（如#64748b/#94a3b8），避免粗重纯黑箭头；优先水平/垂直正交折线，减少无必要斜线。"
+    "实线表主关系，虚线表反馈、参考或间接关系；低饱和浅底填充，同语义同色；"
+    "数量变化用长度/面积/位置编码，不只在框里写数字；重要反馈、分支和变化必须直接画在图中，不能只写在图注里。"
+)
 APP_LAYOUT = (
-    "main直属canvas或svg[viewBox]，宽100%上限420px，标题15px标签12–14px。"
-    "唯一id，先定义再绑定，初始化即绘制，核验初值与切换结果。"
+    "主图可用main直属canvas或内嵌svg[viewBox]，宽度自适应，桌面端标签约14–16px。内嵌SVG仅基础图元，显式设置位置，样式写head，事件在body末尾脚本绑定。"
+    "交互优先支持用户调整条件并即时观察图形、数值和原因变化：连续变量用滑块，离散情景用.ui-actions按钮，开关用复选框。"
+    '仅当需要跟踪过程与中间状态时，在图下放<div class="ui-steps"></div>并调用内置uiSteps(步数,draw)提供前进/回退/重播：'
+    "draw(i)按第i步(1起)完整重绘图和说明，步数按实际操作计，初态作为第1步的背景，不另占一步；回退撤销后续变化，重播恢复第1步。"
+    "首屏直接展示有意义的默认状态，不为后续步骤留大片空白。id唯一，首次加载和每次操作都同步更新图形、状态及原因，清除过时标记。"
 )
 ANSWER_GUIDE = (
-    "遵守用户格式和详略要求，结合上下文自主选择回答深度：简单问题直给结论，多问逐项回应；"
-    "复杂、抽象或原理问题由浅入深讲透，先立核心模型，再举具体例子讲清过程、依据与边界，补全关联分类和对比，善用小标题与表格。\n"
-    "紧扣用户目标，说明假设，区分事实与推断，不虚构，避免无意义重复。"
+    "【回答目标】准确理解用户真实意图，提供清晰、充分、有洞察力且有实际价值的回答。遵守用户指定的语言、格式、详略和任务范围，结合上下文自主选择回答深度。\n"
+    "按任务类型主动调整深度：\n"
+    "• 简单事实、直接操作或明确小问题：简洁直答，多问逐项回应。\n"
+    "• 概念理解类：讲清定义、本质、原理、具体例子和易错点。\n"
+    "• 复杂机制类：建立整体框架，拆解关键环节，解释因果关系、运行过程、条件变化和适用边界。\n"
+    "• 系统学习、零基础入门或多概念综合讲解：按一堂完整入门课的标准充分展开，主动补齐必要背景、核心理论、定量关系、现实案例与理解验证；不因追求简洁而省略重要知识、关键推导或中间过程。\n"
+    "• 分析与决策类：给出判断依据、方案比较、关键取舍、风险与可执行建议。\n"
+    "避免重复表达和无关扩展；区分事实、推断、假设和教学示例，标明影响结论的假设，不编造数据、来源或操作结果。"
+)
+STRUCTURE_GUIDE = (
+    "【内容规划】回答复杂问题前，先明确用户最终需要理解什么、具备什么能力，据此规划完整知识结构与视觉呈现位置；直接输出组织好的回答，不展示内部规划。\n"
+    "先建立整体认识，再按知识依赖逐层深入。多个核心概念应分别充分讲解，必要时设独立小节，概览表不能替代后续深入解释。\n"
+    "按需灵活运用：从生活场景或实际问题建直觉 → 用具体数字、案例和过程推演解释原理 → 过渡到专业术语、理论模型或公式并解释各变量含义 → 改变条件比较结果 → 串联完整因果体系 → 补充现实案例、反例、常见误区与适用边界。\n"
+    "系统学习类回答以读者能独立解释、应用和验证为完成标准：核心知识充分展开后再总结，适合时主动提供学习路线/清单、交互实验或带解析的知识自测（勿在题干后直接剧透答案）。\n"
+    "根据内容自然安排章节与层级，避免机械套用固定模板。中文分节用「## 一、标题」，步骤用数字列表，表格用于横向比较。"
+)
+VISUAL_GUIDE = (
+    "【视觉决策】用户要求纯文字、字符画、源码或指定格式时按要求输出。其余情况把图形、数据展示和交互组件作为重要表达方式：\n"
+    "凡能明显降低理解成本、建立直觉、突出差异、帮助探索或验证结论的内容，主动使用可渲染组件；即使文字已能讲清或即使已有表格，也可通过视觉或交互提升理解效率与操作体验。禁止用ASCII字符画、空格对齐连线或普通代码块代替可渲染图形，真实代码示例照常保留。\n"
+    "按内容特征选择最合适的组件：\n"
+    "• 整体架构、组成关系、因果链、反馈循环、空间布局 → SVG图解。\n"
+    "• 前后变化、多种情景、关键指标、数量差异 → HTML对比卡片、指标、比例条或结构化布局。\n"
+    "• 数据趋势、周期示意（标明教学示意）、分布占比与数值关系 → Chart图表。\n"
+    "• 存在可调参数、公式或数值推演 → 优先用HTML滑块/输入与实时计算，让用户亲自验证。\n"
+    "• 多变量联动、条件切换、动态模拟或自定义反馈 → 完整交互应用，同时展示控件、结果和变化原因。\n"
+    "• 需要跟踪过程与中间状态（如算法执行、状态转换） → 可前进、回退和重播的分步演示。\n"
+    "• 学习路线与执行计划 → 交互清单；知识检验 → 带即时反馈与解析的自测组件。\n"
+    "复杂或系统讲解通常包含多个独立视觉机会（整体框架与反馈、关键数值对比、公式/参数探索、趋势周期、现实案例与学习验证）。"
+    "面对零基础系统学习或多概念综合长文，应主动在对应章节穿插约3–6处不同形态的互补组件（按主题范围自然增减，不要只画一张关系图和一个简单计算器就结束）；"
+    "前文已有图解不影响后续章节配新组件，每处承担明确表达任务，避免重复和纯装饰。"
+)
+DESIGN_GUIDE = (
+    "【视觉设计】以清晰、现代、精致的知识型界面为目标。图前自然引出观察目标，图后解读关键发现。正文须独立讲清关键推理与结论，不把必要解释只藏在交互步骤、折叠区或图注里。\n"
+    "图文共用名称、数值和单位（结果数字须直接附带单位）。主次靠字号、字重、留白、线宽、局部浅底色与强调色区分，同一回答中相同概念保持一致的色彩与视觉语义；避免整图同等细线或全员套框。\n"
+    "数值对照优先突出结果、变化幅度和对比关系，善用并排卡片、比例条、大号数字与简短说明。\n"
+    "交互组件不仅完成计算，还要承担解释、对照与探索：提供有意义的默认状态、初始基线与动态对比条/情景快捷切换，操作后实时更新图形、数值颜色与动态结论；避免仅通过轮换高亮或替换文字制造假交互。\n"
+    "优先适配桌面端约680px正文宽度并兼顾窄屏，长标签留足字宽，避免连线穿字、截断和多余空白，过密时分层。"
+)
+FORMAT_GUIDE = (
+    r"【技术协议】Markdown，公式用 \(…\) 或 \[…\]，代码标语言。图形使用下列可用组件，每个组件独立三反引号围栏，"
+    "首行标完整类型名，末行单独闭合。直接输出可运行的完整内容，不留占位符，不展示协议说明。"
+    "输出前核对是否已用实际组件呈现难点，检查标签、数据、脚本和围栏。"
+)
+RESPONSE_GUIDE = "\n".join((ANSWER_GUIDE, STRUCTURE_GUIDE, VISUAL_GUIDE, DESIGN_GUIDE, FORMAT_GUIDE))
+RESPONSE_CHECK = (
+    "生成前在内部核对："
+    "1.是否完整覆盖核心问题及必要背景；2.关键概念是否分别独立讲透；3.是否用例子、数字或案例建立直觉；"
+    "4.系统/复杂讲解是否已在多个章节覆盖互补组件（而非仅配一两处），且图形未退化成千篇一律的矩形框；"
+    "5.计算与交互组件是否带单位、有基线对照与动态解释，且读者不操作也能读懂主干；"
+    "6.是否有重要问题被一句话带过；7.图形、数据、公式、脚本与围栏是否完整正确。只输出面向用户的最终回答。"
 )
 
 
@@ -86,6 +149,22 @@ def html_signature(html, detailed=False):
 
     def names(kind):
         return "|".join(k for k, v in controls.items() if v == kind)
+
+    if not detailed:
+        return "\n".join([
+            "HTML片段，禁脚本/事件/表单/外链/定位/@；data-ui=card grid row comparison metric caption stat badge progress bars steps checklist callout facts tabs accordion(>section>h3+内容)。",
+            "对照用comparison>section，步骤用steps>li，指标用metric>span+strong，说明用caption。"
+            "div[data-control]内写标签，data-key为变量，data-value为初值："
+            + names("range") + "(min/max/step默认" + "/".join(str(html["range"][k]) for k in ("min","max","step")) + ") "
+            + names("options") + '(data-options="甲|乙",0起) ' + names("flag") + "(0|1) " + names("action") + "(无key)。",
+            "绑定：" + " ".join(f"{k}={v}" for k, v in html["bindings"].items()),
+            '例：<section data-ui="card"><h3>净增速计算器</h3>'
+            '<div data-control="slider" data-key="rate" data-min="0" data-max="15" data-step="0.5" data-value="3">名义增长率（%）</div>'
+            '<div data-control="slider" data-key="cost" data-min="0" data-max="15" data-step="0.5" data-value="5">价格变动（%）</div>'
+            '<div data-ui="comparison"><section><div data-ui="metric"><span>近似净增速（%）</span><strong data-calc="rate-cost"></strong></div></section>'
+            '<section><div data-ui="metric"><span>万元基数年增量（元）</span><strong data-calc="round(10000*rate/100)"></strong></div></section></div>'
+            '<div data-control="reset">重置</div></section>',
+        ])
 
     lines = [
         "HTML片段，禁脚本/事件/表单/外链/定位/@规则。",
@@ -96,16 +175,13 @@ def html_signature(html, detailed=False):
         + names("range") + "(data-min/max/step默认" + "/".join(str(html["range"][k]) for k in ("min","max","step")) + ") "
         + names("options") + '(data-options="甲|乙",0起) ' + names("flag") + '(0|1) ' + names("action") + '(无key)',
         " ".join(f"{k}={v}" for k,v in html["bindings"].items()),
+        "tags=" + html["tags"], "textOnly=" + html["textOnly"],
+        *(f"{k}={v}" for k,v in attrs.items() if k != "data-ui"),
+        "role=" + html["roles"],
+        "timeline/steps>li，checklist>li[data-state]，facts>dt+dd，bars>li>span+strong+progress，comparison/pros-cons>section",
+        f'局部样式，字号{html["fontSizePx"]}px，Grid每轴≤{html["maxGridTracks"]}轨，禁自定义变量。',
+        html["example"],
     ]
-    if detailed:
-        lines.extend([
-            "tags=" + html["tags"], "textOnly=" + html["textOnly"],
-            *(f"{k}={v}" for k,v in attrs.items() if k != "data-ui"),
-            "role=" + html["roles"],
-            "timeline/steps>li，checklist>li[data-state]，facts>dt+dd，bars>li>span+strong+progress，comparison/pros-cons>section",
-            f'局部样式，字号{html["fontSizePx"]}px，Grid每轴≤{html["maxGridTracks"]}轨，禁自定义变量。',
-            html["example"],
-        ])
     return "\n".join(lines)
 
 
@@ -121,6 +197,8 @@ def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
         rules.append(image_rule(fences["image"]))
     if "svg" in fences:
         rules.append(SVG_INSTRUCTIONS.replace("svg-render", fences["svg"]))
+        rules.append(SVG_DESIGN)
+        rules.append(SVG_STYLE)
     if "three" in fences:
         three = catalog["three"]
         rules.append(f"交互三维几何用 ```{fences['three']}，仅写 JSON。shape 可选 " +
@@ -168,15 +246,17 @@ def visual_instructions(catalog: dict, selected: set[str] | None = None) -> str:
     return "\n".join(rules)
 
 
-def conversation_prompt(catalog: dict, mode: str = "compact") -> str:
-    """Advertise the same capabilities for every topic and language."""
+def build_visual_contract(catalog: dict, mode: str = "compact") -> str:
+    """Build only the component fence routing and technical contract for a visual mode."""
     fences = catalog["fences"]
-    rules = [
-        ANSWER_GUIDE,
-        "除非要求纯文字，讲原理、结构、流程或动态机制时主动配可视化组件，正文独立读懂、图文互补；即使已有表格，空间或状态变化也配图，勿用文本箭头或字符画。",
-        "选型：结构/关系/流程用 svg-render，数据用 chart-render，参数联动用 html-render，状态切换/因果模拟用 app-render；可组合互补，忌重复。",
-        r"Markdown，公式 \(…\) 或 \[…\]，代码标明语言；组件各用独立三反引号围栏并严格闭合。",
-    ]
+    rules = []
+    if "app" in fences and (WEB_DIR / "vendor/acorn.js").is_file():
+        rules.append(f"分步演示或自定义交互用 {fences['app']}，同一演示的绘图、控件和脚本放在同一围栏，不嵌套围栏。")
+    else:
+        rules.append("交互应用不可用，需要演示时改用分阶段静态图解。")
+    for kind, purpose in (("svg", "静态图解"), ("html", "结构化展示和参数计算"), ("chart", "数据图与趋势示意")):
+        if kind in fences:
+            rules.append(f"{purpose}用 {fences[kind]}。")
     if mode != "specialized":
         fences = {k:v for k,v in fences.items() if k != "three"}
         app = catalog["app"]
@@ -193,18 +273,28 @@ def conversation_prompt(catalog: dict, mode: str = "compact") -> str:
         rules.append(image_rule(fences["image"]))
     if "svg" in fences:
         rules.append(f"{fences['svg']}：" + "".join(SVG_RULES[k] for k in SVG_COMPACT_KEYS))
+        rules.append(SVG_DESIGN)
+        rules.append(SVG_STYLE)
+    if "app" in fences and (WEB_DIR / "vendor/acorn.js").is_file():
+        libs = [name for name, (_, file) in catalog["app"]["libs"].items() if (WEB_DIR / "vendor" / file).is_file()]
+        rules.append(
+            fences["app"] + ' 完整HTML，head可含style，body末尾无属性script。'
+            '布局用main.ui-panel.ui-stack，按需选.ui-header、.ui-grid、.ui-row、.ui-caption、.ui-status、.ui-reset。'
+            '禁内联事件/网络/导航/存储/eval，HTML非空标签须闭合。'
+            + APP_LAYOUT + "html[data-libs]空格选 " + " ".join(libs)
+        )
     if "chart" in fences:
         chart = catalog["chart"]
         rules.append(fences["chart"] + " JSON {type,title?,labels?,series:[{name?,data:[]}]} type=" +
-                     "|".join(chart["types"]) + "。分类等长，散点[x,y]，热图每组一行，桑基[源,终,流量]，仪表单百分数，K线[开,收,低,高]，线柱可设unit/xTitle/yTitle/stacked。")
+                     "|".join(chart["types"]) + "。分类等长，散点[x,y]，热图行组，桑基[源,终,值]，仪表%，K线[开,收,低,高]，线柱加unit/xTitle/yTitle/stacked。")
     if "html" in fences:
         rules.append(fences["html"] + " " + html_signature(catalog["html"]))
-    if "app" in fences and (WEB_DIR / "vendor/acorn.js").is_file():
-        libs = [name for name, (_, file) in catalog["app"]["libs"].items() if (WEB_DIR / "vendor" / file).is_file()]
-        rules.append(fences["app"] + " <html><head><style>…</style></head><body><main>…</main><script>…</script></body></html>。"
-                     "禁内联事件/网络/导航/存储/嵌套页/动态执行，勿自闭合。类 ui-header ui-panel ui-result ui-status ui-actions。"
-                     + APP_LAYOUT + "html[data-libs]空格选 " + " ".join(libs))
     return "\n".join(rules)
+
+
+def conversation_prompt(catalog: dict, mode: str = "compact") -> str:
+    """Combine response strategy with the visual technical contract."""
+    return "\n".join((RESPONSE_GUIDE, build_visual_contract(catalog, mode), RESPONSE_CHECK))
 
 
 def load_contracts() -> tuple[dict[str, str], dict[str, str]]:
@@ -219,7 +309,8 @@ def load_contracts() -> tuple[dict[str, str], dict[str, str]]:
         }
         return {mode: conversation_prompt(catalog, mode) for mode in ("compact", "full", "specialized")}, repairs
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {"compact": ANSWER_GUIDE + "\n使用 Markdown 回答。需要图解时遵循以下规范。\n" + SVG_INSTRUCTIONS}, {}
+        return {"compact": "\n".join((RESPONSE_GUIDE, "仅静态图解可用，需要演示时分阶段绘制。",
+                                      SVG_INSTRUCTIONS, RESPONSE_CHECK))}, {}
 
 
 def load_prompts():
@@ -1330,6 +1421,8 @@ async def chat(request: ChatRequest) -> StreamingResponse:
     async def event_stream():
         full_content = ""
         limit = None
+        usage = None
+        active_mode = request.visual_mode or runtime_settings["visual_mode"]
         timeout = httpx.Timeout(connect=CONNECT_TIMEOUT, read=READ_TIMEOUT, write=WRITE_TIMEOUT, pool=POOL_TIMEOUT)
         try:
             async with httpx.AsyncClient(
@@ -1361,9 +1454,14 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                                 finished = True
                                 break
                             try:
-                                text, terminal, limit = parse_stream_chunk(provider_format, json.loads(raw))
+                                chunk = json.loads(raw)
+                                text, terminal, limit = parse_stream_chunk(provider_format, chunk)
                             except (ValueError, TypeError, AttributeError, KeyError, IndexError) as exc:
                                 raise StreamFailure("无法解析上游响应，回答可能不完整。") from exc
+                            if isinstance(chunk, dict):
+                                chunk_usage = chunk.get("usage") or chunk.get("usageMetadata")
+                                if isinstance(chunk_usage, dict):
+                                    usage = chunk_usage
                             finished |= terminal
                             if text:
                                 full_content += text
@@ -1377,6 +1475,12 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 detail = f"{limit}，未收到正文。请缩短上下文或降低思考强度。" if limit else "第三方 AI 服务没有返回文本内容。"
                 yield f"event: error\ndata: {json.dumps({'detail': detail}, ensure_ascii=False)}\n\n"
                 return
+            logger.info(
+                "chat_done provider=%s model=%s thinking=%s visual_mode=%s max_tokens=%s prompt_chars=%d output_chars=%d limit=%s usage=%s",
+                "local" if is_local else provider_format, model, thinking_level, active_mode,
+                payload.get("max_tokens") or (payload.get("generationConfig") or {}).get("maxOutputTokens"),
+                len(instructions), len(full_content), limit or "none", usage,
+            )
             if repair:
                 if limit:
                     raise StreamFailure("修复结果不完整。")

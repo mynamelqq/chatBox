@@ -30,6 +30,11 @@ export function bootstrap(nonce, icons, preview) {
     window.lucide?.createIcons();
   }
   port1.onmessage = ({data}) => {
+    if (data?.type === "scene") {
+      const deliver = () => window.dispatchEvent(new CustomEvent("scene", {detail:data.scene}));
+      if (document.readyState === "loading") addEventListener("DOMContentLoaded", deliver, {once:true});
+      else deliver();
+    }
     if (preview && data?.type === "preview" && typeof data.markup === "string" && typeof data.css === "string") {
       pending = data;
       paint();
@@ -50,6 +55,38 @@ export function bootstrap(nonce, icons, preview) {
   // sandbox without allow-forms suppresses even the local submit event.
   // Dispatch only the DOM event. No native submission or network permission.
   if (!preview) {
+    // The app owns the drawing. Navigation only supplies the current 1-based step.
+    window.uiSteps = (count, draw, host = document.querySelector(".ui-steps")) => {
+      if (!Number.isSafeInteger(count) || count < 1 || typeof draw !== "function")
+        throw new TypeError("uiSteps 需要正整数步数和绘制函数");
+      if (!host) {
+        host = document.createElement("div");
+        (document.querySelector("main") || document.body).append(host);
+      }
+      host.classList.add("ui-steps");
+      let step = 1;
+      const progress = document.createElement("output");
+      progress.setAttribute("aria-live", "polite");
+      function button(label, move) {
+        const control = document.createElement("button");
+        control.type = "button";
+        control.textContent = label;
+        control.onclick = move;
+        return control;
+      }
+      const previous = button("上一步", () => show(step - 1));
+      const next = button("下一步", () => show(step === count ? 1 : step + 1));
+      function show(value) {
+        step = Math.max(1, Math.min(count, value));
+        previous.disabled = step === 1;
+        progress.textContent = "第 " + step + " / " + count + " 步";
+        progress.style.setProperty("--step-progress", (100 * step / count) + "%");
+        next.textContent = step === count ? "重新演示" : "下一步";
+        draw(step);
+      }
+      host.replaceChildren(previous, progress, next);
+      show(1);
+    };
     document.addEventListener("click", event => {
       const button = event.target.closest?.("button,input");
       if (event.defaultPrevented || button?.type !== "submit" || !button.form) return;
@@ -165,12 +202,16 @@ export function bootstrap(nonce, icons, preview) {
 
 export function connect(frame, nonce, fail, resize) {
   const theme = matchMedia("(prefers-color-scheme: dark)");
-  let port, pending, lastWidth, loads = 0;
+  let port, pending, pendingScene, lastWidth, loads = 0;
+  function scene(value) {
+    if (!port) pendingScene = value;
+    else port.postMessage({type:"scene",scene:value});
+  }
   function preview(snapshot) {
     if (!port) pending = snapshot;
     else port.postMessage({type:"preview", markup:snapshot.markup, css:snapshot.css});
   }
-  const timer = setTimeout(fail, 10000);
+  const timer = setTimeout(() => fail(port ? "应用布局测量超时" : "应用启动超时"), 10000);
   const sync = () => port?.postMessage({type:"theme", value:theme.matches ? "dark" : "light"});
   function handshake(event) {
     const data = event.data;
@@ -180,7 +221,7 @@ export function connect(frame, nonce, fail, resize) {
     port = event.ports[0];
     port.onmessage = ({data}) => {
       if (!port || !data || typeof data !== "object") return;
-      if (data.type === "error" && Object.keys(data).length === 1) return fail();
+      if (data.type === "error" && Object.keys(data).length === 1) return fail("应用脚本运行异常");
       if (data.type !== "resize" || !Number.isSafeInteger(data.height) || data.height < 0 ||
           data.height > 1000000 || !Number.isSafeInteger(data.width) || data.width <= 0 ||
           Object.keys(data).length !== 3) return;
@@ -204,11 +245,12 @@ export function connect(frame, nonce, fail, resize) {
       resize();
     };
     if (pending) { preview(pending); pending = null; }
+    if (pendingScene) { scene(pendingScene); pendingScene = null; }
     sync();
     theme.addEventListener("change", sync);
   }
   window.addEventListener("message", handshake);
-  frame.onload = () => { if (++loads > 1) fail(); };
+  frame.onload = () => { if (++loads > 1) fail("应用发生意外重新加载"); };
   function close() {
     clearTimeout(timer);
     frame.onload = null;
@@ -218,5 +260,5 @@ export function connect(frame, nonce, fail, resize) {
     port?.close();
     port = null;
   }
-  return { close, preview };
+  return { close, preview, scene };
 }

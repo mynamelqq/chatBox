@@ -35,9 +35,65 @@ const baseStyles = `
     .ui-caption { font-size:13px; color:var(--muted-foreground) }
     .ui-status { display:block; min-height:1.5em; font-variant-numeric:tabular-nums }
     .ui-header,.ui-actions { display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap }
-    .ui-header { justify-content:space-between; padding-bottom:14px; border-bottom:1px solid #e5e5e7 }
+    .ui-panel .ui-actions { gap:8px; align-items:stretch }
+    .ui-steps:not(:empty) {
+      display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+      gap:8px; font-size:13px; font-variant-numeric:tabular-nums;
+    }
+    .ui-steps > output {
+      display:grid; justify-items:center; gap:5px; color:var(--muted-foreground);
+      font-size:12px; font-variant-numeric:tabular-nums;
+    }
+    .ui-steps > output::after {
+      content:""; width:clamp(76px,20vw,148px); height:3px; border-radius:3px;
+      background:linear-gradient(to right,var(--viz-series-1) var(--step-progress),var(--border) var(--step-progress));
+    }
+    .ui-steps > button { justify-self:start; border-radius:18px; padding-inline:12px }
+    .ui-steps > button:last-child { justify-self:end }
+    @media(max-width:320px) {
+      .ui-steps:not(:empty) { grid-template-columns:1fr 1fr }
+      .ui-steps > output { grid-column:1/-1; grid-row:1 }
+      .ui-steps > button { justify-self:stretch }
+      .ui-steps > button:last-child { justify-self:stretch }
+    }
+    .ui-panel .ui-actions > button {
+      flex:1 1 124px; min-width:0; border-radius:18px; line-height:1.4;
+      white-space:normal; overflow-wrap:anywhere;
+    }
+    button.ui-reset {
+      justify-self:center; align-self:center; margin-inline:auto; width:fit-content;
+      background:transparent; border-color:transparent; font-weight:400;
+    }
+    .ui-header { justify-content:space-between; padding-bottom:4px }
+    .ui-header > :is(b,strong):first-child { font-size:15px; line-height:1.4 }
+    .ui-header > :is(output,span:last-child:not(:only-child)):not(:empty) {
+      font-size:12px; line-height:1.5; font-weight:600; padding:2px 10px;
+      border:1px solid #99f6e4; background:#ecfdf5; color:#0f766e;
+      border-radius:999px; max-width:100%;
+    }
+    .ui-header > :is(output,span:last-child:not(:only-child))[data-state=off] {
+      border-color:#e2e8f0; background:#f1f5f9; color:#475569;
+    }
+    .ui-header > :is(output,span:last-child:not(:only-child))[data-state=warn] {
+      border-color:#fecaca; background:#fef2f2; color:#b91c1c;
+    }
+    .ui-panel > .ui-status:not(:empty) {
+      margin:0; padding:10px 12px; border-radius:8px;
+      background:color-mix(in srgb,var(--muted) 60%,transparent);
+      font-size:13px; line-height:1.75; text-wrap:pretty;
+    }
+    .ui-panel.ui-stack { gap:12px }
+    .ui-panel > label:has(> input:is([type=checkbox],[type=radio])) {
+      display:block; line-height:28px; cursor:pointer;
+    }
+    .ui-panel label > input:is([type=checkbox],[type=radio]) {
+      width:16px; height:16px; margin:0 6px 0 0; vertical-align:middle; flex:none;
+    }
+    @media (pointer:coarse) {
+      .ui-panel > label:has(> input:is([type=checkbox],[type=radio])) { line-height:36px }
+    }
     .ui-panel,.ui-result { padding:12px; border-radius:10px }
-    .ui-panel { background:white; border:1px solid #e5e5e7 }
+    .ui-panel { background:white; border:1px solid #e5e5e7; border-radius:14px; padding:clamp(12px,2.5vw,18px) }
     .ui-result { background:#f5f5f6; text-align:center }
     .ui-value { display:block; font-size:clamp(20px,4vw,26px); line-height:1.25;
       letter-spacing:-.025em; font-weight:650; font-variant-numeric:tabular-nums }
@@ -75,13 +131,13 @@ const diagramStyles = `
     font-size:14px; line-height:1.5;
   }
   body > main:has(> :is(canvas[width][height],svg[viewBox])):has(input,button) {
-    padding:10px 12px; border-radius:10px;
-    & > header :is(h1,h2,.ui-title) { font-size:15px; line-height:1.4 }
+    padding:clamp(12px,2.5vw,18px); border-radius:14px;
+    & > header :is(h1,h2,.ui-title,b:first-child) { font-size:15px; line-height:1.4 }
     & > :is(canvas[width][height],svg[viewBox]) {
-      display:block; max-width:min(100%,420px); margin:10px auto;
+      display:block; max-width:min(100%,560px); margin:10px auto;
     }
-    & > label { margin-block:5px; font-size:13px }
-    & > p + button { margin-top:8px }
+    & > label { margin-block:2px; font-size:13px }
+    & > p + button:not(.ui-reset) { margin-top:8px }
     & > button { font-size:13px; padding-block:6px; border-radius:7px }
   }
 `;
@@ -119,7 +175,7 @@ export function createAppFrame(resize) {
   element.className = "app-card";
   const status = createLoadingState(element);
   element.append(status.element);
-  let latest, frame, retained, bridge, timer, snapshot, generation = 0;
+  let latest, frame, retained, bridge, timer, snapshot, scene, generation = 0;
   function supported() {
     return crypto.subtle && crypto.randomUUID && "sandbox" in HTMLIFrameElement.prototype &&
       window.MessageChannel && "srcdoc" in HTMLIFrameElement.prototype && window.SecurityPolicyViolationEvent;
@@ -145,12 +201,34 @@ export function createAppFrame(resize) {
     element.classList.add("failed");
     element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:message}));
   }
-  function fail() {
-    showFallback("应用脚本运行异常或加载超时");
-  }
-  async function run(doc, preview = false) {
+  async function run(doc, preview = false, retry = true) {
     const id = ++generation;
-    if (!preview) status.begin(doc.libs.includes("three") ? "正在加载三维场景" : "正在启动应用");
+    function fail(message = "应用初始化失败") {
+      if (generation !== id) return;
+      if (preview) {
+        clearFrame("正在等待完整应用");
+        return;
+      }
+      if (retry && message.endsWith("超时")) {
+        clearFrame();
+        void run(doc, false, false);
+        return;
+      }
+      showFallback(message);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "app-reload";
+      button.textContent = "重新加载";
+      button.title = "在本地重新运行原组件，不调用模型";
+      button.onclick = () => {
+        element.closest(".render-shell")?.querySelector(".repair-action")?.remove();
+        element.classList.remove("failed");
+        button.remove();
+        void run(doc, false, false);
+      };
+      element.append(button);
+    }
+    if (!preview && !scene?.partial) status.begin(doc.libs.includes("three") ? "正在加载三维场景" : "正在启动应用");
     try {
       const nonce = crypto.randomUUID();
       const srcdoc = await assemble(doc, nonce, preview);
@@ -185,9 +263,10 @@ export function createAppFrame(resize) {
           delete frame.dataset.staging;
           frame.inert = false;
         }
-        if (!preview && generation === id) status.end();
+        if (!preview && generation === id && !scene?.partial) status.end();
         resize(element);
       });
+      if (scene) bridge.scene(scene.data);
       if (preview && (snapshot.markup !== doc.markup || snapshot.css !== doc.styles.join("\n"))) bridge.preview(snapshot);
       frame.srcdoc = srcdoc;
       element.append(frame);
@@ -212,7 +291,7 @@ export function createAppFrame(resize) {
       const doc = await validateApp(current.source, true);
       // A closed but empty layout shell is not a useful first preview.
       if (!snapshot && !doc.markup.replace(/<[^>]*>/g, "").trim() &&
-          !/<(?:input|button|select|textarea|progress|hr)\b|data-lucide=/i.test(doc.markup)) return;
+          !/<(?:input|button|select|textarea|progress|hr|svg)\b|data-lucide=/i.test(doc.markup)) return;
       const css = doc.styles.join("\n");
       if (latest !== current || (doc.markup === snapshot?.markup && css === snapshot.css)) return;
       const first = !snapshot;
@@ -226,6 +305,7 @@ export function createAppFrame(resize) {
   }
   async function update(block) {
     if (latest?.source === block.source && latest.phase === block.phase) return;
+    element.querySelector(".app-reload")?.remove();
     element.classList.remove("failed");
     const drawing = latest?.phase === "drawing";
     latest = block;
@@ -255,10 +335,19 @@ export function createAppFrame(resize) {
     }
   }
   function destroy() {
+    scene = null;
     latest = null;
     clearFrame();
   }
-  return { element, status, update, destroy, prepareMove() {
+  return { element, status, update, destroy, setScene(data,partial) {
+    scene = {data,partial};
+    bridge?.scene(data);
+    if (partial) {
+      status.begin("正在构建三维场景");
+      status.detail(data.objects.length + " 个物体");
+    }
+    else if (frame?.style.height) status.end();
+  }, prepareMove() {
     if (!frame) return;
     const block = latest;
     destroy();

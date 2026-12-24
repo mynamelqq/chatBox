@@ -789,11 +789,18 @@ function appendStreamText(message, text) {
   }
   message.content += text;
   article.dataset.rawContent = message.content;
-  updateStreamMarkdown(article);
-  if (followConversationBottom) {
-    conversation.scrollTop = conversation.scrollHeight;
-    lastAutoScrollTop = conversation.scrollTop;
-  }
+  // Several SSE frames can arrive in one read. Parse and measure once per
+  // paint. Completion still flushes synchronously, even in background tabs.
+  if (article.streamFrame != null) return;
+  article.streamFrame = requestAnimationFrame(() => {
+    article.streamFrame = null;
+    if (!article.isConnected || !article.classList.contains("is-streaming")) return;
+    updateStreamMarkdown(article);
+    if (followConversationBottom) {
+      conversation.scrollTop = conversation.scrollHeight;
+      lastAutoScrollTop = conversation.scrollTop;
+    }
+  });
 }
 
 function renderJumpList() {

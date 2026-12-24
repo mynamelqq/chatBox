@@ -114,6 +114,22 @@ if (md) {
   };
 }
 
+// Format existing section numbers only. Keep lists, versions and source text intact.
+function formatSections(node) {
+  const digits = "零一二三四五六七八九";
+  for (const heading of node.querySelectorAll(":scope > :is(h1,h2,h3)")) {
+    if (!/\p{Script=Han}/u.test(heading.textContent)) continue;
+    const first = heading.firstChild;
+    const text = first?.nodeName === "STRONG" ? first.firstChild : first;
+    if (text?.nodeType !== Node.TEXT_NODE) continue;
+    text.data = text.data.replace(/^([1-9]\d?)(?:[、）)]|[.．](?!\d))\s*/, (_, n) => {
+      const tens = Math.floor(n / 10);
+      const units = n % 10;
+      return (tens > 1 ? digits[tens] : "") + (tens ? "十" : "") + (units ? digits[units] : "") + "、";
+    });
+  }
+}
+
 export function renderProse(node, source, resize) {
   if (!md) { node.textContent = source; return; }
   if (!window.katex && !node.waitingForMath &&
@@ -129,6 +145,7 @@ export function renderProse(node, source, resize) {
   }
   try {
     node.innerHTML = md.render(source);
+    formatSections(node);
     for (const li of node.querySelectorAll("li")) {
       const text = (li.querySelector(":scope > p:first-child") || li).firstChild;
       if (text?.nodeType !== Node.TEXT_NODE || !/^\[[ xX]\]\s/.test(text.data)) continue;

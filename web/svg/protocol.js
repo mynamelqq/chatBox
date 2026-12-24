@@ -46,5 +46,12 @@ export function previewSource(source, rootOnly = false) {
       suffix = "</g>".repeat(stack.length - 1) + "</svg>";
     }
   }
+  // Only expose text after its opening tag is complete. Keep the same
+  // validator and image-only rendering path as for a closed label.
+  if (stack[0] === "svg" && stack.at(-1) === "text" &&
+      stack.slice(1,-1).every(name => name === "g")) {
+    const text = source.slice(cursor).split("<",1)[0].replace(/&(?:#x?[\da-f]*|[a-z]*)$/i,"");
+    if (text.trim()) return source.slice(0,cursor) + text + "</text>" + "</g>".repeat(stack.length-2) + "</svg>";
+  }
   return end ? source.slice(0, end) + suffix : "";
 }

@@ -1,5 +1,5 @@
 import { createLoadingState } from "./loading.js";
-import { asList, keyword, numeric, readData } from "./normalize.js";
+import { asList, keyword, numeric, readData, previewData } from "./normalize.js";
 
 const layouts = new Set(["single", "list", "grid", "row", "hero", "masonry", "carousel"]);
 
@@ -31,18 +31,43 @@ export function prepareGallery(source, searches, cached) {
   return {data, layout, entries};
 }
 
-export function createImageCard() {
+export function createImageCard(resize = () => {}) {
   const element = document.createElement("div");
   element.className = "image-gallery";
   const loading = createLoadingState(element);
-  let previous, cards = [];
+  let previous, cards = [], timer, pending, signature;
   function destroy() {
+    clearTimeout(timer);
+    timer = pending = signature = null;
     cards.forEach(card => card.destroy());
     cards = [];
     loading.end();
   }
   function update({phase, source, gallery}) {
-    if (phase === "drawing") return loading.begin("正在准备图片");
+    if (phase === "drawing") {
+      loading.begin("正在准备图片");
+      pending = source;
+      timer ??= setTimeout(() => {
+        timer = null;
+        const data = previewData(pending);
+        if (!data) return;
+        const key = JSON.stringify(data);
+        if (key === signature) return;
+        let draft = prepareGallery(key,new Map());
+        // The next tile may have a title but no query yet.
+        const items = Array.isArray(data) ? data : data.items;
+        if (!draft && Array.isArray(items) && items.length > 1 && items.length <= 6) {
+          const ready = items.slice(0,-1);
+          draft = prepareGallery(JSON.stringify(Array.isArray(data) ? ready : {...data,items:ready}),new Map());
+        }
+        if (!draft) return;
+        signature = key;
+        show(draft,true);
+        loading.detail(draft.entries.length + " 张配图");
+        resize();
+      }, 64);
+      return;
+    }
     if (previous === source) return;
     previous = source;
     destroy();
@@ -52,22 +77,28 @@ export function createImageCard() {
       element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:"请检查 layout、items 和每项的 query、type、count"}));
       return;
     }
-    const {layout, entries} = gallery;
+    show(gallery,false);
+  }
+  function show({layout, entries}, preview) {
     element.dataset.layout = layout;
     const n = entries.length;
     element.style.setProperty("--cols", n === 4 ? 2 : Math.min(3, n));
-    cards = entries.map(entry => createTile(entry, layout === "hero"));
+    cards = entries.map((entry,i) => {
+      const key = JSON.stringify([layout,entry.item]);
+      if (preview && cards[i]?.key === key) return cards[i];
+      return {...createTile(entry, layout === "hero",preview),key};
+    });
     if (layout === "hero" && n > 1) {
       const side = document.createElement("div");
       side.className = "image-side";
       side.append(...cards.slice(1).map(card => card.element));
-      element.append(cards[0].element, side);
-    } else element.append(...cards.map(card => card.element));
+      element.replaceChildren(cards[0].element, side);
+    } else element.replaceChildren(...cards.map(card => card.element));
   }
   return {element, indicator:loading.element, update, destroy};
 }
 
-function createTile({item, params, request}, hero) {
+function createTile({item, params, request}, hero, preview) {
   const element = document.createElement("div");
   element.className = "image-card";
   const tile = document.createElement("div");
@@ -154,7 +185,10 @@ function createTile({item, params, request}, hero) {
   if (!copy.childElementCount) copy.textContent = params.query;
   element.append(tile);
   if (!hero) element.append(copy);
-  if (request) search(params);
+  if (preview) {
+    tile.classList.add("pending");
+    if (hero) tile.append(copy);
+  } else if (request) search(params);
   else tile.textContent = "已达本条配图上限";
   return {element, destroy};
 }

@@ -147,7 +147,7 @@ export function createLayout(resize) {
     latest = block;
     if (block.phase === "drawing") {
       if (!root.hasChildNodes()) status.begin("正在排版");
-      timer ??= setTimeout(flush, 120);
+      timer ??= setTimeout(flush, root.hasChildNodes() ? 64 : 32);
     } else { clearTimeout(timer); status.begin("正在完成排版"); flush(); }
   }, destroy() { destroyed = true; release(); clearTimeout(timer); status.end(); } };
 }

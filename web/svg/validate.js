@@ -88,8 +88,9 @@ function validValue(name, value) {
 // No DOM nodes from the parsed document are inserted into the chat page.
 // Only opted-in diagram nodes receive defaults. Work on sanitized SVG elements.
 function styleNode(group, kind) {
-  const colors = new Map([["neutral","#888888"],["normal","#64748b"],["focus","#0d9488"]]);
-  if (!colors.has(kind)) return;
+  const colors = new Map([["neutral","#64748b"],["normal","#3b82f6"],["focus","#0d9488"],["warn","#d97706"]]);
+  const region = kind === "region";
+  if (!region && !colors.has(kind)) return;
   const labels = [...group.children].filter(el=>el.localName === "text");
   if (!labels.length) return;
   const rect = group.querySelector(":scope > rect");
@@ -97,28 +98,44 @@ function styleNode(group, kind) {
   const preset = (el, key, value) => {
     if (!el.hasAttribute(key)) el.setAttribute(key,String(value));
   };
+  const textWidth = (el, size) => Array.from(el.textContent).reduce(
+    (sum, ch) => sum + (/[\x00-\x7f]/.test(ch) ? size * 0.62 : size), 0
+  );
   const width = Math.max(...labels.map((el,i)=>Array.from(el.textContent).length * (i ? 11 : 13))) + 16;
   preset(rect,"width",width);
-  preset(rect,"height",labels.length === 1 ? 38 : 20 + 16*labels.length);
-  if (!rect.hasAttribute("ry")) preset(rect,"rx",7);
-  const ink = rect.closest("[stroke]")?.getAttribute("stroke") || colors.get(kind);
+  preset(rect,"height",region ? 120 : labels.length === 1 ? 38 : 20 + 16*labels.length);
+  if (!rect.hasAttribute("ry")) preset(rect,"rx",region ? 12 : 7);
+  const ink = rect.closest("[stroke]")?.getAttribute("stroke") || (region ? "#94a3b8" : colors.get(kind));
+  if (region) {
+    if (!rect.closest("[stroke]")) preset(rect,"stroke-opacity",0.65);
+    if (!rect.closest("[stroke-dasharray]")) preset(rect,"stroke-dasharray","6 4");
+  }
   preset(rect,"stroke",ink);
-  if (!rect.closest("[stroke-width]")) preset(rect,"stroke-width",1);
+  if (!rect.closest("[stroke-width]")) preset(rect,"stroke-width",1.5);
   if (!rect.hasAttribute("fill")) {
     rect.setAttribute("fill",ink);
-    if (!rect.closest("[fill-opacity]")) preset(rect,"fill-opacity",0.1);
+    if (!rect.closest("[fill-opacity]")) preset(rect,"fill-opacity",region ? 0.04 : 0.1);
   }
+  const rectWidth = Number(rect.getAttribute("width"));
   const center = (pos,size) => Number(rect.getAttribute(pos)) + Number(rect.getAttribute(size))/2;
-  const x = center("x","width"), y = center("y","height");
+  const x = center("x","width"), y = region ? Number(rect.getAttribute("y")) + 18 : center("y","height");
   labels.forEach((el,i)=>{
-    if (!el.closest("[font-size]")) preset(el,"font-size",i ? 11 : 13);
-    if (!el.closest("[font-weight]")) preset(el,"font-weight",i ? 400 : 600);
+    if (!el.closest("[font-size]")) {
+      const base = i ? 11 : 13;
+      const needed = textWidth(el, base);
+      const fit = Number.isFinite(rectWidth) && rectWidth > 24 && needed > rectWidth - 14
+        ? Math.max(9.5, Math.floor((base * (rectWidth - 14) / needed) * 2) / 2)
+        : base;
+      preset(el,"font-size",fit);
+    }
+    if (!el.closest("[font-weight]")) preset(el,"font-weight",i || kind === "neutral" ? 400 : kind === "focus" ? 600 : 500);
+    if (i && !el.closest("[opacity]")) preset(el,"opacity",0.8);
     if (Number.isFinite(x) && !el.hasAttribute("x")) {
       preset(el,"x",x);
       if (!el.closest("[text-anchor]")) preset(el,"text-anchor","middle");
     }
     if (Number.isFinite(y) && !el.hasAttribute("y")) {
-      preset(el,"y",y + (i-(labels.length-1)/2)*16);
+      preset(el,"y",y + (region ? i : i-(labels.length-1)/2)*16);
       preset(el,"dominant-baseline","middle");
     }
   });
@@ -127,10 +144,14 @@ function styleNode(group, kind) {
 export function validateSvg(source, { inline = false } = {}) {
   check(source.length <= MAX_SOURCE, "图解超过长度限制");
   check(!/<!(?!--)|<\?/.test(source), "图解不允许文档声明或处理指令");
-  // Escape bare ampersands in labels without double-encoding XML references.
-  const xml = source.replace(/&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[\da-fA-F]+);)/g, "&amp;");
-  const root = new DOMParser().parseFromString(xml, "application/xml").documentElement;
-  check(root.nodeName === "svg" && (root.namespaceURI === NS || !root.namespaceURI),
+  // Normalize accidental fence-name closing tag and escape bare ampersands.
+  const xml = source
+    .replace(/<\/svg-render>\s*$/i, "</svg>")
+    .replace(/&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[\da-fA-F]+);)/g, "&amp;");
+  const parsed = new DOMParser().parseFromString(xml, "application/xml");
+  const root = parsed.documentElement;
+  check(root.nodeName === "svg" && (root.namespaceURI === NS || !root.namespaceURI) &&
+    !parsed.getElementsByTagName("parsererror").length,
     "SVG 文档无法解析，请检查标签闭合、属性引号和特殊字符");
   const doc = document.implementation.createDocument(NS, "svg");
   const ids = new Map();
@@ -179,6 +200,12 @@ export function validateSvg(source, { inline = false } = {}) {
       if (name !== "xmlns") output.setAttribute(name, value);
     }
     if (skip) return false;
+    if (!inMarker && (tag === "path" || tag === "line" || tag === "polyline") &&
+        (output.hasAttribute("stroke") || node.closest("[stroke]"))) {
+      if (!output.hasAttribute("stroke-width") && !node.closest("[stroke-width]")) output.setAttribute("stroke-width", "1.6");
+      if (!output.hasAttribute("stroke-linecap")) output.setAttribute("stroke-linecap", "round");
+      if (!output.hasAttribute("stroke-linejoin")) output.setAttribute("stroke-linejoin", "round");
+    }
     // A marker nested under a group must not inherit a reference to itself.
     if (tag === "marker") {
       output.setAttribute("marker-start", "none");

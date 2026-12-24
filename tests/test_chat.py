@@ -66,11 +66,16 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             if kind != "three":
                 self.assertIn(fence, s.BASE_PROMPT)
         self.assertIn("three-render", s.REPAIR_PROMPTS["three"])
-        # Independent budgets so shortening the full contract cannot penalize compact mode.
-        for mode, limit in {"compact": 2000, "full": 5300, "specialized": 4300}.items():
-            self.assertIn(s.ANSWER_GUIDE, s.CHAT_CONTRACTS[mode])
+        # Include image search instructions in each mode's prompt budget.
+        with patch.dict(os.environ, PEXELS_API_KEY="stock-test", SERPER_API_KEY="web-test"):
+            enabled, _ = s.load_contracts()
+        for mode, limit in {"compact": 5600, "full": 8300, "specialized": 7700}.items():
+            self.assertTrue(s.CHAT_CONTRACTS[mode].startswith(s.RESPONSE_GUIDE))
+            self.assertIn(s.build_visual_contract(catalog, mode), s.CHAT_CONTRACTS[mode])
+            self.assertIn(s.SVG_DESIGN, s.CHAT_CONTRACTS[mode])
+            self.assertIn(s.SVG_STYLE, s.CHAT_CONTRACTS[mode])
             self.assertNotIn("面试", s.CHAT_CONTRACTS[mode])
-            self.assertNotIn(s.ANSWER_GUIDE, s.REPAIR_PROMPTS["app"])
+            self.assertLess(len(enabled[mode]), limit)
             self.assertLess(len(s.CHAT_CONTRACTS[mode]), limit)
             for name in (*catalog["html"]["controls"], *catalog["html"]["bindings"]):
                 self.assertIn(name, s.CHAT_CONTRACTS[mode])
@@ -120,8 +125,37 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual((await api.post(path, json=body | invalid)).status_code, 422)
                 self.assertEqual(len(self.requests), 2)
 
+    def test_general_visual_policy(self):
+        s = self.app
+        for prompt in s.CHAT_CONTRACTS.values():
+            self.assertIn("用户要求纯文字、字符画、源码或指定格式时按要求输出", prompt)
+            self.assertIn("禁止用ASCII字符画", prompt)
+            self.assertIn("分步演示或自定义交互用 app-render", prompt)
+            self.assertIn("桌面端", prompt)
+            self.assertIn("初态作为第1步的背景", prompt)
+            self.assertTrue(prompt.endswith(s.RESPONSE_CHECK))
+            self.assertIn("正文须独立讲清", prompt)
+            for topic in ("时序图", "TCP", "JVM", "面试"):
+                self.assertNotIn(topic, prompt)
+        for prompt in s.REPAIR_PROMPTS.values():
+            self.assertNotIn(s.ANSWER_GUIDE, prompt)
+            self.assertNotIn(s.VISUAL_GUIDE, prompt)
+            self.assertNotIn(s.RESPONSE_CHECK, prompt)
+        catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
+        del catalog["fences"]["app"]
+        for mode in s.CHAT_CONTRACTS:
+            prompt = s.conversation_prompt(catalog, mode)
+            self.assertNotIn("app-render", prompt)
+            self.assertIn("改用分阶段静态图解", prompt)
+
     async def test_visual_modes(self):
         s = self.app
+        for prompt in [*s.CHAT_CONTRACTS.values(), s.REPAIR_PROMPTS["app"]]:
+            self.assertIn(s.APP_LAYOUT, prompt)
+            self.assertIn("ui-actions", prompt)
+            self.assertIn("ui-reset", prompt)
+            self.assertIn("uiSteps(", prompt)
+        self.assertNotIn('type="checkbox" checked', s.BASE_PROMPT)
         for key in s.SVG_COMPACT_KEYS:
             for prompt in [*s.CHAT_CONTRACTS.values(), s.REPAIR_PROMPTS["svg"]]:
                 self.assertIn(s.SVG_RULES[key], prompt)

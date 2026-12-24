@@ -58,6 +58,16 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
         b.getAttribute("width") !== "42" || b.getAttribute("height") !== "38" ||
         b.getAttribute("rx") !== "0" || b.hasAttribute("fill-opacity") || c.hasAttribute("rx"))
       throw Error("SVG node defaults or explicit overrides failed");
+    const grouped = '<svg viewBox="0 0 340 160"><g data-node="region">' +
+      '<rect x="10" y="10" width="140" height="130"/><text>输入</text>' +
+      '<g data-node="normal"><rect x="20" y="54" width="120"/><text>数据</text></g></g></svg>';
+    for (const inline of [false,true]) {
+      const group = validateSvg(grouped,{inline});
+      const [title, child] = group.querySelectorAll("text");
+      if (title.getAttribute("y") !== "28" || child.getAttribute("y") !== "73" ||
+          !group.querySelector("rect[stroke-dasharray]") || child.getAttribute("font-weight") !== "500")
+        throw Error("diagram region layout");
+    }
     const cleaned = validateSvg('<svg viewBox="0 0 100 50" aria-label="test" focusable="false">' +
       '<g class="label" data-source="model" style="fill: #333; font-size: 12px">' +
       '<text x="1" y="12">A & B &amp; C</text></g></svg>');
@@ -139,6 +149,17 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
   assert.equal(await card.locator("button,.svg-tools,[download]").count(),0);
   assert.ok(await card.evaluate(c => c.getBoundingClientRect().right <= innerWidth));
   await inspect("dark");
+  const stage = card.locator(".svg-stage");
+  await stage.press("Enter");
+  const zoom = page.locator(".diagram-viewer[open]");
+  await zoom.waitFor();
+  assert.ok(await zoom.evaluate(el => el.clientWidth <= innerWidth &&
+    el.querySelector("img").clientWidth > el.querySelector("div").clientWidth));
+  await page.keyboard.press("Escape");
+  await zoom.waitFor({state:"detached"});
+  await stage.click();
+  await zoom.locator("button").click();
+  await zoom.waitFor({state:"detached"});
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll(".svg-stage img").length === 2);
   await page.evaluate(async ({start, rest, open, close}) => {

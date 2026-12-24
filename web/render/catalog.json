@@ -62,7 +62,9 @@
       "ui-panel": "薄边框分组，适合少量独立内容",
       "ui-result": "浅灰核心结果区，内含说明和 ui-value",
       "ui-value": "突出显示单个关键数值",
-      "ui-actions": "可换行的操作按钮组"
+      "ui-actions": "同级动作并排，窄屏换行",
+      "ui-steps": "逐步演示的导航容器",
+      "ui-reset": "独立的轻量重置按钮"
     },
     "theme": {
       "--background": "#fcfcfc",

@@ -100,8 +100,14 @@ export function controls(root, resize) {
     } else if (control === "stepper") {
       field.append(button("−",()=>{input.stepDown(); input.oninput();}),input,
         button("+",()=>{input.stepUp(); input.oninput();}));
+    } else if (control === "slider") {
+      const head = document.createElement("div");
+      head.className = "control-head";
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      head.append(caption, display);
+      field.replaceChildren(head, input);
     } else field.append(input);
-    if (control === "slider") field.append(display);
     const reset = () => {
       if (control === "checkbox") input.checked = +value === 1;
       else input.value = String(+value);
