@@ -45,9 +45,15 @@ export function splitMarkdown(markdown, streaming) {
       start = end;
     } else {
       const close = /^ {0,3}(\x60{3,}|~{3,})[ \t]*$/.exec(body);
-      if (!close || !close[1].startsWith(fence.marker)) continue;
+      // Some responses use the static fence name as the XML closing tag
+      // and omit the Markdown delimiter. Keep subsequent prose outside it.
+      const svgEnd = fence.info === "svg-render" && /^[ \t]*<\/svg-render>[ \t]*$/i.test(body);
+      if (svgEnd) {
+        const next = /^ {0,3}(\x60{3,}|~{3,})[ \t]*(?:\r?\n|$)/.exec(markdown.slice(end));
+        if (next?.[1].startsWith(fence.marker) || (streaming && !line[0].endsWith("\n"))) continue;
+      } else if (!close?.[1].startsWith(fence.marker)) continue;
       if (streaming && [catalog.fences.app, catalog.fences.image].includes(fence.info) && !line[0].endsWith("\n")) continue;
-      blocks.push(decode(fence, markdown.slice(start, line.index), "final"));
+      blocks.push(decode(fence, markdown.slice(start, svgEnd ? end : line.index), "final"));
       if (line[0].endsWith("\n")) blocks.at(-1).end = end;
       start = end;
       fence = null;

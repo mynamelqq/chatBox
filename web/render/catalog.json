@@ -3,7 +3,7 @@
   "fences": { "svg": "svg-render", "html": "html-render", "app": "app-render", "chart": "chart-render", "three": "three-render", "image": "image-render" },
   "three": {
     "shapes": ["box","sphere","cone","cylinder","torus","octahedron"],
-    "example": {"title":"圆锥与球","objects":[{"shape":"cone","position":[-1,0,0]},{"shape":"sphere","position":[1,0,0],"color":"#18765d"}]}
+    "example": {"title":"圆锥与球","objects":[{"shape":"cone","position":[-1,0,0]},{"shape":"sphere","position":[1,0,0],"color":"#0d9488"}]}
   },
   "chart": {
     "types": ["line", "bar", "pie", "donut", "radar", "scatter", "heatmap", "sankey", "treemap", "gauge", "candlestick"],
@@ -67,16 +67,19 @@
       "ui-reset": "独立的轻量重置按钮"
     },
     "theme": {
-      "--background": "#fcfcfc",
-      "--foreground": "#19191b",
-      "--muted": "#efeff1",
-      "--muted-foreground": "#606067",
-      "--border": "#d8d8dd",
-      "--primary": "#19191b",
+      "--background": "#ffffff",
+      "--foreground": "#171717",
+      "--muted": "#f4f4f6",
+      "--muted-foreground": "#66666c",
+      "--border": "#e5e5e8",
+      "--primary": "#0b57d0",
       "--primary-foreground": "#ffffff",
-      "--viz-series-1": "#3566ae",
-      "--viz-series-2": "#18765d",
-      "--viz-series-3": "#a45318",
+      "--viz-series-1": "#2563eb",
+      "--viz-series-2": "#0d9488",
+      "--viz-series-3": "#d97706",
+      "--viz-series-4": "#7c3aed",
+      "--viz-series-5": "#e11d48",
+      "--viz-series-6": "#0284c7",
       "--radius": "10px",
       "--spacing": "12px"
     },

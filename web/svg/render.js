@@ -56,6 +56,7 @@ export function createDiagram(onResize) {
 
   function reserve(svg) {
     const [, , width, height] = svg.getAttribute("viewBox").split(/[,\s]+/).map(Number);
+    stage.classList.toggle("portrait", height > width);
     stage.style.aspectRatio = width + " / " + height;
     stage.style.maxWidth = Math.max(340, width * 1.25) + "px";
     image.style.aspectRatio = "auto " + width + " / " + height;
@@ -71,6 +72,7 @@ export function createDiagram(onResize) {
     snapshot.value = null;
     image.removeAttribute("src");
     stage.style.aspectRatio = "";
+    stage.classList.remove("portrait");
     stage.replaceChildren();
     lastPreview = "";
   }
@@ -118,7 +120,6 @@ export function createDiagram(onResize) {
     image.src = next;
     if (image.parentNode !== stage) stage.replaceChildren(image);
     if (phase === "final") ready();
-    else status.begin("正在绘制图解 · 预览未完成");
     onResize();
   });
 

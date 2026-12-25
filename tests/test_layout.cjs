@@ -23,7 +23,7 @@ module.exports = async function testLayout(page) {
   const progress = page.locator(".layout-card progress");
   await send(chunks[0]);
   await progress.first().waitFor();
-  await page.locator(".render-html .component-status.is-busy").getByText(/预览未完成/).waitFor();
+  await page.locator(".render-html .component-status.is-busy").waitFor();
   assert.equal(await progress.count(),1);
   const first = await progress.first().elementHandle();
   await send(chunks[1]);
@@ -50,6 +50,27 @@ module.exports = async function testLayout(page) {
     assert.deepEqual(errors,[]);
   }
   await check(2);
+  await page.locator(".layout-card").first().evaluate(host => {
+    const wrapper = document.createElement("div");
+    wrapper.style.containerType = "inline-size";
+    host.shadowRoot.append(wrapper);
+    for (const nested of [false, true]) {
+      const list = document.createElement("dl");
+      list.innerHTML = "<dt>差额</dt><dd>960 − 1,584 = −624 元</dd>";
+      const facts = nested ? document.createElement("div") : list;
+      if (nested) facts.append(list);
+      facts.dataset.ui = "facts";
+      wrapper.replaceChildren(facts);
+      const value = list.querySelector("dd");
+      wrapper.style.width = "500px";
+      if (value.offsetWidth < 300 || value.offsetTop !== list.firstChild.offsetTop)
+        throw Error("facts should use the full row");
+      wrapper.style.width = "260px";
+      if (value.offsetTop <= list.firstChild.offsetTop || value.offsetWidth !== 260)
+        throw Error("narrow facts should stack");
+    }
+    wrapper.remove();
+  });
   await page.setViewportSize({width:390,height:820});
   await page.reload();
   await check(1);

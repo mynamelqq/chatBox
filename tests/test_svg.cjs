@@ -23,6 +23,13 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
   await page.evaluate(async () => {
     const {validateSvg} = await import("/static/svg/validate.js");
     const invalid = [
+      '<path fill="context-stroke url(https://example.invalid)"/>',
+      '<use href="https://example.invalid/icon.svg#id"/>',
+      '<g id="loop"><use href="#loop"/></g>',
+      '<path id="a"/><use href="#a" onload="alert(1)"/>',
+      '<path id="a"/><use href="#a"><script/></use>',
+      '<g id="a">' + '<rect/>'.repeat(40) + '</g>' + '<use href="#a"/>'.repeat(40),
+      '<g visibility="sometimes"/>', '<g style="display:none!important"/>',
       '<g style="fill:url(https://example.invalid/p)"/>',
       '<g style="stroke:url(#unknown)"/>', '<g style="onload:alert(1)"/>',
       '<g data-test="safe" aria-label="test" onclick="alert(1)"/>',
@@ -46,6 +53,13 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
       if (!rejected) throw Error("Unexpectedly accepted " + source.slice(0, 100));
     }
     validateSvg('<svg width="100" height="100"><rect width="60" height="40"/></svg>');
+    for (const ending of ["</svg-render>", "</svg-render"]) {
+      const repaired = validateSvg('<svg viewBox="0 0 100 50"><text>图例</text>\n' + ending);
+      if (repaired.textContent.trim() !== "图例") throw Error("Incorrect SVG end tag normalization");
+    }
+    const math = '<svg viewBox="0 0 200 50"><text>\\(15^\\circ\\) / \\(a\\times b\\) / \\(\\frac{1}{2}\\)</text></svg>';
+    if (validateSvg(math).textContent !== "15° / a× b / \\(\\frac{1}{2}\\)" ||
+        !validateSvg(math,{inline:true}).textContent.includes("\\circ")) throw Error("SVG math label normalization");
     const nodes = validateSvg('<svg viewBox="0 0 340 150"><g data-node="focus"><rect x="10" y="4" width="120"/>' +
       '<text>标题</text><text>说明</text></g><g data-node="normal"><rect rx="0" fill="red"/><text font-size="18">测试</text></g>' +
       '<rect width="8" height="9"/></svg>');
@@ -62,6 +76,17 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
       '<rect x="10" y="10" width="140" height="130"/><text>输入</text>' +
       '<g data-node="normal"><rect x="20" y="54" width="120"/><text>数据</text></g></g></svg>';
     for (const inline of [false,true]) {
+      const repeated = validateSvg('<svg viewBox="0 0 80 60"><defs><g id="part"><path id="stem" d="M0 0V8"/></g></defs>' +
+        '<use href="#part" x="20" y="5" fill="red"/></svg>', {inline});
+      if (repeated.querySelector("use,[href]") || repeated.querySelectorAll("[id]").length !== 2 ||
+          !repeated.querySelector('g[transform="translate(20 5)"][fill="red"] path'))
+        throw Error("Local SVG references should expand without duplicated IDs");
+      const dynamic = validateSvg('<svg viewBox="0 0 80 60"><defs><marker id="end">' +
+        '<path d="M0 0L8 4L0 8Z" fill="context-stroke"/></marker></defs>' +
+        '<g display="inline"><path visibility="hidden" marker-end="url(#end)" d="M0 0L20 0"/></g></svg>', {inline});
+      if (!dynamic.querySelector('marker path[fill="context-stroke"]') ||
+          !dynamic.querySelector('g[display="inline"] path[visibility="hidden"]'))
+        throw Error("SVG marker paint or initial visibility lost");
       const group = validateSvg(grouped,{inline});
       const [title, child] = group.querySelectorAll("text");
       if (title.getAttribute("y") !== "28" || child.getAttribute("y") !== "73" ||
@@ -94,7 +119,10 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
   await send(chunks[0]);
   await send(chunks[1]);
   await page.waitForSelector(".svg-card.drawing img");
-  await page.locator(".svg-card .component-status.is-busy").getByText(/预览未完成/).waitFor();
+  const pulse = page.locator(".svg-card .component-status.is-busy");
+  await pulse.waitFor();
+  assert.deepEqual(await pulse.evaluate(el=>[el.offsetWidth,el.offsetHeight,getComputedStyle(el).position]),[8,8,"absolute"]);
+  assert.equal(await pulse.locator("span").evaluate(el=>getComputedStyle(el).clipPath),"inset(50%)");
   await inspect("preview");
   await page.evaluate(() => {
     window.preview = document.querySelector(".svg-stage img");
@@ -162,10 +190,36 @@ module.exports = async function testSvg(page, inspect = async () => {}) {
   await zoom.waitFor({state:"detached"});
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll(".svg-stage img").length === 2);
+  // Tall diagrams should scroll with the conversation at a legible scale.
+  await page.evaluate(async () => {
+    const {createDiagram} = await import("/static/svg/render.js");
+    window.tall = createDiagram(()=>{});
+    document.querySelector(".message-assistant .message-content").append(tall.element);
+    tall.update({phase:"drawing",source:'<svg viewBox="0 0 340 720"><path d="M170 20V690" stroke="#123"/>'});
+  });
+  const portrait = page.locator(".svg-stage.portrait img");
+  await portrait.waitFor();
+  for (const viewport of [{width:390,height:820},{width:1280,height:720}]) {
+    await page.setViewportSize(viewport);
+    assert.ok(await portrait.evaluate(img => img.clientWidth <= img.closest("figure").clientWidth &&
+      img.clientHeight >= 680 && Math.abs(img.clientHeight - img.clientWidth * 720/340) < 2));
+  }
+  await page.evaluate(({start,rest})=>tall.update({phase:"final",source:start+rest}),{start,rest});
+  await page.waitForFunction(()=>tall.element.querySelector('[role="button"]'));
+  assert.equal(await portrait.count(),0);
+  await page.evaluate(()=>{ tall.destroy(); tall.element.remove(); });
   await page.evaluate(async ({start, rest, open, close}) => {
     const {createDiagram} = await import("/static/svg/render.js");
     const {splitMarkdown} = await import("/static/svg/protocol.js");
     const note = "图注：灰色路径表示请求方向，青色路径表示流式响应方向。";
+    for (const suffix of ["\n",close]) {
+      const recovered = open + start + "\n</svg-render>" + suffix + "*图注*\n后续正文\n" + open + start + rest + close;
+      for (const streaming of [true,false]) {
+        const [first,body,last] = splitMarkdown(recovered, streaming);
+        if (first.phase !== "final" || first.caption !== "图注" || body.source.trim() !== "后续正文" ||
+            last.kind !== "svg" || last.phase !== "final") throw Error("Lost content after SVG");
+      }
+    }
     const saved = open + start + "</svg>" + close + "\n*" + note + "*\n\n工作过程如下：";
     for (const text of [saved, saved.replaceAll("\n", "\r\n")]) {
       const parts = splitMarkdown(text, false);

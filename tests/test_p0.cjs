@@ -35,7 +35,7 @@ module.exports = async function testP0(page) {
     const node = document.createElement("div");
     renderProse(node,"## 1. 什么是引用？\n\n### **12、其他情况**\n\n## 1.2 版本\n\n## 2. Example\n\n1. 普通步骤",()=>{});
     const sections = [...node.querySelectorAll("h2,h3")].map(h=>h.textContent);
-    if (sections.join("|") !== "一、什么是引用？|十二、其他情况|1.2 版本|2. Example" ||
+    if (sections.join("|") !== "一、什么是引用？|12、其他情况|1.2 版本|2. Example" ||
         !node.querySelector("ol > li")) throw Error("section numbering");
     const phrases = "- 理解**“它”**时，“小猫”可能很重要；\n- 理解**“追”**时，“小猫”和“球”可能很重要；\n- 理解动作是否发生时，**“没有”**非常重要。";
     for (const source of [phrases, phrases.replaceAll("*","\\*")]) {

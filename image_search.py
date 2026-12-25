@@ -16,7 +16,7 @@ KEYS = {"stock": "PEXELS_API_KEY", "web": "SERPER_API_KEY"}
 class ImageSearch(BaseModel):
     query: str = Field(min_length=1, max_length=160, pattern=r"\S")
     type: Literal["stock", "web"]
-    count: int = Field(default=5, ge=1, le=10, strict=True)
+    count: int = Field(default=5, ge=1, strict=True)
 
 
 def validate_gallery(body):
@@ -27,25 +27,43 @@ def validate_gallery(body):
         ImageSearch(**body)
         return
     items = body["items"]
-    if not isinstance(items, list) or not 1 <= len(items) <= 6:
-        raise ValueError("图片组需要 1 至 6 项")
+    if not isinstance(items, list) or not items:
+        raise ValueError("图片组不能为空")
     for item in items:
         ImageSearch(**item)
 
 
+def image_enabled():
+    return [k for k in KEYS if os.getenv(KEYS[k], "").strip()]
+
+
 def image_rule(fence):
-    choices = {"stock": "通用摄影，勿冒充特定对象", "web": "特定对象，搜全名+外观或界面特征"}
-    enabled = [k for k in KEYS if os.getenv(KEYS[k], "").strip()]
+    choices = {"stock": "generic scenes or mood photos", "web": "identifiable subjects or interfaces"}
+    enabled = image_enabled()
     if not enabled:
-        return f"{fence} 未启用，禁止生成。"
-    example = ('"query":"名称 平台 功能截图","type":"web"' if "web" in enabled
-               else '"query":"ocean","type":"stock"')
-    return (f'{fence}：列举、推荐或比较具体对象时，若外观、界面或使用场景能帮助辨认或选择，主动用图文列表，每项配图并写明适用场景，避免重复表格。'
-            '{"layout":"list","items":[{' + example + ',"title":"名称","description":"适用场景"}]}。'
-            "组内1–6项，全篇最多6种搜索，可复用。single 大图，row 并排，grid 网格，hero 左主右双图（说明另写），"
-            "masonry 瀑布流，carousel 横滑，list 左图右文。type 仅 " +
-            "，".join(k + " 用于" + choices[k] for k in enabled) +
-            "。每组一个JSON围栏。query ≤160字，禁隐私和网址。可加 subtitle、count（候选1–10选一）。配图仅供参考，不证明商品或价格。")
+        return f"- `{fence}` disabled. Omit image searches and Markdown images."
+    return (f"- {fence}: host image search. Never claim to have seen results. Markdown `![](url)` blocked. "
+            "JSON object with layout and items array. "
+            "Per item: `query` (<=160 chars, public only, no URLs/PII), `type` (" +
+            ", ".join(f"{k}={choices[k]}" for k in enabled) +
+            "); optional `title`, `description`, `subtitle`, `count` (positive candidate count). "
+            "`layout`: single (detail), list (text beside images), row/grid (captions below), hero, masonry, carousel.")
+
+
+def image_guidance(catalog):
+    fence = catalog["fences"].get("image")
+    if not fence or not os.getenv(KEYS["web"], "").strip():
+        return ""
+    return (
+        "Primary visual medium for real-world subjects and software tutorials: photographs and screenshots. "
+        f"In these answers, use {fence} as the main illustration throughout. Show each real object, part or "
+        "screen at its point of use. Use diagrams only for invisible relationships. The client searches "
+        "automatically for each query you write, so you can request images without browsing or knowing URLs. "
+        f"Syntax:\n```{fence}\n"
+        '{"items":[{"type":"web","query":"<precise public image search terms>","title":"<name>","description":"<explanation>"}]}\n'
+        "```\nUse as many items and blocks as helpful. Choose layout to fit the content. "
+        "Never imply you inspected a search result."
+    )
 
 
 def https_host(url):
@@ -80,7 +98,10 @@ def normalize(data, stock, count):
         if not https_host(thumb) or not https_host(source) or thumb in seen:
             continue
         seen.add(thumb)
-        results.append({"thumbnail": thumb, "source": source, "credit": credit})
+        item = {"thumbnail": thumb, "source": source, "credit": credit}
+        if not stock and https_host(row.get("imageUrl")) and row["imageUrl"] != thumb:
+            item["original"] = row["imageUrl"]
+        results.append(item)
         if len(results) == count:
             break
     return results

@@ -14,3 +14,5 @@ async function loadCatalog() {
 
 export const catalog = await loadCatalog();
 export const { html, app } = catalog;
+export const seriesColors = Object.entries(app?.theme ?? {})
+  .filter(([key]) => key.startsWith("--viz-series-")).map(([,color]) => color);

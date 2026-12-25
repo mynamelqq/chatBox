@@ -6,7 +6,7 @@ import { createLoadingState } from "../render/loading.js";
 
 let theme;
 async function getTheme() {
-  const css = await fetch(new URL("./theme.css", import.meta.url));
+  const css = await fetch(new URL("./theme.css?v=2", import.meta.url));
   if (!css.ok) throw Error();
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(await css.text());
@@ -76,6 +76,7 @@ function enhance(root) {
 export function createLayout(resize) {
   const element = document.createElement("div");
   element.className = "layout-card";
+  for (const [key,value] of Object.entries(app.theme)) element.style.setProperty(key,value);
   const root = element.attachShadow({ mode: "open" });
   const status = createLoadingState(element);
   const restore = [];
@@ -123,8 +124,7 @@ export function createLayout(resize) {
       root.adoptedStyleSheets = result.sheet ? [...sheets, result.sheet] : sheets;
       release();
       reconcile(root, result.nodes);
-      if (partial) status.begin("正在排版 · 预览未完成");
-      else {
+      if (!partial) {
         enhance(root);
         controls(root,resize);
         compose(block.visuals);

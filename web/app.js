@@ -1,7 +1,7 @@
 import { messageText, splitMarkdown } from "./render/protocol.js";
-import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-20";
+import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-26";
 import { readData } from "./render/normalize.js";
-import { renderProse } from "./render/markdown.js";
+import { renderProse } from "./render/markdown.js?v=4";
 
 let sessions = [];
 let currentSessionId = null;

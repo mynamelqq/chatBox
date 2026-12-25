@@ -3,6 +3,22 @@ import { asList, keyword, numeric, readData, previewData } from "./normalize.js"
 
 const layouts = new Set(["single", "list", "grid", "row", "hero", "masonry", "carousel"]);
 
+// Only the host supplies images and source links. Enable text formatting alone.
+const caption = window.markdownit?.("zero", {html:false, breaks:true})
+  .enable(["emphasis", "backticks", "newline"]);
+
+function captionLine(tag, value) {
+  const line = document.createElement(tag);
+  if (caption && /[*_`\n]/.test(value)) {
+    try {
+      line.innerHTML = caption.renderInline(value);
+      return line;
+    } catch { /* preserve text on parse failure */ }
+  }
+  line.textContent = value;
+  return line;
+}
+
 export function prepareGallery(source, searches, cached) {
   let data = cached?.data;
   if (!data) {
@@ -10,22 +26,28 @@ export function prepareGallery(source, searches, cached) {
     try { data = readData(source); } catch { return null; }
   }
   const items = asList(data?.items === undefined ? data : data.items);
-  if (!Array.isArray(items) || !items.length || items.length > 6) return null;
+  if (!Array.isArray(items) || !items.length) return null;
   let layout = keyword(data?.layout) ?? (items.length === 1 ? "list" : "grid");
   if (!layouts.has(layout)) return null;
   if (layout === "single" && items.length > 1) layout = "grid";
+  // Long descriptions need room alongside the picture. Keep short captions in columns.
+  if (layout === "row" && items.length >= 3 &&
+      items.some(item => typeof item?.description === "string" &&
+        item.description.trim().replace(/[^\x00-\x7f]/g, "xx").length > 36)) {
+    layout = "list";
+  }
   const entries = [];
   for (const item of items) {
     const query = typeof item?.query === "string" ? item.query.trim() : "";
     const count = numeric(item?.count ?? data?.count ?? 5);
     const type = keyword(item?.type ?? data?.type);
     if (!query || Array.from(query).length > 160 || !["web", "stock"].includes(type) ||
-        !Number.isInteger(count) || count < 1 || count > 10) return null;
+        !Number.isInteger(count) || count < 1) return null;
     entries.push({item, params:{query, type, count}});
   }
   for (const [i, entry] of entries.entries()) {
-    const key = JSON.stringify(entry.params);
-    if (!searches.has(key) && searches.size < 6) searches.set(key, cached?.entries[i].request || {});
+    const key = JSON.stringify([entry.params.type, entry.params.query.replace(/\s+/g, " "), entry.params.count]);
+    if (!searches.has(key)) searches.set(key, cached?.entries[i].request || {});
     entry.request = searches.get(key);
   }
   return {data, layout, entries};
@@ -56,14 +78,13 @@ export function createImageCard(resize = () => {}) {
         let draft = prepareGallery(key,new Map());
         // The next tile may have a title but no query yet.
         const items = Array.isArray(data) ? data : data.items;
-        if (!draft && Array.isArray(items) && items.length > 1 && items.length <= 6) {
+        if (!draft && Array.isArray(items) && items.length > 1) {
           const ready = items.slice(0,-1);
           draft = prepareGallery(JSON.stringify(Array.isArray(data) ? ready : {...data,items:ready}),new Map());
         }
         if (!draft) return;
         signature = key;
         show(draft,true);
-        loading.detail(draft.entries.length + " 张配图");
         resize();
       }, 64);
       return;
@@ -82,11 +103,12 @@ export function createImageCard(resize = () => {}) {
   function show({layout, entries}, preview) {
     element.dataset.layout = layout;
     const n = entries.length;
-    element.style.setProperty("--cols", n === 4 ? 2 : Math.min(3, n));
+    const columns = n === 4 ? (layout === "row" ? 4 : 2) : Math.min(3, n);
+    element.style.setProperty("--cols", columns);
     cards = entries.map((entry,i) => {
       const key = JSON.stringify([layout,entry.item]);
       if (preview && cards[i]?.key === key) return cards[i];
-      return {...createTile(entry, layout === "hero",preview),key};
+      return {...createTile(entry, layout, preview),key};
     });
     if (layout === "hero" && n > 1) {
       const side = document.createElement("div");
@@ -98,9 +120,13 @@ export function createImageCard(resize = () => {}) {
   return {element, indicator:loading.element, update, destroy};
 }
 
-function createTile({item, params, request}, hero, preview) {
+function createTile({item, params, request}, layout, preview) {
+  const hero = layout === "hero";
+  const web = params.type === "web";
+  const detailed = web && layout === "single";
   const element = document.createElement("div");
   element.className = "image-card";
+  element.dataset.type = params.type;
   const tile = document.createElement("div");
   tile.className = "image-tile";
   tile.setAttribute("role", "status");
@@ -108,21 +134,50 @@ function createTile({item, params, request}, hero, preview) {
   const credit = document.createElement("a");
   credit.target = "_blank";
   credit.rel = "noopener noreferrer";
-  let controller, timer;
+  let controller, timer, viewer;
+
+  function enlarge(image, original) {
+    if (viewer) return;
+    const dialog = document.createElement("dialog");
+    viewer = dialog;
+    dialog.className = "diagram-viewer";
+    dialog.setAttribute("aria-label", image.alt);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "关闭";
+    close.onclick = () => dialog.close();
+    const viewport = document.createElement("div");
+    viewport.tabIndex = 0;
+    const full = image.cloneNode();
+    if (original && original !== image.src) {
+      full.onerror = () => { full.onerror = null; full.src = image.src; };
+      full.src = original;
+    }
+    viewport.append(full);
+    dialog.append(close, viewport);
+    document.body.append(dialog);
+    dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+    dialog.onclose = () => { dialog.remove(); viewer = null; };
+    dialog.showModal();
+    viewport.focus();
+  }
 
   function destroy() {
     controller?.abort();
     clearTimeout(timer);
+    viewer?.close();
   }
 
   async function search(params) {
     destroy();
     controller = new AbortController();
     const {signal} = controller;
-    tile.textContent = "搜索中…";
+    tile.replaceChildren();
+    tile.setAttribute("aria-label","正在搜索图片");
     tile.classList.add("pending");
     credit.remove();
     function fail(message) {
+      tile.removeAttribute("aria-label");
       tile.classList.remove("pending");
       const retry = document.createElement("button");
       retry.type = "button";
@@ -143,32 +198,43 @@ function createTile({item, params, request}, hero, preview) {
       if (signal.aborted) return;
       if (!data.images) return fail(typeof data.detail === "string" ? data.detail : "搜索失败");
       let index = 0;
-      function next() {
+      function next(fallback) {
         if (signal.aborted) return;
-        const candidate = data.images[index++];
+        const candidate = fallback || data.images[index++];
         if (!candidate) return fail(data.images.length ? "图片加载失败" : "未找到图片");
+        const original = detailed && !fallback && candidate.original;
         const image = new Image();
-        image.alt = params.query;
-        if (hero) image.title = image.alt = [item.title, item.subtitle, item.description]
-          .filter(value => typeof value === "string" && value.trim()).join(" · ") || params.query;
+        image.alt = copy.querySelector(":scope > strong")?.textContent || params.query;
+        if (hero) image.title = image.alt = Array.from(copy.children, line => line.textContent)
+          .join(" · ") || params.query;
         image.referrerPolicy = "no-referrer";
         image.onload = () => {
           if (signal.aborted) return;
+          tile.removeAttribute("aria-label");
           clearTimeout(timer);
           tile.classList.remove("pending");
-          tile.replaceChildren(image);
+          tile.classList.toggle("portrait", layout === "list" && image.naturalHeight >= image.naturalWidth);
+          if (web) {
+            const zoom = document.createElement("button");
+            zoom.type = "button";
+            zoom.className = "image-zoom";
+            zoom.setAttribute("aria-label", "放大查看 " + image.alt);
+            zoom.onclick = () => enlarge(image, candidate.original);
+            zoom.append(image);
+            tile.replaceChildren(zoom);
+          } else tile.replaceChildren(image);
           credit.href = candidate.source;
           credit.textContent = candidate.credit;
-          (hero ? element : copy).append(credit);
+          (detailed ? tile : hero ? element : copy).append(credit);
         };
         image.onerror = () => {
           if (signal.aborted) return;
           clearTimeout(timer);
           image.onload = image.onerror = null;
-          next();
+          next(original ? candidate : null);
         };
         timer = setTimeout(image.onerror, 6000);
-        image.src = candidate.thumbnail;
+        image.src = original || candidate.thumbnail;
       }
       next();
     } catch {
@@ -176,19 +242,16 @@ function createTile({item, params, request}, hero, preview) {
     }
   }
 
-  for (const [tag, value] of [["strong", item.title], ["div", item.subtitle], ["div", item.description]]) {
+  for (const [tag, value] of [["strong", item.title], ["div", item.subtitle], ["p", item.description]]) {
     if (typeof value !== "string" || !value.trim()) continue;
-    const line = document.createElement(tag);
-    line.textContent = value;
-    copy.append(line);
+    copy.append(captionLine(tag, value));
   }
-  if (!copy.childElementCount) copy.textContent = params.query;
+  if (!copy.childElementCount && !detailed) copy.textContent = params.query;
   element.append(tile);
-  if (!hero) element.append(copy);
+  if (!hero && (!detailed || copy.childElementCount)) element.append(copy);
   if (preview) {
     tile.classList.add("pending");
     if (hero) tile.append(copy);
-  } else if (request) search(params);
-  else tile.textContent = "已达本条配图上限";
+  } else search(params);
   return {element, destroy};
 }

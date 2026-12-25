@@ -185,7 +185,7 @@ module.exports = async function testVisual(page) {
     if (/url|@import|:host|position: fixed|41px/.test(css) || !css.includes("line-height") || !css.includes("box-shadow")) throw Error(css);
     if (getComputedStyle(safe).position !== "static" || getComputedStyle(safe).backgroundImage !== "none" ||
         getComputedStyle(safe).gap !== "12px" || getComputedStyle(safe).color !== "rgb(1, 2, 3)") throw Error("mounted style");
-    if (getComputedStyle(document.body).backgroundColor !== "rgb(252, 252, 252)") throw Error("paper color");
+    if (getComputedStyle(document.body).backgroundColor !== "rgb(255, 255, 255)") throw Error("paper color");
     await new Promise(resolve=>requestAnimationFrame(resolve));
     fixture.remove();
     const isolated = await validateApp(app.example.replace("<head>",'<head><style>/* local */ @media(max-width:600px){button{color:red;background-image:url(https://test.invalid)}} </style>')
@@ -221,7 +221,7 @@ module.exports = async function testVisual(page) {
   const cut = parts[1].indexOf("<button>") + 4;
   const headCut = parts[1].indexOf("min-height");
   await send(parts[1].slice(0,headCut));
-  await page.getByText(/表单测试 · 正在生成样式/).waitFor();
+  await page.locator(".app-card .component-status.is-busy").filter({hasText:/表单测试 · 正在生成样式/}).waitFor();
   await send(parts[1].slice(headCut,cut));
   await page.waitForSelector(".svg-stage img");
   assert.equal(await page.locator(".layout-card progress").count(),2);
@@ -237,18 +237,20 @@ module.exports = async function testVisual(page) {
         && style.borderRadius===theme["--radius"] && style.color===expected.style.color;
     },theme));
     for (const layer of [page.locator(".app-card"),page.locator(".app-card iframe"),frame.locator("html"),frame.locator("body")]) {
-      assert.deepEqual(await layer.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).backgroundImage]),["rgb(252, 252, 252)","none"]);
+      assert.deepEqual(await layer.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).backgroundImage]),["rgb(255, 255, 255)","none"]);
     }
     assert.equal(await frame.locator(".flex").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 255, 255)");
   };
   await preview.locator("input").waitFor();
   const activity = page.locator(".app-card > [role=status]");
   assert.ok(await activity.isVisible());
-  assert.match(await activity.innerText(), /暂不可操作/);
-  await activity.locator("span:last-child").waitFor();
-  assert.match(await activity.innerText(), /\d+ 秒/);
-  const reducedMotion = await page.evaluate(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
-  assert.equal(await activity.evaluate(el=>getComputedStyle(el,"::after").animationName), reducedMotion ? "none" : "component-sweep");
+  assert.match(await activity.textContent(), /暂不可操作/);
+  assert.equal(await activity.locator("span").count(),1);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await activity.evaluate(el=>getComputedStyle(el).animationName),"none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  assert.equal(await activity.evaluate(el=>getComputedStyle(el).animationName),"component-pulse");
+  await page.emulateMedia({reducedMotion:null});
   await checkCanvas(preview);
   assert.equal(await preview.locator("button").count(),0);
   assert.ok(await page.locator("iframe").evaluate(el=>el.inert));
@@ -339,7 +341,8 @@ module.exports = async function testVisual(page) {
   await page.locator(".session-open").first().click();
   await frame.locator("output").waitFor();
   assert.equal(await page.locator(".app-card button").count(),0);
-  assert.equal(await page.locator(".app-card > div").isVisible(),false);
+  // The frame can paint before its ready message clears the host loading state.
+  await page.locator(".app-card > div").waitFor({state:"hidden"});
   assert.equal(await frame.locator("output").innerText(),"10");
   // First interaction in a saved app changes the result height.
   await frame.locator("button").evaluate(button=>{
@@ -420,7 +423,9 @@ module.exports = async function testVisual(page) {
   for (const width of [680,340,260]) {
     await page.evaluate(w=>testCard.element.style.width=w+"px",width);
     await page.waitForFunction(w=>document.querySelector("iframe").clientWidth===w,width);
-    const layout = await demo.locator("main").evaluate(main=>{
+    // The sandbox may receive its viewport resize after the outer frame.
+    const layout = await demo.locator("main").evaluate(async main=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const [first, second, reset] = main.querySelectorAll("button");
       return [first.offsetTop===second.offsetTop,first.offsetWidth===second.offsetWidth,
         reset.offsetWidth<main.clientWidth/2, main.scrollWidth<=main.clientWidth];

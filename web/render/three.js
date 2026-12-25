@@ -1,4 +1,4 @@
-import { catalog } from "./catalog.js";
+import { catalog, seriesColors } from "./catalog.js";
 import { asList, keyword, numeric, readData, previewData } from "./normalize.js";
 import { createAppFrame } from "../app-frame/frame.js";
 
@@ -15,7 +15,7 @@ export function parseScene(source) {
     if (!Array.isArray(v) || v.length !== 3 || !v.every(n => Number.isFinite(n) && n >= min && n <= 100)) throw Error();
     return v;
   }
-  return {title, objects:objects.map(({shape,color="#3566ae",position=[0,0,0],scale=[1,1,1],rotation=[0,0,0]})=>{
+  return {title, objects:objects.map(({shape,color=seriesColors[0],position=[0,0,0],scale=[1,1,1],rotation=[0,0,0]})=>{
     shape = keyword(shape);
     if (typeof color === "string") color = color.trim().replace(/^#([\da-f])([\da-f])([\da-f])$/i,"#$1$1$2$2$3$3");
     if (Number.isFinite(numeric(scale))) scale = [scale,scale,scale];
@@ -39,16 +39,28 @@ function drawScene({title,objects}) {
     addEventListener("scene", e=>describe(e.detail));
     return;
   }
-  const renderer = new THREE.WebGLRenderer({canvas,context,antialias:true});
+  const renderer = new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));
-  renderer.setClearColor(0xf5f6f8);
+  renderer.setClearColor(0x000000,0);
+  canvas.style.background = "radial-gradient(ellipse at 40% 24%,#ffffff,#f0f1f4)";
+  canvas.style.border = "1px solid rgba(13,13,13,0.08)";
+  canvas.style.borderRadius = "12px";
+  canvas.style.marginBlock = "10px 14px";
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40,1,0.001,10000);
   const group = new THREE.Group();
-  scene.add(group,new THREE.HemisphereLight(0xffffff,0xc9d3e0,1.8));
-  const key = new THREE.DirectionalLight(0xffffff,2.6);
-  key.position.set(4,6,5);
-  scene.add(key);
+  const key = new THREE.DirectionalLight(0xfff8ee,2.8);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024,1024);
+  const rim = new THREE.DirectionalLight(0xc5dfff,2);
+  rim.position.set(3,3,-5);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+    new THREE.ShadowMaterial({color:0x171717,opacity:.14,depthWrite:false}));
+  floor.rotation.x = -Math.PI/2;
+  floor.receiveShadow = true;
+  scene.add(group,key,rim,floor,new THREE.HemisphereLight(0xffffff,0xb7cae7,1.35));
   const shapes = {
     box:new THREE.BoxGeometry(1.5,1.5,1.5), sphere:new THREE.SphereGeometry(.85,40,24),
     cone:new THREE.ConeGeometry(.85,1.8,48), cylinder:new THREE.CylinderGeometry(.75,.75,1.7,48),
@@ -65,7 +77,8 @@ function drawScene({title,objects}) {
     data.objects.forEach((item,i) => {
       let mesh = group.children[i];
       if (!mesh) {
-        mesh = new THREE.Mesh(shapes[item.shape],new THREE.MeshStandardMaterial({roughness:.58}));
+        mesh = new THREE.Mesh(shapes[item.shape],new THREE.MeshStandardMaterial({roughness:.39,metalness:.06}));
+        mesh.castShadow = true;
         group.add(mesh);
       }
       mesh.geometry = shapes[item.shape];
@@ -78,6 +91,14 @@ function drawScene({title,objects}) {
     const bounds = new THREE.Box3().setFromObject(group);
     group.position.sub(bounds.getCenter(new THREE.Vector3()));
     radius = bounds.getBoundingSphere(new THREE.Sphere()).radius;
+    floor.position.y = bounds.min.y + group.position.y - .002*radius;
+    floor.scale.setScalar(6*radius);
+    key.position.set(-3,7,4).setLength(4*radius);
+    const extent = radius*1.6;
+    Object.assign(key.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:radius,far:7*radius});
+    key.shadow.camera.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.autoUpdate = false;
   }
   sync({title,objects});
   addEventListener("scene", e=>{ sync(e.detail); paint(); });
@@ -156,10 +177,12 @@ export function createThree(resize) {
       signature = data;
       app.setScene(scene,partial);
       if (!start) return;
-      const source = '<html data-libs="three"><body><strong></strong><main>' +
+      const source = '<html data-libs="three"><body><strong class="ui-title"></strong><main>' +
         '<canvas style="display:block;width:100%;height:350px;touch-action:none;cursor:grab" aria-label="拖动旋转三维场景"></canvas>' +
-        '<div class="ui-row"><span>拖动旋转</span><label>缩放 <input type="range" min="0.5" max="2.5" step="0.05" value="1"></label>' +
-        '<button>复位</button><button>正视</button><button>侧视</button><button>俯视</button></div></main><script>(' + drawScene.toString() + ')(' + data + ')</script></body></html>';
+        '<div class="ui-row"><div class="ui-row" style="flex:1 1 230px;justify-content:space-between"><small>拖动旋转</small>' +
+        '<label class="ui-row">缩放 <input type="range" min="0.5" max="2.5" step="0.05" value="1"></label></div>' +
+        '<div class="ui-grid" style="flex:1 1 260px;grid-template-columns:repeat(4,1fr);gap:6px">' +
+        '<button>复位</button><button>正视</button><button>侧视</button><button>俯视</button></div></div></main><script>(' + drawScene.toString() + ')(' + data + ')</script></body></html>';
       // Only our fixed viewer runs here. Model data passes parseScene first.
       return app.update({...block,phase:"final",source});
     } catch {

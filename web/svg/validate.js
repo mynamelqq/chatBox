@@ -3,7 +3,7 @@ export const MAX_SOURCE = 160_000;
 
 const elements = new Map(Object.entries({
   svg: "viewBox width height xmlns preserveAspectRatio",
-  title: "", desc: "", g: "", defs: "",
+  title: "", desc: "", g: "", defs: "", use: "x y",
   rect: "x y width height rx ry", circle: "cx cy r", ellipse: "cx cy rx ry",
   path: "d", line: "x1 y1 x2 y2", polygon: "points", polyline: "points",
   text: "x y dx dy", tspan: "x y dx dy",
@@ -11,10 +11,12 @@ const elements = new Map(Object.entries({
   linearGradient: "x1 y1 x2 y2 gradientUnits", radialGradient: "cx cy fx fy r gradientUnits",
   stop: "offset stop-color stop-opacity",
 }).map(([tag, attrs]) => [tag, new Set(attrs.split(" "))]));
-const common = new Set(("id fill stroke color fill-opacity stroke-opacity opacity stroke-width " +
+const common = new Set(("id fill stroke color fill-opacity stroke-opacity opacity stroke-width visibility display " +
   "stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset fill-rule transform " +
   "font-family font-size font-weight font-style text-anchor dominant-baseline letter-spacing").split(" "));
 const enums = {
+  visibility: ["visible", "hidden", "collapse"],
+  display: ["none", "inline", "block"],
   "stroke-linecap": ["round", "butt", "square"],
   "stroke-linejoin": ["round", "miter", "bevel"],
   "fill-rule": ["evenodd", "nonzero"],
@@ -71,7 +73,9 @@ function validValue(name, value) {
       const parts = numbers(value);
       return parts.length === 4 && parts.every(numeric) && +parts[2] > 0 && +parts[3] > 0;
     }
-    case "fill": case "stroke": case "color": case "stop-color": return paint.test(value);
+    case "fill": case "stroke":
+      return value === "context-fill" || value === "context-stroke" || paint.test(value);
+    case "color": case "stop-color": return paint.test(value);
     case "font-family": return /^[\p{L}\d ,'"_-]{1,256}$/u.test(value);
     case "font-weight": return /^(normal|bold|lighter|bolder|[1-9]00)$/.test(value);
     case "d": return /^[Mm][MmLlHhVvCcSsQqTtAaZz\d.,+\seE-]+$/.test(value);
@@ -84,11 +88,25 @@ function validValue(name, value) {
   }
 }
 
+// SVG text has no Markdown renderer. Only convert short, unambiguous inline
+// expressions to plain text. Leave unsupported notation intact.
+const symbols = new Map(Object.entries({
+  times:"×", cdot:"·", div:"÷", pm:"±", le:"≤", leq:"≤", ge:"≥", geq:"≥",
+  neq:"≠", approx:"≈", to:"→", rightarrow:"→", leftarrow:"←", pi:"π", infty:"∞",
+}));
+function labelText(text) {
+  return text.replace(/\\\(([^()\n]{1,120})\\\)/g, (original, expression) => {
+    const plain = expression.replace(/\^(?:\{\\circ\}|\\circ\b)/g, "°")
+      .replace(/\\([a-zA-Z]+)/g, (token, key) => symbols.get(key) ?? token);
+    return /[\\{}^_]/.test(plain) ? original : plain;
+  });
+}
+
 // Only serialize a new, detached SVG with explicitly permitted attributes.
 // No DOM nodes from the parsed document are inserted into the chat page.
 // Only opted-in diagram nodes receive defaults. Work on sanitized SVG elements.
 function styleNode(group, kind) {
-  const colors = new Map([["neutral","#64748b"],["normal","#3b82f6"],["focus","#0d9488"],["warn","#d97706"]]);
+  const colors = new Map([["neutral","#697c97"],["normal","#4269df"],["focus","#0d9488"],["warn","#dc7729"]]);
   const region = kind === "region";
   if (!region && !colors.has(kind)) return;
   const labels = [...group.children].filter(el=>el.localName === "text");
@@ -106,6 +124,8 @@ function styleNode(group, kind) {
   preset(rect,"height",region ? 120 : labels.length === 1 ? 38 : 20 + 16*labels.length);
   if (!rect.hasAttribute("ry")) preset(rect,"rx",region ? 12 : 7);
   const ink = rect.closest("[stroke]")?.getAttribute("stroke") || (region ? "#94a3b8" : colors.get(kind));
+  const themed = !rect.closest("[stroke],[fill]") && !region;
+  if (themed && kind !== "focus" && !rect.closest("[stroke-opacity]")) preset(rect,"stroke-opacity",0.54);
   if (region) {
     if (!rect.closest("[stroke]")) preset(rect,"stroke-opacity",0.65);
     if (!rect.closest("[stroke-dasharray]")) preset(rect,"stroke-dasharray","6 4");
@@ -120,6 +140,10 @@ function styleNode(group, kind) {
   const center = (pos,size) => Number(rect.getAttribute(pos)) + Number(rect.getAttribute(size))/2;
   const x = center("x","width"), y = region ? Number(rect.getAttribute("y")) + 18 : center("y","height");
   labels.forEach((el,i)=>{
+    if (themed && !el.closest("[fill],[color]")) {
+      const text = {normal:"#254797",focus:"#05665c",warn:"#914609",neutral:"#324560"};
+      preset(el,"fill",i ? "#35475f" : text[kind]);
+    }
     if (!el.closest("[font-size]")) {
       const base = i ? 11 : 13;
       const needed = textWidth(el, base);
@@ -146,7 +170,7 @@ export function validateSvg(source, { inline = false } = {}) {
   check(!/<!(?!--)|<\?/.test(source), "图解不允许文档声明或处理指令");
   // Normalize accidental fence-name closing tag and escape bare ampersands.
   const xml = source
-    .replace(/<\/svg-render>\s*$/i, "</svg>")
+    .replace(/<\/svg-render>?\s*$/i, "</svg>")
     .replace(/&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[\da-fA-F]+);)/g, "&amp;");
   const parsed = new DOMParser().parseFromString(xml, "application/xml");
   const root = parsed.documentElement;
@@ -157,12 +181,17 @@ export function validateSvg(source, { inline = false } = {}) {
   const ids = new Map();
   const references = [];
   let count = 0;
-  function visit(node, output, depth, inMarker) {
+  let copyBudget = MAX_SOURCE;
+  function visit(node, output, depth, inMarker, copying = false) {
     const tag = node.nodeName;
     const allowed = elements.get(tag);
     check(allowed && node.namespaceURI === root.namespaceURI && (depth === 0 || tag !== "svg"),
       "图解不支持该元素或命名空间：" + tag.slice(0, 40));
     check(depth < 32 && ++count <= 1500 && node.attributes.length <= 40, "图解层级、元素或属性过多");
+    // Expand local geometry into a fresh group. Never emit use/href, fetch a
+    // resource, or recursively expand another reference from the copied shape.
+    const reuse = tag === "use";
+    if (reuse) check(!copying && !inMarker && !node.hasChildNodes(), "不支持嵌套图元引用");
     // A non-painted placeholder can have an unfinished numeric coordinate.
     // Still validate every other attribute, namespace and child before omitting it.
     const invisible = ["circle", "ellipse", "rect", "line"].includes(tag) &&
@@ -177,6 +206,8 @@ export function validateSvg(source, { inline = false } = {}) {
       }
     }
     for (const [name, raw] of presentation(node)) {
+      if (reuse && (name === "href" || name === "xlink:href")) continue;
+      if (copying && name === "id") continue;
       if (inline && name === "hidden") continue;
       const value = raw.replace(/^url\(\s*(['"]?)(#[a-zA-Z_][\w.-]{0,63})\1\s*\)$/, "url($2)");
       const marker = (name === "marker-end" || name === "marker-start") &&
@@ -199,6 +230,26 @@ export function validateSvg(source, { inline = false } = {}) {
       }
       if (name !== "xmlns") output.setAttribute(name, value);
     }
+    if (reuse) {
+      const link = node.getAttribute("href") ?? node.getAttribute("xlink:href");
+      check(/^#[a-zA-Z_][\w.-]{0,63}$/.test(link), "只允许图内引用");
+      const shape = parsed.getElementById(link.slice(1));
+      check(shape && /^(g|rect|circle|ellipse|line|path|polygon|polyline|text)$/.test(shape.nodeName),
+        "图元引用缺失或类型错误");
+      const x = output.getAttribute("x") ?? "0", y = output.getAttribute("y") ?? "0";
+      check(numeric(x) && numeric(y));
+      output.removeAttribute("x");
+      output.removeAttribute("y");
+      if (+x || +y) output.setAttribute("transform",
+        ((output.getAttribute("transform") || "") + " translate(" + x + " " + y + ")").trim());
+      const copy = doc.createElementNS(NS, shape.nodeName);
+      if (visit(shape, copy, depth+1, false, true) !== false) {
+        copyBudget -= new XMLSerializer().serializeToString(copy).length;
+        check(copyBudget >= 0, "图元引用展开过大");
+        output.append(copy);
+      }
+      return;
+    }
     if (skip) return false;
     if (!inMarker && (tag === "path" || tag === "line" || tag === "polyline") &&
         (output.hasAttribute("stroke") || node.closest("[stroke]"))) {
@@ -214,14 +265,14 @@ export function validateSvg(source, { inline = false } = {}) {
     for (const child of node.childNodes) {
       if (child.nodeType === Node.COMMENT_NODE) continue;
       if (child.nodeType === Node.TEXT_NODE) {
-        if (["title", "desc", "text", "tspan"].includes(tag)) output.append(child.data);
+        if (["title", "desc", "text", "tspan"].includes(tag)) output.append(inline ? child.data : labelText(child.data));
         else check(!child.data.trim());
         continue;
       }
       check(child.nodeType === Node.ELEMENT_NODE && elements.has(child.nodeName),
         "图解不支持元素 " + child.nodeName.slice(0, 40));
-      const copy = doc.createElementNS(NS, child.nodeName);
-      if (visit(child, copy, depth + 1, inMarker || tag === "marker") !== false) output.append(copy);
+      const copy = doc.createElementNS(NS, child.nodeName === "use" ? "g" : child.nodeName);
+      if (visit(child, copy, depth + 1, inMarker || tag === "marker", copying) !== false) output.append(copy);
     }
     if (tag === "g" && !inMarker && node.hasAttribute("data-node")) styleNode(output,node.getAttribute("data-node"));
   }

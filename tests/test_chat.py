@@ -63,13 +63,15 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
         prompt = s.visual_instructions(catalog)
         for kind, fence in catalog["fences"].items():
-            if kind != "three":
+            if kind == "three":
+                self.assertNotIn(fence, s.BASE_PROMPT)
+            else:
                 self.assertIn(fence, s.BASE_PROMPT)
         self.assertIn("three-render", s.REPAIR_PROMPTS["three"])
         # Include image search instructions in each mode's prompt budget.
         with patch.dict(os.environ, PEXELS_API_KEY="stock-test", SERPER_API_KEY="web-test"):
             enabled, _ = s.load_contracts()
-        for mode, limit in {"compact": 5600, "full": 8300, "specialized": 7700}.items():
+        for mode, limit in {"compact": 7000, "full": 9700, "specialized": 8800}.items():
             self.assertTrue(s.CHAT_CONTRACTS[mode].startswith(s.RESPONSE_GUIDE))
             self.assertIn(s.build_visual_contract(catalog, mode), s.CHAT_CONTRACTS[mode])
             self.assertIn(s.SVG_DESIGN, s.CHAT_CONTRACTS[mode])
@@ -81,7 +83,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(name, s.CHAT_CONTRACTS[mode])
         for value in [*catalog["fences"].values(), *catalog["html"]["attributes"].values(),
                       *catalog["app"]["libs"], *catalog["app"]["theme"], *catalog["app"]["utilities"],
-                      catalog["html"]["example"], catalog["app"]["example"]]:
+                      *catalog["chart"]["types"], *catalog["three"]["shapes"]]:
             self.assertIn(value, prompt)
         self.assertEqual(prompt.count(s.SVG_INSTRUCTIONS), 1)
         del catalog["app"]["libs"]["echarts"]
@@ -103,7 +105,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(json.loads(req.content), {"q": "Christmas gift box", "num": 5})
             return httpx.Response(200, json={"images": [
                 {"thumbnailUrl": "javascript:bad", "link": "https://example.com"},
-                {"thumbnailUrl": "https://example.com/a", "link": "https://example.com/gift"}]})
+                {"thumbnailUrl": "https://example.com/a", "imageUrl": "https://example.com/full", "link": "https://example.com/gift"},
+                {"thumbnailUrl": "https://example.com/b", "imageUrl": "javascript:bad", "link": "https://example.com/other"}]})
 
         path = "/api/images/search"
         body = {"query": "Christmas gift box", "count": 5, "type": "stock"}
@@ -111,42 +114,191 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             with patch.dict(os.environ, PEXELS_API_KEY="photo-key", SERPER_API_KEY=""), \
                     patch.object(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(upstream))):
                 self.assertIn("stock", self.app.load_prompts()[0])
-                self.assertNotIn("web 用于", self.app.load_prompts()[0])
+                self.assertNotIn("web=", self.app.load_prompts()[0])
+                self.assertNotIn("screenshot", self.app.load_prompts()[0])
                 for _ in range(2):
                     res = await api.post(path, json=body)
                     self.assertEqual(res.json()["images"][0]["credit"], "Pexels · Alice")
                 body["type"] = "web"
                 self.assertEqual((await api.post(path, json=body)).status_code, 503)
                 os.environ["SERPER_API_KEY"] = "web-key"
-                self.assertIn("web 用于", self.app.load_prompts()[0])
+                self.assertIn("web=", self.app.load_prompts()[0])
+                for prompt in self.app.load_contracts()[0].values():
+                    self.assertIn("screenshot", prompt)
+                    self.assertIn('```image-render\n', prompt)
+                    self.assertNotIn("EACH deep-dive subsection", prompt)
+                    self.assertNotIn("绿植", prompt)
+                    self.assertIn("![](url)", prompt)
+                    self.assertNotIn("DevTools", prompt)
+                    self.assertNotIn("Chrome", prompt)
                 res = await api.post(path, json=body)
-                self.assertEqual([r["credit"] for r in res.json()["images"]], ["example.com"])
-                for invalid in ({"type": "unknown"}, {"count": 11}, {"query": "  "}):
+                first, other = res.json()["images"]
+                self.assertEqual(first["credit"], "example.com")
+                self.assertEqual(first["original"], "https://example.com/full")
+                self.assertNotIn("original", other)
+                self.app.validate_gallery({"items": [dict(body, query=str(i), count=12) for i in range(20)]})
+                with self.assertRaises(ValueError):
+                    self.app.validate_gallery({"items": []})
+                for invalid in ({"type": "unknown"}, {"count": 0}, {"query": "  "}):
                     self.assertEqual((await api.post(path, json=body | invalid)).status_code, 422)
                 self.assertEqual(len(self.requests), 2)
 
     def test_general_visual_policy(self):
         s = self.app
+        catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
         for prompt in s.CHAT_CONTRACTS.values():
-            self.assertIn("用户要求纯文字、字符画、源码或指定格式时按要求输出", prompt)
-            self.assertIn("禁止用ASCII字符画", prompt)
-            self.assertIn("分步演示或自定义交互用 app-render", prompt)
-            self.assertIn("桌面端", prompt)
-            self.assertIn("初态作为第1步的背景", prompt)
+            self.assertIn("multiple actual render blocks", prompt)
+            self.assertEqual(prompt.count(s.DIAGRAM_GUIDE), 1)
+            self.assertIn("each distinct mechanism", s.DIAGRAM_GUIDE)
+            self.assertIn("Use exact fence names", prompt)
+            self.assertIn('data-ui="tree" on a div containing nested ul/li', prompt)
+            self.assertIn('data-ui="facts" on a dl with dt/dd', prompt)
+            self.assertNotRegex(prompt, "[├└│─]")
             self.assertTrue(prompt.endswith(s.RESPONSE_CHECK))
-            self.assertIn("正文须独立讲清", prompt)
-            for topic in ("时序图", "TCP", "JVM", "面试"):
+            self.assertIn("No ASCII art, Unicode trees or text diagrams", prompt)
+            self.assertIn("No text, plaintext or unlabeled fences for explanations", prompt)
+            self.assertIn("runnable code or exact output", prompt)
+            self.assertIn("Group related commands", prompt)
+            self.assertEqual(prompt.count(s.INTERACTION_GUIDE), 1)
+            self.assertIn("does not illustrate a mechanism", prompt)
+            self.assertNotIn('data-ui="comparison"', prompt)
+            self.assertNotIn("HTML并排对照", prompt)
+            self.assertNotIn("并排卡片", prompt)
+            self.assertIn("candlestick", prompt)
+            self.assertIn("respect text-only", prompt.lower())
+            self.assertIn(catalog["fences"]["app"], prompt)
+            self.assertIn("680px and narrow screens", prompt)
+            self.assertIn("step 1=initial", prompt)
+            self.assertEqual(prompt.count(s.EDITORIAL_GUIDE), 1)
+            self.assertIn("## for distinct main questions", prompt)
+            self.assertIn("### only for subtopics", prompt)
+            self.assertIn("tables to compare shared criteria", prompt)
+            self.assertEqual(prompt.count(s.RESPONSE_CHECK), 1)
+            self.assertLess(prompt.index("Component reference"), prompt.index(s.EDITORIAL_GUIDE))
+            self.assertLess(prompt.index(s.EDITORIAL_GUIDE), prompt.index(s.INTERACTION_GUIDE))
+            for topic in ("时序图", "TCP", "JVM", "面试", "DevTools", "Chrome", "pinout", "motherboard"):
                 self.assertNotIn(topic, prompt)
         for prompt in s.REPAIR_PROMPTS.values():
             self.assertNotIn(s.ANSWER_GUIDE, prompt)
-            self.assertNotIn(s.VISUAL_GUIDE, prompt)
+            self.assertNotIn(s.EDITORIAL_GUIDE, prompt)
             self.assertNotIn(s.RESPONSE_CHECK, prompt)
-        catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
         del catalog["fences"]["app"]
+        del catalog["app"]
         for mode in s.CHAT_CONTRACTS:
             prompt = s.conversation_prompt(catalog, mode)
             self.assertNotIn("app-render", prompt)
-            self.assertIn("改用分阶段静态图解", prompt)
+            self.assertNotIn(s.INTERACTION_GUIDE, prompt)
+            self.assertIn("staged static diagrams", prompt)
+
+    def test_prompt_capabilities_and_template_regressions(self):
+        s = self.app
+        catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
+        for stock, web in (("", ""), ("key", ""), ("", "key"), ("key", "key")):
+            with self.subTest(stock=bool(stock), web=bool(web)), patch.dict(
+                os.environ, PEXELS_API_KEY=stock, SERPER_API_KEY=web
+            ):
+                modes, repairs = s.load_contracts()
+                self.assertEqual("image" in repairs, bool(stock or web))
+                for mode, prompt in modes.items():
+                    self.assertEqual("stock=" in prompt, bool(stock))
+                    self.assertEqual("web=" in prompt, bool(web))
+                    self.assertEqual("screenshot" in prompt, bool(web))
+                    self.assertEqual(prompt.count("```image-render\n"), int(bool(web)))
+                    self.assertNotIn("Reserve searches", prompt)
+                    self.assertNotIn("unique searches/answer", prompt)
+                    self.assertNotIn("1–6 items", prompt)
+                    for forced in ("separate `image-render` row", "regroup earlier photos", "each main option its own item",
+                                   "Use single for detail", "checkable lists with live progress"):
+                        self.assertNotIn(forced, prompt)
+                    if web:
+                        self.assertLess(prompt.index(s.build_visual_contract(catalog, mode)), prompt.index("```image-render\n"))
+                        example = json.loads(prompt.split("```image-render\n")[1].split("\n```")[0])
+                        s.validate_gallery(example)
+                        self.assertNotIn("layout", example)
+                        self.assertEqual(example["items"][0]["type"], "web")
+                        self.assertIn("description", example["items"][0])
+                        self.assertIn("abstract relationships", prompt)
+                        self.assertNotIn("motherboard", prompt.lower())
+                    self.assertEqual("Never claim to have seen results" in prompt, bool(stock or web))
+                    for forced in ("include BOTH", "live 0/N", "layout=list", "per English query",
+                                   "Treat a bare topic as", "give each core mechanism a subsection"):
+                        self.assertNotIn(forced, prompt)
+        is_file = Path.is_file
+        with patch.object(Path, "is_file", lambda path: path.name != "acorn.js" and is_file(path)):
+            modes, repairs = s.load_contracts()
+        self.assertNotIn("app", repairs)
+        for prompt in modes.values():
+            self.assertNotIn("app-render", prompt)
+            self.assertNotIn(s.INTERACTION_GUIDE, prompt)
+            self.assertIn(s.RESPONSE_CHECK, prompt)
+
+    def test_fallback_keeps_answer_policy_without_unavailable_components(self):
+        s = self.app
+        with patch.object(Path, "read_text", side_effect=OSError("missing catalog")), \
+                self.assertLogs(s.logger, level="WARNING"):
+            modes, repairs = s.load_contracts()
+        self.assertEqual(repairs, {})
+        prompt = modes["compact"]
+        self.assertIn(s.RESPONSE_GUIDE, prompt)
+        self.assertIn(s.SVG_INSTRUCTIONS, prompt)
+        self.assertIn(s.RESPONSE_CHECK, prompt)
+        for unavailable in (s.INTERACTION_GUIDE, "image-render", "app-render", "three-render", "html-render"):
+            self.assertNotIn(unavailable, prompt)
+
+    def test_layout_choices_are_not_worked_examples(self):
+        s = self.app
+        catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
+        with patch.dict(os.environ, PEXELS_API_KEY="stock-test", SERPER_API_KEY="web-test"):
+            modes, repairs = s.load_contracts()
+        self.assertEqual(set(repairs), set(catalog["fences"]))
+        for name, prompt in {**modes, **repairs}.items():
+            with self.subTest(name=name):
+                # Syntax only. Never seed a subject, a drawing or a filled-in layout.
+                self.assertEqual(s.component_counts(prompt), {"image": 1, "svg": 1} if name in modes else {})
+                if name in modes:
+                    svg = prompt.split("```svg-render\n")[1].split("\n```")[0]
+                    self.assertEqual(svg, '<svg viewBox="0 0 640 H"><title>…</title>…</svg>')
+                    self.assertIn("including after the overview", prompt)
+                    self.assertIn("skip the duplicate", prompt)
+                    schema = json.loads(prompt.split("```image-render\n")[1].split("\n```")[0])
+                    for field in ("query", "title", "description"):
+                        self.assertRegex(schema["items"][0][field], r"^<[^<>]+>$")
+                for template in (catalog["html"]["example"], catalog["app"]["example"],
+                                 '<section', 'data-ui="comparison"', 'comparison>section',
+                                 'main.ui-panel.ui-stack', '月销量', '圆锥与球', '每人30元',
+                                 '"layout":"list"', '通常3–5节', '优先水平', '0 0 520 260', '0 0 340 270'):
+                    self.assertNotIn(template, prompt)
+                if name in modes:
+                    self.assertIn("top-to-bottom", prompt)
+                    self.assertIn("Layout follows subject", prompt)
+                    self.assertIn("Match composition/color", prompt)
+                else:
+                    self.assertIn("preserving the original layout", prompt)
+                    self.assertNotIn(s.SVG_DIRECTION, prompt)
+                if name in modes or name == "image":
+                    for layout in ("single", "list", "row", "grid", "hero", "masonry", "carousel"):
+                        self.assertIn(layout, prompt)
+        self.assertIn("No script/", repairs["svg"])
+        self.assertIn("No inline events", repairs["app"])
+        self.assertIn("objects", repairs["three"])
+
+    def test_answer_depth_is_independent_of_visual_mode(self):
+        s = self.app
+        for mode, prompt in s.CHAT_CONTRACTS.items():
+            with self.subTest(mode=mode):
+                self.assertIn("Even a short topic", prompt)
+                self.assertIn("requested language, scope and format", prompt)
+                self.assertIn("explicit output constraint", prompt)
+                self.assertIn("concrete examples", prompt)
+                self.assertIn("important limits and what to do next", prompt)
+                self.assertIn("invented evidence", prompt)
+                self.assertIn("never assume prior globals", prompt)
+                self.assertNotIn("uiTimeline", prompt)
+                self.assertNotIn("发动机", prompt)
+                self.assertNotIn("redis", prompt.lower())
+                self.assertNotIn("明确小问题", prompt)
+                self.assertNotIn("MySQL", prompt)
+                self.assertNotIn("InnoDB", prompt)
 
     async def test_visual_modes(self):
         s = self.app
@@ -168,10 +320,53 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             await self.send("同一问题")
             prompt = json.loads(self.requests[-1].content)["messages"][0]["content"]
             self.assertEqual(prompt, s.CHAT_CONTRACTS[mode])
-            self.assertEqual("three-render" in prompt, mode == "specialized")
-            self.assertEqual("three" in prompt.lower(), mode == "specialized")
-            self.assertEqual("工具类 flex" in prompt, mode != "compact")
+            self.assertTrue(prompt.startswith("Write in natural Simplified Chinese"))
+            self.assertEqual(prompt.count("natural Simplified Chinese"), 1)
+            self.assertEqual("three-render" in prompt, mode != "compact")
+            self.assertEqual("three" in prompt.lower(), mode != "compact")
+            self.assertEqual("3D" in prompt, mode != "compact")
+            self.assertEqual("classes flex" in prompt, mode != "compact")
             self.assertEqual(s.SVG_CONTRACT in prompt, mode == "full")
+
+    def test_closed_component_counts(self):
+        example = "````markdown\n```svg-render\n<svg/>\n```\n````\n"
+        card = "~~~html-render\r\n<p>正文</p>\r\n~~~\r\n"
+        text = example + card * 2 + "```chart-render\n{}\n```\n"
+        partial = "```app-render\n<main>"
+        self.assertEqual(self.app.component_counts(text + partial), {"html":2, "chart":1})
+        repair = self.app.ComponentRepair(start=len(text), kind="app", reason="未闭合")
+        self.assertEqual(self.app.component_span(text + partial, repair)[2], "<main>")
+
+    def test_response_metrics_separate_prose_code_and_components(self):
+        code = "~~~text\nroot\n └── leaf\n~~~"
+        example = "````markdown\n```svg-render\n<svg/>\n```\n````"
+        diagram = "~~~svg-render\r\n<svg/>\r\n~~~"
+        partial = "```app-render\n<html>"
+        answer = "\n".join(["正文", code, example, diagram, partial])
+        self.assertEqual(self.app.response_metrics(answer), {
+            "component_fences":{"svg":1}, "tree_blocks":1, "text_blocks":1, "prose_chars":6,
+            "code_chars":len(code + example), "component_chars":len(diagram + partial)
+        })
+
+    def test_text_fences_distinct_from_commands_and_nested_examples(self):
+        answer = "\n".join([
+            "~~~\nplain\n~~~", "``` TXT\ntext\n```", "~~~PlainText\r\nvalue\r\n~~~",
+            "```bash\necho hello\n```", "````markdown\n```text\nexample\n```\n````",
+        ])
+        metrics = self.app.response_metrics(answer)
+        self.assertEqual(metrics["text_blocks"], 3)
+        self.assertEqual(metrics["tree_blocks"], 0)
+
+    def test_svg_alternate_close_preserves_following_blocks(self):
+        repair = self.app.ComponentRepair(start=0, kind="svg", reason="格式")
+        for closing in ("", "\r\n~~~"):
+            first = "~~~svg-render\r\n<svg>\r\n</svg-render>" + closing
+            text = first + "\r\n正文\r\n~~~app-render\r\n<main/>\r\n~~~"
+            self.assertEqual(self.app.component_counts(text), {"svg": 1, "app": 1})
+            _, stop, source = self.app.component_span(text, repair)
+            self.assertEqual(text[stop:].strip().splitlines()[0], "正文")
+            self.assertEqual(source.strip(), "<svg>\r\n</svg-render>")
+        self.assertEqual(self.app.component_counts("~~~app-render\n</svg-render>"), {})
 
     def test_visual_id_survives_repair(self):
         for kind, old, new in [
@@ -188,6 +383,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 prompt, repairs = self.app.load_prompts()
                 self.assertEqual(repairs, {})
                 self.assertIn(self.app.SVG_INSTRUCTIONS, prompt)
+                self.assertIn(self.app.SVG_DIRECTION, prompt)
                 self.assertNotIn("app-render", prompt)
 
     async def test_same_rendering_guidance_for_every_conversation(self):
@@ -199,10 +395,10 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 messages = json.loads(self.requests[-1].content)["messages"]
                 self.assertEqual(messages[0], {"role": "system", "content": s.BASE_PROMPT})
                 self.assertEqual(messages[-1]["content"], question)
-        self.assertIn("自主选择", s.BASE_PROMPT)
-        self.assertIn("回答深度", s.BASE_PROMPT)
-        self.assertIn("即使已有表格", s.BASE_PROMPT)
-        self.assertIn("纯文字", s.BASE_PROMPT)
+        self.assertIn("Begin with the answer", s.BASE_PROMPT)
+        self.assertIn("Write in natural Simplified Chinese", s.BASE_PROMPT)
+        self.assertIn("including labels and controls", s.BASE_PROMPT)
+        self.assertIn("text-only", s.BASE_PROMPT)
         self.assertIn("viewBox", s.BASE_PROMPT)
 
     async def test_component_repair(self):
@@ -385,7 +581,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("svg-render", instruction)
             self.assertEqual(instruction, self.app.BASE_PROMPT)
             instruction = self.app.REPAIR_PROMPTS["svg"]
-            for token in ('0 0 340 270', 'data-node="focus"', '*一句简短图注*'):
+            for token in ('viewBox', 'x y w h', 'data-node', 'neutral|normal|focus|warn', '*caption*'):
                 self.assertIn(token, instruction)
             self.assertNotIn("fill-opacity=", instruction)
             self.assertNotIn("font-size=", instruction)

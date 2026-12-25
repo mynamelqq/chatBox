@@ -1,4 +1,4 @@
-import { catalog } from "./catalog.js";
+import { catalog, seriesColors } from "./catalog.js";
 import { asList, keyword, numeric, readData, previewData } from "./normalize.js";
 import { createLoadingState } from "./loading.js";
 
@@ -44,18 +44,20 @@ function buildChart(raw, partial = false) {
         !["bar","line","heatmap"].includes(type)) groups.pop();
   }
   const option = {
-    animation:false, color:["#3566ae","#18765d","#c45b37","#8260b1","#b38528","#478da2"],
-    tooltip:{renderMode:"richText", confine:true}, aria:{enabled:true},
-    legend:{type:"scroll", bottom:0, show:groups.length > 1},
+    animation:false, color:seriesColors, textStyle:{color:"#171717",fontFamily:'-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif'},
+    tooltip:{renderMode:"richText", confine:true,backgroundColor:"#18181b",borderWidth:0,
+      textStyle:{color:"#ffffff",fontSize:13},padding:[8,12]}, aria:{enabled:true},
+    legend:{type:"scroll", bottom:0, show:groups.length > 1,itemGap:18,itemWidth:14,itemHeight:8,textStyle:{color:"#4b5563",fontSize:12}},
   };
   const single = () => check(groups.length === 1);
-  const grid = {top:32, bottom:46, left:12, right:16,containLabel:true};
-  const category = {type:"category", data:labels, axisLabel:{hideOverlap:true}};
-  const value = {type:"value", splitLine:{lineStyle:{color:"#ececf0"}}};
+  const grid = {top:28, bottom:44, left:12, right:16,containLabel:true};
+  const axisLabel = {hideOverlap:true,color:"#6b7280",fontSize:12,margin:10};
+  const category = {type:"category", data:labels, axisLabel,axisTick:{show:false},axisLine:{lineStyle:{color:"#e2e2e6"}}};
+  const value = {type:"value",axisLabel, splitLine:{lineStyle:{color:"#f0f0f2",type:"dashed"}}};
   if (type === "scatter") {
     option.series = groups.map(s => {
       check(s.data.every(a => tuple(a,2)));
-      return {...s,type};
+      return {...s,type,itemStyle:{opacity:.78,borderColor:"#fff",borderWidth:1}};
     });
     Object.assign(option,{grid,xAxis:value,yAxis:value});
   } else if (type === "sankey") {
@@ -79,16 +81,20 @@ function buildChart(raw, partial = false) {
       visited.add(i);
     }
     labels.forEach((_,i) => visit(i));
-    option.series = [{type,data:labels.map(name => ({name})),links, right:"20%", draggable:false}];
+    option.series = [{type,data:labels.map(name => ({name})),links, right:"20%", draggable:false,
+      lineStyle:{color:"gradient",opacity:.3},emphasis:{focus:"adjacency"}}];
   } else if (type === "gauge") {
     single();
     check(data.length === 1 && number(data[0]) && data[0] >= 0 && data[0] <= 100);
-    option.series = [{type,detail:{formatter:"{value}%"},data:[{name:groups[0].name,value:data[0]}]}];
+    option.series = [{type,detail:{formatter:"{value}%",color:"#0d0d0d",fontSize:26,fontWeight:600},
+      axisLine:{lineStyle:{width:14,color:[[1,"#ededf0"]]}},progress:{show:true,width:14,roundCap:true},
+      pointer:{width:4,length:"55%"},data:[{name:groups[0].name,value:data[0]}]}];
   } else if (type === "candlestick") {
     single();
     check((partial || data.length === labels.length) && data.every(a => tuple(a,4) &&
       a[2] <= Math.min(a[0],a[1]) && a[3] >= Math.max(a[0],a[1])));
-    Object.assign(option,{grid,xAxis:category,yAxis:{...value,scale:true},series:[{type,data}]});
+    Object.assign(option,{grid,xAxis:category,yAxis:{...value,scale:true},series:[{type,data,
+      itemStyle:{color:"#d9465f",color0:"#078578",borderColor:"#bd3452",borderColor0:"#06756b"}}]});
   } else {
     check(groups.every(s => (s.data.length === labels.length ||
       (partial && s.data.length < labels.length)) && s.data.every(number)));
@@ -101,26 +107,44 @@ function buildChart(raw, partial = false) {
       }
       value.name = [yTitle,unit].filter(Boolean).join(" / ");
       value.nameTextStyle = {align:"left"};
-      Object.assign(option,{grid,xAxis:category,yAxis:value,series:groups.map(s =>
-        ({type,...s,...(stacked ? {stack:"total"} : {})}))});
+      Object.assign(option,{grid,xAxis:category,yAxis:value,series:groups.map((s,i) => {
+        const color = seriesColors[i % seriesColors.length];
+        const series = {type,...s,...(stacked ? {stack:"total"} : {})};
+        if (type === "bar") {
+          series.barMaxWidth = 56;
+          series.itemStyle = {borderRadius:stacked ? 0 : 4,color:{type:"linear",x:0,y:0,x2:0,y2:1,
+            colorStops:[{offset:0,color:color+"c9"},{offset:1,color}]}};
+        } else {
+          series.lineStyle = {width:2.75};
+          series.symbolSize = 7;
+          if (groups.length === 1 && data.every(v=>v>=0)) {
+            series.areaStyle = {color:{type:"linear",x:0,y:0,x2:0,y2:1,
+              colorStops:[{offset:0,color:color+"40"},{offset:1,color:color+"03"}]}};
+          }
+        }
+        return series;
+      })});
       option.tooltip.trigger = "axis";
     } else if (type === "radar") {
       check(labels.length >= 3 && labels.length <= 24);
-      option.radar = {indicator:labels.map(name => ({name})),radius:"60%"};
-      option.series = [{type,data:groups.map(s => ({name:s.name,value:s.data}))}];
+      option.radar = {indicator:labels.map(name => ({name})),radius:"60%",
+        splitArea:{areaStyle:{color:["#f7f7f9","#ffffff"]}},splitLine:{lineStyle:{color:"#e5e5e8"}}};
+      option.series = [{type,areaStyle:{opacity:.16},data:groups.map(s => ({name:s.name,value:s.data}))}];
     } else if (type === "heatmap") {
       const points = groups.flatMap((s,y) => s.data.map((v,x) => [x,y,v]));
       const values = points.map(p => p[2]);
       Object.assign(option,{grid,xAxis:category,yAxis:{type:"category",data:groups.map(s => s.name)},
-        visualMap:{min:Math.min(...values),max:Math.max(...values),orient:"horizontal",bottom:0,left:"center"},
+        visualMap:{min:Math.min(...values),max:Math.max(...values),orient:"horizontal",bottom:0,left:"center",
+          inRange:{color:["#edf6ff","#96d9df","#419fbf","#3454bc","#222e78"]}},
         series:[{type,data:points}]});
       option.legend.show = false;
     } else {
       single();
       check(["pie","donut","treemap"].includes(type) && data.every(v => v >= 0));
       const parts = data.map((value,i) => ({name:labels[i],value}));
-      option.series = [type === "treemap" ? {type,data:parts,roam:false,nodeClick:false,breadcrumb:{show:false}} :
-        {type:"pie",data:parts,radius:[type === "donut" ? "42%" : 0,"68%"]}];
+      const itemStyle = {borderColor:"#ffffff",borderWidth:2,borderRadius:5};
+      option.series = [type === "treemap" ? {type,itemStyle,data:parts,roam:false,nodeClick:false,breadcrumb:{show:false}} :
+        {type:"pie",itemStyle,data:parts,radius:[type === "donut" ? "46%" : 0,"68%"]}];
     }
   }
   return {title,option,labels,groups};
@@ -181,8 +205,7 @@ export function createChart(resize) {
       }
       if (key !== signature) chart.setOption(parsed.option, true);
       signature = key;
-      if (partial) status.detail(parsed.groups.reduce((n,s)=>n+s.data.length,0) + " 个数据点");
-      else status.end();
+      if (!partial) status.end();
     } catch (error) {
       if (latest !== block || partial) return;
       dispose();

@@ -7,7 +7,7 @@ import { createLoadingState } from "../render/loading.js";
 // Keep defaults below app styles and utility classes in both preview and final frames.
 const theme = Object.entries(app?.theme ?? {}).map(([key, value]) => key + ":" + value).join(";");
 const baseStyles = `
-  html,body { background:#fcfcfc!important }
+  html,body { background:#ffffff!important }
   /* The conversation owns vertical scrolling. Never change the available
      width while a new preview is waiting for its measured height. */
   html { color-scheme:light; overflow-y:hidden!important; overflow-anchor:none }
@@ -18,20 +18,20 @@ const baseStyles = `
     :root { ${theme}; color:var(--foreground) }
     body {
       box-sizing:border-box; margin:0; padding:0; display:flow-root;
-      font:13px/1.5 system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+      font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
       overflow-wrap:anywhere;
     }
     h1,h2,h3,p { margin:0 }
-    h1 { font-size:17px }
-    h2 { font-size:15px }
-    h3 { font-size:14px }
+    h1 { font-size:17px; font-weight:650 }
+    h2 { font-size:15.5px; font-weight:600 }
+    h3 { font-size:14.5px; font-weight:600 }
     small { font-size:12px; color:var(--muted-foreground) }
     .ui-stack,.ui-grid,.ui-field { display:grid; grid-template-columns:minmax(0,1fr) }
     .ui-stack,.ui-grid,.ui-row { gap:var(--spacing) }
     .ui-row { display:flex; flex-wrap:wrap; align-items:center }
     .ui-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)) }
     .ui-field { gap:4px; min-width:0 }
-    .ui-title { font-size:15px; font-weight:600; line-height:1.4 }
+    .ui-title { font-size:15px; font-weight:600; line-height:1.4; color:#0d0d0d }
     .ui-caption { font-size:13px; color:var(--muted-foreground) }
     .ui-status { display:block; min-height:1.5em; font-variant-numeric:tabular-nums }
     .ui-header,.ui-actions { display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap }
@@ -57,30 +57,31 @@ const baseStyles = `
       .ui-steps > button:last-child { justify-self:stretch }
     }
     .ui-panel .ui-actions > button {
-      flex:1 1 124px; min-width:0; border-radius:18px; line-height:1.4;
+      flex:1 1 124px; min-width:0; border-radius:10px; line-height:1.4;
       white-space:normal; overflow-wrap:anywhere;
     }
     button.ui-reset {
       justify-self:center; align-self:center; margin-inline:auto; width:fit-content;
-      background:transparent; border-color:transparent; font-weight:400;
+      background:transparent; border-color:transparent; box-shadow:none; font-weight:400; color:var(--muted-foreground);
     }
+    button.ui-reset:enabled:hover { color:#0d0d0d; background:var(--muted); border-color:transparent }
     .ui-header { justify-content:space-between; padding-bottom:4px }
-    .ui-header > :is(b,strong):first-child { font-size:15px; line-height:1.4 }
+    .ui-header > :is(b,strong):first-child { font-size:15px; line-height:1.4; color:#0d0d0d }
     .ui-header > :is(output,span:last-child:not(:only-child)):not(:empty) {
-      font-size:12px; line-height:1.5; font-weight:600; padding:2px 10px;
-      border:1px solid #99f6e4; background:#ecfdf5; color:#0f766e;
+      font-size:12px; line-height:1.5; font-weight:500; padding:2px 10px;
+      border:1px solid #d1fae5; background:#ecfdf5; color:#0f7b3e;
       border-radius:999px; max-width:100%;
     }
     .ui-header > :is(output,span:last-child:not(:only-child))[data-state=off] {
-      border-color:#e2e8f0; background:#f1f5f9; color:#475569;
+      border-color:#e5e5e8; background:#f4f4f6; color:#4b5563;
     }
     .ui-header > :is(output,span:last-child:not(:only-child))[data-state=warn] {
       border-color:#fecaca; background:#fef2f2; color:#b91c1c;
     }
     .ui-panel > .ui-status:not(:empty) {
       margin:0; padding:10px 12px; border-radius:8px;
-      background:color-mix(in srgb,var(--muted) 60%,transparent);
-      font-size:13px; line-height:1.75; text-wrap:pretty;
+      background:#f7f7f9;
+      font-size:13.5px; line-height:1.65; text-wrap:pretty;
     }
     .ui-panel.ui-stack { gap:12px }
     .ui-panel > label:has(> input:is([type=checkbox],[type=radio])) {
@@ -93,32 +94,35 @@ const baseStyles = `
       .ui-panel > label:has(> input:is([type=checkbox],[type=radio])) { line-height:36px }
     }
     .ui-panel,.ui-result { padding:12px; border-radius:10px }
-    .ui-panel { background:white; border:1px solid #e5e5e7; border-radius:14px; padding:clamp(12px,2.5vw,18px) }
-    .ui-result { background:#f5f5f6; text-align:center }
+    .ui-panel { background:#ffffff; border:1px solid rgba(13,13,13,.09); border-radius:12px;
+      box-shadow:0 1px 2px rgba(13,13,13,.04); padding:clamp(14px,2.5vw,18px) }
+    .ui-result { background:#f7f7f9; text-align:center;
+      border:1px solid rgba(13,13,13,.06); color:#4b5563 }
     .ui-value { display:block; font-size:clamp(20px,4vw,26px); line-height:1.25;
       letter-spacing:-.025em; font-weight:650; font-variant-numeric:tabular-nums }
-    .ui-result > .ui-value { margin:4px 0 }
+    .ui-result > .ui-value { margin:4px 0; color:#0d0d0d }
     .ui-field :is(input:not([type=checkbox],[type=radio]),select,textarea) { width:100%; min-width:0 }
     hr { border:0; border-top:1px solid var(--border); margin:var(--spacing) 0 }
     input,button,select,textarea {
       box-sizing:border-box; font:inherit; color:inherit; max-width:100%;
-      accent-color:var(--viz-series-1);
+      accent-color:var(--primary);
     }
     button,select,textarea,input:not([type=range],[type=checkbox],[type=radio],[type=color]) {
-      min-height:34px; padding:6px 10px; background:#fff;
+      min-height:34px; padding:6px 10px; background:#ffffff;
       border:1px solid var(--border); border-radius:var(--radius);
     }
     button,select { cursor:pointer }
-    button { font-weight:500 }
+    button { font-weight:500; box-shadow:0 1px 2px rgba(13,13,13,.04); transition:background 120ms ease,border-color 120ms ease }
     :is(input,select,textarea):focus-visible { outline-offset:-2px }
     @media(max-width:480px) {
       input,select,textarea { font-size:16px }
       button { min-height:40px }
     }
-    button:enabled:hover { background:var(--muted) }
-    button[type=submit] { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary) }
-    button[type=submit]:enabled:hover { background:var(--primary); opacity:.88 }
-    :focus-visible { outline:2px solid var(--viz-series-1); outline-offset:2px }
+    button:enabled:hover { background:var(--muted); border-color:#d0d0d6 }
+    button[aria-pressed=true] { background:#eff6ff; color:var(--primary); border-color:#bfdbfe }
+    button[type=submit] { background:#171717; color:#ffffff; border-color:#171717 }
+    button[type=submit]:enabled:hover { background:#333338; border-color:#333338 }
+    :focus-visible { outline:2px solid var(--primary); outline-offset:2px }
     :disabled { opacity:.55; cursor:not-allowed }
   }
 `;
@@ -344,7 +348,6 @@ export function createAppFrame(resize) {
     bridge?.scene(data);
     if (partial) {
       status.begin("正在构建三维场景");
-      status.detail(data.objects.length + " 个物体");
     }
     else if (frame?.style.height) status.end();
   }, prepareMove() {

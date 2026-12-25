@@ -40,10 +40,10 @@ function displayMath(state, start, end, silent) {
   }
   return false;
 }
-function loadLibrary(name) {
+function loadLibrary(name, exts = ["css", "js"]) {
   if (!resources.has(name)) {
     const url = new URL("../vendor/" + name + ".min.", import.meta.url).href;
-    resources.set(name, Promise.all(["css","js"].map(ext => new Promise((resolve,reject) => {
+    resources.set(name, Promise.all(exts.map(ext => new Promise((resolve,reject) => {
       const node = document.createElement(ext === "js" ? "script" : "link");
       node.onload = resolve;
       node.onerror = () => { node.remove(); reject(Error("本地资源不可用")); };
@@ -114,10 +114,10 @@ if (md) {
   };
 }
 
-// Format existing section numbers only. Keep lists, versions and source text intact.
+// Main sections only. Preserve the author's numbering of nested topics.
 function formatSections(node) {
   const digits = "零一二三四五六七八九";
-  for (const heading of node.querySelectorAll(":scope > :is(h1,h2,h3)")) {
+  for (const heading of node.querySelectorAll(":scope > h2")) {
     if (!/\p{Script=Han}/u.test(heading.textContent)) continue;
     const first = heading.firstChild;
     const text = first?.nodeName === "STRONG" ? first.firstChild : first;
@@ -160,16 +160,52 @@ export function renderProse(node, source, resize) {
   } catch { node.textContent = source; }
 }
 
+const codeCopyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
+const codeCheckIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+
 export function createCode() {
-  const element = document.createElement("pre");
+  const element = document.createElement("div");
+  element.className = "code-block";
+  const bar = document.createElement("div");
+  bar.className = "code-bar";
+  const lang = document.createElement("span");
+  lang.className = "code-lang";
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "code-copy";
+  copy.innerHTML = `${codeCopyIcon}<span>复制代码</span>`;
+  copy.setAttribute("aria-label", "复制代码");
+  bar.append(lang, copy);
+  const pre = document.createElement("pre");
   const code = document.createElement("code");
-  element.append(code);
+  pre.append(code);
+  element.append(bar, pre);
   let revision = 0;
+  let latestSource = "";
+  let copyTimer = null;
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(latestSource);
+      copy.classList.add("copied");
+      copy.innerHTML = `${codeCheckIcon}<span>已复制</span>`;
+    } catch {
+      copy.classList.remove("copied");
+      copy.innerHTML = `${codeCopyIcon}<span>复制失败</span>`;
+    }
+    window.clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(() => {
+      copy.classList.remove("copied");
+      copy.innerHTML = `${codeCopyIcon}<span>复制代码</span>`;
+    }, 1800);
+  };
   return { element, async update({source, language, phase}) {
     const current = ++revision;
+    latestSource = source;
+    const label = (language || "").trim();
+    lang.textContent = /^(?:text|plaintext|txt)$/i.test(label) ? "" : label.toLowerCase();
     code.textContent = source;
     if (!language || phase !== "final" || source.length > 65536) return;
-    if (!window.hljs) await loadLibrary("highlight");
+    if (!window.hljs) await loadLibrary("highlight", ["js"]);
     if (current !== revision) return;
     const hl = window.hljs;
     if (phase === "final" && source.length <= 65536 && hl?.getLanguage(language)) {
@@ -179,5 +215,5 @@ export function createCode() {
       } catch { /* preserve the original code */ }
     }
     code.textContent = source;
-  }, destroy() { revision++; } };
+  }, destroy() { revision++; window.clearTimeout(copyTimer); } };
 }
