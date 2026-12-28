@@ -51,6 +51,7 @@ module.exports = async function testStreamPreview(page) {
   assert.notDeepEqual(await frame.locator("main").screenshot(),before);
   await send(']}'+next+'image-render\n{type:"stock",layout:"grid",items:[{query:"city",title:"城市"},{query:"sea"');
   await page.locator(".image-gallery").getByText("城市").waitFor();
+  await page.locator(".image-tile.pending").nth(1).waitFor();
   assert.equal(await page.locator(".image-tile.pending").count(),2);
   assert.equal(await page.locator(".image-gallery img").count(),0);
   assert.ok(await page.evaluate(()=>firstScene.isConnected));

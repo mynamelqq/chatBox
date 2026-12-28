@@ -53,7 +53,7 @@ module.exports = async function testComposition(page) {
   await page.setViewportSize({width:375,height:800});
   assert.equal(await cols(),1);
   save();
-  await page.reload();
+  await require("./chat_fixture.cjs").reopen(page);
   await canvas.first().waitFor();
   assert.equal(await page.locator(".layout-card .render-chart").count(),2);
   assert.equal(await page.locator('.render-chart[slot="memory-usage"]').evaluate(el=>el.blockStart),chart.length);

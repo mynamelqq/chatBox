@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="394" viewBox="0 0 420 394" role="img" aria-labelledby="title desc">
+  <title id="title">浏览器里的手冲配方</title>
+  <desc id="desc">滑块从 20 克调到 24 克，按一比十五的粉水比，总注水量从 300 克变为 360 克。</desc>
+  <style>
+    text{font:15px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;fill:#20232a}
+    .head{fill:#575c66;font-size:14px;letter-spacing:1px}
+    .sheet{fill:#fff;stroke:#d4d7de}.rule{stroke:#e1e5ec}.track{stroke:#e9eaf0}
+    .accent{fill:#7146ca}.wash{fill:#f4f1ff}.ink{stroke:#353945}.water{fill:#8a6bde}
+    .small{font-size:13px;fill:#626775}.number{font:600 38px "Segoe UI",sans-serif;letter-spacing:-1px}
+    @media(prefers-color-scheme:dark){
+      .sheet{fill:#191d25;stroke:#3d444e}text{fill:#edf1f6}.head,.small{fill:#bec8d5}
+      .accent{fill:#c4acff}.wash{fill:#302647}.ink{stroke:#e3def4}.rule,.track{stroke:#38394a}
+    }
+    .next{opacity:0}
+    @media(prefers-reduced-motion:no-preference){
+      .next{animation:swap 7s steps(1,end) infinite}
+      .initial{animation:swap 7s steps(1,end) -3.5s infinite}
+      @keyframes swap{0%,100%{opacity:0}50%{opacity:1}}
+    }
+  </style>
+  <defs>
+    <filter id="shade" x="-6%" y="-5%" width="112%" height="110%">
+      <feDropShadow dy="4" stdDeviation="4" flood-color="#17243e" flood-opacity=".06"/>
+    </filter>
+    <clipPath id="glass"><path d="M297 116H337L364 193Q368 206 356 206H278Q266 206 270 193Z"/></clipPath>
+  </defs>
+  <text class="head" x="11" y="26">渲染效果</text>
+  <text class="head" x="408" y="26" text-anchor="end">状态联动示意</text>
+  <rect class="sheet" x="10" y="46" width="400" height="335" rx="19" filter="url(#shade)"/>
+  <text x="34" y="90" style="font-weight:650;font-size:23px">手冲配方</text>
+  <text class="small" x="34" y="117">每克咖啡粉用 15 克水</text>
+  <text class="head" x="34" y="167">总注水量</text>
+  <path d="M342 122C394 115 389 181 354 178" fill="none" class="ink" stroke-width="3"/>
+  <g clip-path="url(#glass)">
+    <rect class="wash" x="262" y="110" width="107" height="100"/>
+    <path class="water" d="M264 164Q289 155 317 164T372 164V213H264Z"/>
+    <path class="water next" d="M264 153Q289 144 317 153T372 153V190H264Z"/>
+    <path d="M286 191h14m-10-11h10m-6-11h6" stroke="white" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path class="ink" d="M297 116H337L364 193Q368 206 356 206H278Q266 206 270 193ZM288 110h57" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M317 72q-15 19 0 21q15-2 0-21" class="water"/>
+  <path d="M34 235H386" class="rule"/>
+  <text x="34" y="273" style="font-weight:600">咖啡粉</text>
+  <path class="track" d="M40 308H380" stroke-width="8" stroke-linecap="round"/>
+  <g class="initial">
+    <text x="32" y="209" class="number">300 g</text>
+    <text x="384" y="273" class="accent" text-anchor="end" style="font-size:18px;font-weight:600">20 g</text>
+    <rect class="water" x="36" y="304" width="118" height="8" rx="4"/>
+    <circle cx="153.33" cy="308" r="10" fill="#fff" stroke="#805bd5" stroke-width="4"/>
+  </g>
+  <g class="next">
+    <text x="32" y="209" class="number">360 g</text>
+    <text x="384" y="273" class="accent" text-anchor="end" style="font-size:18px;font-weight:600">24 g</text>
+    <rect class="water" x="36" y="304" width="163" height="8" rx="4"/>
+    <circle cx="198.67" cy="308" r="10" fill="#fff" stroke="#805bd5" stroke-width="4"/>
+  </g>
+  <text class="small" x="34" y="349">10 g</text>
+  <text class="small" x="386" y="349" text-anchor="end">40 g</text>
+</svg>

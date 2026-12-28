@@ -1,0 +1,29 @@
+<box border radius="xl" padding={3} gap={2}>
+<title size="xl">一、Redis 整体内存结构</title>
+<svg viewBox="0 0 700 630" width="100%">
+<rect x="20" y="10" width="660" height="610" rx="24" fill="#fafafa" stroke="#888" strokeWidth="2" strokeDasharray="10 7"/>
+<text x="350" y="53" textAnchor="middle" fontSize="27" fontWeight="bold" fill="#111">Redis Server</text>
+<rect x="48" y="83" width="604" height="82" rx="13" fill="#e2e5e9" stroke="#64748b" strokeWidth="2"/>
+<text x="350" y="119" textAnchor="middle" fontSize="24" fill="#111">redisDb（逻辑数据库）</text>
+<text x="350" y="147" textAnchor="middle" fontSize="20" fill="#111">DB 0 / DB 1 / ...</text>
+<path d="M350 165 V190 H185 V215 M350 190 H515 V215" stroke="#888" strokeWidth="3" fill="none"/>
+<rect x="48" y="215" width="274" height="88" rx="12" fill="#dce8f7" stroke="#4388ed" strokeWidth="2"/>
+<text x="185" y="252" textAnchor="middle" fontSize="23" fill="#111">键空间字典</text>
+<text x="185" y="280" textAnchor="middle" fontSize="20" fill="#111">Key → Value</text>
+<rect x="378" y="215" width="274" height="88" rx="12" fill="#f2e8d9" stroke="#d98213" strokeWidth="2"/>
+<text x="515" y="252" textAnchor="middle" fontSize="23" fill="#111">过期字典</text>
+<text x="515" y="280" textAnchor="middle" fontSize="20" fill="#111">Key → 过期时间</text>
+<path d="M185 303 V330 H120 V355 M185 330 H470 V355" stroke="#888" strokeWidth="3" fill="none"/>
+<rect x="48" y="355" width="150" height="85" rx="12" fill="#e2e5e9" stroke="#64748b" strokeWidth="2"/>
+<text x="123" y="390" textAnchor="middle" fontSize="23" fill="#111">Key</text>
+<text x="123" y="420" textAnchor="middle" fontSize="20" fill="#111">SDS</text>
+<rect x="290" y="355" width="362" height="85" rx="12" fill="#d9ecdf" stroke="#16a34a" strokeWidth="2"/>
+<text x="471" y="390" textAnchor="middle" fontSize="23" fill="#111">Value</text>
+<text x="471" y="420" textAnchor="middle" fontSize="20" fill="#111">redisObject</text>
+<path d="M471 440 V485" stroke="#888" strokeWidth="3" fill="none"/>
+<path d="M463 474 L471 486 L479 474" stroke="#888" strokeWidth="3" fill="none"/>
+<rect x="48" y="485" width="604" height="98" rx="12" fill="#e5f3e9" stroke="#16a34a" strokeWidth="2"/>
+<text x="350" y="524" textAnchor="middle" fontSize="23" fill="#111">底层数据结构</text>
+<text x="350" y="558" textAnchor="middle" fontSize="21" fill="#111">SDS / Dict / Listpack / Skiplist / ...</text>
+</svg>
+</box>

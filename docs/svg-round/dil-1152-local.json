@@ -1,0 +1,41 @@
+{
+  "protocol": "B",
+  "profile": "local",
+  "prompt": "e2f05a2a37ae",
+  "chars": 6472,
+  "model": "gpt-6.2-sol",
+  "thinking_level": "medium",
+  "loopback": true,
+  "answers": [
+    {
+      "mid": 1152,
+      "round": 1,
+      "question": "redis的数据结构有?图文并茂",
+      "attempts": 1,
+      "effort": "medium",
+      "history": "81eaefff9b1c60fd",
+      "inputChars": 6488,
+      "first": 14.578,
+      "usage": {
+        "completion_tokens": 2749,
+        "completion_tokens_details": {
+          "reasoning_tokens": 176
+        },
+        "prompt_tokens": 1371,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_creation_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 4120
+      },
+      "limit": "none",
+      "answer": "Redis 最常用的 **5 种数据结构**是 **String（字符串）、Hash（哈希）、List（列表）、Set（集合）、ZSet（有序集合）**。此外，**Stream（流）** 是独立的数据类型；**Bitmap、HyperLogLog、GEO** 则是基于已有类型提供的专用功能。\n\n选型时先问一句：**这个 key 里的数据，要按字段取、按位置取、按成员判断，还是按分数排序？**\n\n## 1. String 和 Hash：一个完整值，还是多个字段？\n\n<svg viewBox=\"0 0 620 190\" width=\"100%\" theme=\"clean\" caption=\"String 的 key 对应一个值；Hash 的 key 对应一组字段和值。\">\n  <rect x=\"35\" y=\"18\" width=\"258\" height=\"153\" rx=\"12\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <rect x=\"327\" y=\"18\" width=\"258\" height=\"153\" rx=\"12\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <g fill=\"var(--ink)\" text-anchor=\"middle\" dominant-baseline=\"central\">\n    <text x=\"164\" y=\"47\" font-size=\"23\">String</text>\n    <text x=\"456\" y=\"47\" font-size=\"23\">Hash</text>\n    <text x=\"164\" y=\"79\" font-size=\"20\">views:42</text>\n    <text x=\"456\" y=\"79\" font-size=\"20\">user:42</text>\n  </g>\n  <rect x=\"60\" y=\"99\" width=\"208\" height=\"51\" rx=\"8\" fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\"/>\n  <rect x=\"352\" y=\"99\" width=\"208\" height=\"57\" rx=\"8\" fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\"/>\n  <g fill=\"var(--ink)\" font-size=\"19\" text-anchor=\"middle\" dominant-baseline=\"central\">\n    <text x=\"164\" y=\"124\">值：128</text>\n    <text x=\"456\" y=\"114\">name → 小林</text>\n    <text x=\"456\" y=\"139\">city → 杭州</text>\n  </g>\n</svg>\n\n- **String**：一个 key 存一个字节串，可以是文本、序列化后的 JSON，也可以是整数形式的计数值。例如 `INCR views:42` 会把 `128` 原子加到 `129`。适合**缓存整份数据、做计数器**。\n- **Hash**：一个 key 下面有多个 `字段 → 值`。例如 `HSET user:42 city 上海` 只更新 `city`，不用重写 `name`。适合**需要独立读写字段的对象**，如用户资料、商品属性。把 JSON 存进普通 String，并不会自动获得这种字段读写能力。\n\n## 2. List、Set、ZSet：三种不同的“多个成员”\n\n<svg viewBox=\"0 0 620 265\" width=\"100%\" theme=\"clean\" caption=\"同样写入 A、B、A、C：List 保留两次 A；Set 只保留一个 A；ZSet 也只保留一个 A，但会更新它的分数并重排。\">\n  <rect x=\"35\" y=\"16\" width=\"550\" height=\"66\" rx=\"10\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <rect x=\"35\" y=\"99\" width=\"550\" height=\"66\" rx=\"10\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <rect x=\"35\" y=\"182\" width=\"550\" height=\"66\" rx=\"10\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <g fill=\"var(--ink)\" dominant-baseline=\"central\">\n    <text x=\"54\" y=\"38\" font-size=\"22\">List</text>\n    <text x=\"54\" y=\"63\" font-size=\"18\">按位置</text>\n    <text x=\"54\" y=\"121\" font-size=\"22\">Set</text>\n    <text x=\"54\" y=\"146\" font-size=\"18\">无序去重</text>\n    <text x=\"54\" y=\"204\" font-size=\"22\">ZSet</text>\n    <text x=\"54\" y=\"229\" font-size=\"18\">按分数升序</text>\n  </g>\n  <g fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\">\n    <rect x=\"199\" y=\"30\" width=\"67\" height=\"38\" rx=\"6\"/>\n    <rect x=\"283\" y=\"30\" width=\"67\" height=\"38\" rx=\"6\"/>\n    <rect x=\"367\" y=\"30\" width=\"67\" height=\"38\" rx=\"6\"/>\n    <rect x=\"451\" y=\"30\" width=\"67\" height=\"38\" rx=\"6\"/>\n    <rect x=\"199\" y=\"113\" width=\"319\" height=\"38\" rx=\"19\"/>\n    <rect x=\"199\" y=\"196\" width=\"94\" height=\"38\" rx=\"6\"/>\n    <rect x=\"311\" y=\"196\" width=\"94\" height=\"38\" rx=\"6\"/>\n    <rect x=\"423\" y=\"196\" width=\"95\" height=\"38\" rx=\"6\"/>\n  </g>\n  <g fill=\"var(--ink)\" font-size=\"20\" text-anchor=\"middle\" dominant-baseline=\"central\">\n    <text x=\"232.5\" y=\"49\">A</text>\n    <text x=\"316.5\" y=\"49\">B</text>\n    <text x=\"400.5\" y=\"49\">A</text>\n    <text x=\"484.5\" y=\"49\">C</text>\n    <text x=\"358.5\" y=\"132\">{ A, B, C }</text>\n    <text x=\"246\" y=\"215\">B · 20</text>\n    <text x=\"358\" y=\"215\">C · 30</text>\n    <text x=\"470.5\" y=\"215\">A · 40</text>\n  </g>\n</svg>\n\n图中，List 用 `RPUSH` 从右端依次追加 `A、B、A、C`；ZSet 则依次写入 `A=10、B=20、A=40、C=30`。第二次写入 A 会把它的分数从 10 改成 40，因此 A 排到了最后。\n\n| 类型 | 区别 | 典型用途 |\n|---|---|---|\n| **List（列表）** | 有位置、允许重复；`RPUSH` 从右边追加，`LPOP` 从左边取出并删除 | 简单 FIFO 队列、最近记录 |\n| **Set（集合）** | 成员唯一，不保证遍历顺序；`SISMEMBER` 判断是否存在，`SINTER` 求交集 | 标签去重、共同关注 |\n| **ZSet（有序集合）** | 成员唯一，每个成员带一个分数；`ZRANGE` 可按排名取成员，也可按分数范围查询 | 积分榜、按时间戳查询 |\n\n## 3. Stream：消息读完以后，还要不要留着？\n\n**List 更像“取走一项”，Stream 更像“读取日志，再确认处理结果”。** 用 List 的 `LPOP`，取到消息的同时就会将它移出列表。用 Stream 的消费者组读取新消息时，消息会进入待确认状态；处理成功后，用 `XACK` 清除该组的待确认记录，**不会删除 Stream 里的消息本身**。\n\n<svg viewBox=\"0 0 620 177\" width=\"100%\" theme=\"clean\" caption=\"同一条消息：从 List 弹出后不再留在原列表；在 Stream 中确认后仍留在流里，直到被删除或裁剪。\">\n  <g fill=\"var(--ink)\" font-size=\"21\" dominant-baseline=\"central\">\n    <text x=\"35\" y=\"52\">List</text>\n    <text x=\"35\" y=\"128\">Stream</text>\n  </g>\n  <g fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\">\n    <rect x=\"128\" y=\"27\" width=\"146\" height=\"50\" rx=\"8\"/>\n    <rect x=\"128\" y=\"103\" width=\"146\" height=\"50\" rx=\"8\"/>\n  </g>\n  <g fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\">\n    <rect x=\"390\" y=\"27\" width=\"195\" height=\"50\" rx=\"8\"/>\n    <rect x=\"390\" y=\"103\" width=\"195\" height=\"50\" rx=\"8\"/>\n  </g>\n  <g stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\">\n    <path d=\"M282 52 H380\"/>\n    <path d=\"M282 128 H380\"/>\n  </g>\n  <g fill=\"var(--ink)\" text-anchor=\"middle\" dominant-baseline=\"central\">\n    <text x=\"201\" y=\"52\" font-size=\"18\">列表中有消息</text>\n    <text x=\"201\" y=\"128\" font-size=\"18\">已读，待确认</text>\n    <text x=\"331\" y=\"34\" font-size=\"17\">LPOP</text>\n    <text x=\"331\" y=\"110\" font-size=\"17\">XACK</text>\n    <text x=\"487.5\" y=\"52\" font-size=\"18\">消息已移出列表</text>\n    <text x=\"487.5\" y=\"128\" font-size=\"18\">已确认，消息仍在流中</text>\n  </g>\n</svg>\n\n所以，任务处理如果需要跟踪未确认消息，或者事件需要按 ID 回读，优先考虑 **Stream**。不过，确认机制不等于“恰好处理一次”；如果业务不能重复执行，消费者仍要做幂等处理。\n\n## 4. 专用功能：按问题选\n\n| 功能 | 适合解决的问题 | 与基础类型的关系 |\n|---|---|---|\n| **Bitmap** | 某用户今天是否签到？今天一共多少人签到？用一位记录一个状态 | 在 String 上按位操作，如 `SETBIT`、`BITCOUNT` |\n| **HyperLogLog** | 大量访问记录中，大约有多少位不同访客？只估算数量，不返回访客名单 | 使用 String 存储内部表示，如 `PFADD`、`PFCOUNT` |\n| **GEO** | 某个位置附近有哪些门店？ | 用 ZSet 存储地理索引，如 `GEOADD`、`GEOSEARCH` |\n\n**最后区分一个常见面试点：数据类型不等于底层编码。** `TYPE` 告诉你某个 key 对外是什么类型；`OBJECT ENCODING` 告诉你这个 key 当前用了什么内部编码。例如，小型 ZSet 可能用紧凑的 `listpack`；不满足紧凑编码条件时，通常使用**字典 + 跳表**，分别支持按成员查找和按分数有序访问。内部实现会随 Redis 版本、配置和数据变化，但你用的仍然是同一套 ZSet 命令。",
+      "seconds": 57.469
+    }
+  ]
+}

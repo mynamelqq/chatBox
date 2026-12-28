@@ -9,7 +9,7 @@
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
-
+dist
 # testing
 /coverage
 .idea
@@ -30,7 +30,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
-
+docs/svg-round
 # vercel
 .vercel
 

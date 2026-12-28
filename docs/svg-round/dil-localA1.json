@@ -1,0 +1,41 @@
+{
+  "protocol": "A",
+  "profile": "local",
+  "prompt": "174c3d2dc3b9",
+  "chars": 7867,
+  "model": "gpt-6.2-sol",
+  "thinking_level": "medium",
+  "loopback": true,
+  "answers": [
+    {
+      "mid": 1102,
+      "round": 1,
+      "question": "redis内存结构",
+      "attempts": 1,
+      "effort": "medium",
+      "history": "0bb241f61bbbe693",
+      "inputChars": 7876,
+      "first": 16.891,
+      "usage": {
+        "completion_tokens": 2653,
+        "completion_tokens_details": {
+          "reasoning_tokens": 392
+        },
+        "prompt_tokens": 1656,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_creation_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 4309
+      },
+      "limit": "none",
+      "answer": "Redis 的内存结构可以分三层看：**数据库字典负责按键找值，值对象决定数据怎么存，内存分配器决定这些数据实际占用多少内存。** 这三层分别解释了为什么 `GET` 通常很快、为什么同一种数据类型可能有不同的内存开销，以及为什么删了很多键，进程的 RSS 却不一定立刻下降。\n\n下面以 **Redis 7.2** 为例。不同版本的顶层字典实现、内部编码和转换阈值可能不同。\n\n## 1. 数据库层：一个键是怎么找到的？\n\n每个逻辑数据库有一张**主字典**和一张**过期字典**：\n\n- **主字典**保存所有键。键名用 SDS（Redis 的动态字符串）保存，字典条目的值指向一个 Redis 值对象。\n- **过期字典**只记录设置了过期时间的键。它复用主字典中的键名，不再复制一份字符串；存的是**绝对过期时间戳**，精度为毫秒。\n\n比如执行 `HSET user:42 name Lin age 28`，再执行 `EXPIRE user:42 60`，内存中的引用关系可以简化为：\n\n<svg viewBox=\"0 0 560 274\" width=\"100%\" theme=\"clean\" caption=\"箭头表示引用：两张字典复用同一个键名，只有主字典指向值对象。\">\n  <rect x=\"20\" y=\"18\" width=\"244\" height=\"94\" rx=\"10\" fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\" stroke-width=\"1.6\"/>\n  <text x=\"142\" y=\"44\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"19\" font-weight=\"bold\">主字典</text>\n  <path d=\"M20 65H264 M120 65V112\" fill=\"none\" stroke=\"var(--svg-blue-stroke)\" stroke-width=\"1.6\"/>\n  <text x=\"70\" y=\"88\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"16\">键引用</text>\n  <text x=\"192\" y=\"88\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"16\">值引用</text>\n  <rect x=\"296\" y=\"18\" width=\"244\" height=\"94\" rx=\"10\" fill=\"var(--svg-amber-fill)\" stroke=\"var(--svg-amber-stroke)\" stroke-width=\"1.6\"/>\n  <text x=\"418\" y=\"44\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"19\" font-weight=\"bold\">过期字典</text>\n  <path d=\"M296 65H540 M396 65V112\" fill=\"none\" stroke=\"var(--svg-amber-stroke)\" stroke-width=\"1.6\"/>\n  <text x=\"346\" y=\"88\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"16\">键引用</text>\n  <text x=\"468\" y=\"88\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"16\">过期时间戳</text>\n  <path d=\"M70 112V185\" fill=\"none\" stroke=\"var(--svg-line)\" marker-end=\"url(#dil-arrow)\"/>\n  <path d=\"M346 112V140H144V185\" fill=\"none\" stroke=\"var(--svg-line)\" marker-end=\"url(#dil-arrow)\"/>\n  <path d=\"M192 112V185\" fill=\"none\" stroke=\"var(--svg-line)\" marker-end=\"url(#dil-arrow)\"/>\n  <rect x=\"20\" y=\"185\" width=\"140\" height=\"71\" rx=\"10\" fill=\"var(--svg-teal-fill)\" stroke=\"var(--svg-teal-stroke)\" stroke-width=\"1.6\"/>\n  <text x=\"90\" y=\"209\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"17\">键名 SDS</text>\n  <text x=\"90\" y=\"233\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"16\">user:42</text>\n  <rect x=\"178\" y=\"185\" width=\"362\" height=\"71\" rx=\"10\" fill=\"var(--svg-green-fill)\" stroke=\"var(--svg-green-stroke)\" stroke-width=\"1.6\"/>\n  <text x=\"359\" y=\"209\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"17\">值对象：Hash · listpack</text>\n  <text x=\"359\" y=\"233\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"var(--ink)\" font-size=\"16\">name, Lin, age, 28</text>\n</svg>\n\n执行 `HGET user:42 age` 时，Redis 先按键名定位条目，并检查键是否已过期；如果键仍有效，再用该值对象的内部编码查找 `age`。这里有**两次不同层级的查找**：先在数据库里找 `user:42`，再在这个 Hash 里找 `age`。前者的平均查找成本是 \\(O(1)\\)；后者在这个小 Hash 里是顺序扫描。\n\n主字典扩容时也不必一次搬完所有条目。Redis 会让新旧哈希表暂时并存，分批迁移桶；迁移期间查找可能需要检查两张表。这种**渐进式 rehash** 将迁移开销分摊到多次操作中，代价是迁移期间要同时维护两张表。\n\n## 2. 对象层：数据类型不等于内部编码\n\n**类型**决定能用什么命令，**编码**决定值在内存里怎么排布。`TYPE user:42` 返回 `hash`，`OBJECT ENCODING user:42` 则可能返回 `listpack` 或 `hashtable`。编码变了，客户端仍然使用同一套 Hash 命令。\n\n| 数据类型 | Redis 7.2 常见编码 | 为什么这样存 |\n|---|---|---|\n| String | `int`、`embstr`、`raw` | 可用整数表示的值不必保存为字符数组；短字符串的对象头和 SDS 可一次分配；`raw` 则将两者分开。 |\n| Hash | `listpack`、`hashtable` | 小 Hash 将字段和值交替放在连续内存中，省去逐字段的指针和字典条目；较大时用哈希表换取平均 \\(O(1)\\) 的字段查找。 |\n| List | `quicklist` | 将多个 `listpack` 块用双向链表串起来：块内紧凑，增删通常只影响局部，不必搬动整条列表。 |\n| Set | `intset`、`listpack`、`hashtable` | 小型纯整数集合可用有序整数数组；符合条件的小集合也可用紧凑的 `listpack`；更大的集合用哈希表做成员查找。 |\n| ZSet | `listpack`、`skiplist` | 小集合用紧凑布局；较大时同时使用字典和跳表，字典按成员找分数，跳表按分数排序并支持范围访问。 |\n| Stream | 基数树 + `listpack` | 用基数树定位一批消息，再在对应的 `listpack` 块中存放多条记录，避免为每条消息单独建一个树节点。 |\n\n拿 `user:42` 看一次**编码转换**：起初，`listpack` 将 `name`、`Lin`、`age`、`28` 紧凑排在一起，查 `age` 时需要依次检查字段。Redis 7.2 默认允许 Hash 以这种编码保存至多 512 个字段，且单个字段名或字段值不能超过 64 字节。如果把 `name` 改成一个 **65 字节**的值，Redis 会把已有字段和值转换到哈希表；之后仍用 `HGET`，只是内部改为哈希查找。**紧凑编码用少量扫描换内存，哈希表用额外内存换查找效率。**\n\n## 3. 分配层：为什么数据量、`used_memory` 和 RSS 不一样？\n\n这三个数字回答的是不同问题：\n\n- **业务数据量**：键名、字段、值本身有多少字节。它不包括字典条目、对象头、指针等开销。\n- **`used_memory`**：Redis 通过内存分配器分配并统计的内存，除了业务数据，还包括各种内部结构和缓冲区。\n- **`used_memory_rss`**：操作系统看到的 Redis 进程驻留内存。它还受分配器保留页面、内存碎片和进程其他驻留开销影响。\n\n所以，**很多小键**的总开销可能明显大于值的字节数；而批量删键后，`used_memory` 可能已下降，RSS 却仍然较高。原因是对象释放后，分配器可以把空出来的空间留给 Redis 后续复用，而不是马上把页面还给操作系统。过期也有类似的时间差：键到期后不会再被正常读取，但如果尚未被访问触发删除，或还没被后台过期扫描清理，它占用的内存可能还没释放。\n\n排查时，**看单键用 `TYPE`、`OBJECT ENCODING` 和 `MEMORY USAGE`；看整个实例用 `INFO MEMORY`**。前一组回答「这个键怎么存、占多少」，后一组帮助区分「Redis 分配得多」和「进程的驻留内存高」。",
+      "seconds": 55.985
+    }
+  ]
+}

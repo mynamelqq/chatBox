@@ -374,7 +374,8 @@ module.exports = async function testVisual(page) {
   const reply = fence+"app-render\n"+app+"\n"+fence+"\n";
   await send(reply);
   await page.waitForFunction(()=>document.querySelectorAll("iframe").length===2);
-  const retryFrame = page.frameLocator(".app-card iframe").last();
+  await page.waitForSelector(".is-streaming .app-card iframe:not([data-staging]):not([data-preview])");
+  const retryFrame = page.frameLocator(".app-card iframe:not([data-staging]):not([data-preview])").last();
   await retryFrame.locator("input").fill("75");
   await retryFrame.locator("button").press("Enter");
   assert.equal(await retryFrame.locator("output").innerText(),"75","before reorder");
@@ -490,6 +491,166 @@ module.exports = async function testVisual(page) {
   await probe.waitFor();
   assert.equal(await page.locator(".app-reload").count(),0);
   await page.evaluate(()=>{testCard.destroy(); testCard.element.remove();});
+
+  // Phase 2 app-render: compact <app>, declarative <controls><param><action>, streaming preview,
+  // kit.canvas + kit.loop, and embedded interactive <diagram> with data-id + kit.svg + kit.steps.
+  const kitAppSource =
+    '<app title="振动与结构演示">' +
+    '  <controls>' +
+    '    <param key="freq" label="频率" min="1" max="8" step="0.5" value="2" unit="Hz"/>' +
+    '    <param key="mode" label="模式" options="自由|阻尼" values="free|damped" value="0"/>' +
+    '    <param key="grid" label="网格" type="checkbox" value="1"/>' +
+    '    <action key="reset" label="恢复"/>' +
+    '  </controls>' +
+    '  <canvas id="plot"></canvas>' +
+    '  <diagram id="arch" title="链路">' +
+    '    <row>' +
+    '      <node id="client" tone="blue">客户端</node>' +
+    '      <node id="cache" tone="green">缓存</node>' +
+    '      <node id="db" tone="orange">数据库</node>' +
+    '    </row>' +
+    '    <link from="client.right" to="cache.left"/>' +
+    '    <link from="cache.right" to="db.left"/>' +
+    '  </diagram>' +
+    '  <div class="ui-steps"></div>' +
+    '  <output class="ui-status" id="st"></output>' +
+    '  <script>' +
+    '    const c = kit.canvas("#plot", { height: 150 });' +
+    '    const lp = kit.loop((dt, t) => {' +
+    '      c.clear("#ffffff");' +
+    '      if (kit.state.grid) c.grid(24);' +
+    '      c.axes({ xLabel: "t", yLabel: "y", origin: [36, 75] });' +
+    '      c.arrow(36, 75, 120, 45);' +
+    '      c.label(kit.value("mode") + ":" + kit.state.freq, 140, 30);' +
+    '    }, { autoplay: false, controls: true });' +
+    '    const d = kit.svg("#arch");' +
+    '    const path = [["client"], ["client", "cache"], ["cache", "db"]];' +
+    '    const stp = kit.steps(3, i => {' +
+    '      d.highlight(path[i - 1]);' +
+    '      kit.status("#st", "步骤" + i + ":" + kit.state.freq + ":" + kit.label("mode") + ":" + kit.value("mode"));' +
+    '    });' +
+    '    kit.onChange(() => {' +
+    '      lp.step();' +
+    '      kit.status("#st", "参数:" + kit.state.freq + ":" + kit.label("mode") + ":" + kit.value("mode") + ":" + kit.state.grid);' +
+    '    });' +
+    '    d.onClick(id => {' +
+    '      d.highlight([id]);' +
+    '      kit.status("#st", "点击:" + id);' +
+    '    });' +
+    '  </script>' +
+    '</app>';
+
+  await page.evaluate(async src => {
+    const {createAppFrame} = await import("/static/app-frame/frame.js");
+    window.kitCard = createAppFrame(() => {});
+    document.body.append(window.kitCard.element);
+    // Streaming preview before <script> arrives should already render title + controls + diagram!
+    window.kitCard.update({phase: "drawing", source: src.split("<script>")[0]});
+  }, kitAppSource);
+  const previewFrame = page.frameLocator("iframe[data-preview]");
+  await previewFrame.locator(".kit-controls").waitFor();
+  assert.equal(await previewFrame.locator("header.ui-header strong").textContent(), "振动与结构演示");
+  assert.equal(await previewFrame.locator('[data-kit-readout="freq"]').textContent(), "2 Hz");
+  assert.equal(await previewFrame.locator('svg[data-diagram="true"] [data-id="client"]').count(), 1);
+  assert.equal(await previewFrame.locator('svg[data-diagram="true"] [data-kind="link"]').count(), 2);
+
+  // Finalize and verify live kit.state, kit.canvas, kit.loop, kit.steps, and kit.svg interactions.
+  await page.evaluate(src => window.kitCard.update({phase: "final", source: src}), kitAppSource);
+  const kitFrame = page.frameLocator("iframe:not([data-preview])");
+  await kitFrame.locator("#st").waitFor();
+  await page.waitForFunction(() => !document.querySelector("iframe[data-preview]"));
+  assert.equal(await kitFrame.locator("#st").textContent(), "步骤1:2:自由:free");
+  assert.equal(await kitFrame.locator('svg [data-id="client"]').getAttribute("data-state"), "active");
+  assert.equal(await kitFrame.locator('svg [data-id="db"]').getAttribute("data-state"), "dim");
+  assert.ok(await kitFrame.locator("#plot").evaluate(el => el.width > 0 && el.height >= 150));
+
+  // Click segmented mode option -> updates state, label, value, and triggers onChange.
+  await kitFrame.getByRole("button", {name: "阻尼"}).click();
+  assert.equal(await kitFrame.locator("#st").textContent(), "参数:2:阻尼:damped:true");
+  // Click step Next -> highlights client + cache AND the link between them.
+  await kitFrame.getByRole("button", {name: "下一步"}).click();
+  assert.equal(await kitFrame.locator("#st").textContent(), "步骤2:2:阻尼:damped");
+  assert.equal(await kitFrame.locator('svg [data-id="client"]').getAttribute("data-state"), "active");
+  assert.equal(await kitFrame.locator('svg [data-id="cache"]').getAttribute("data-state"), "active");
+  assert.equal(await kitFrame.locator('svg [data-id="db"]').getAttribute("data-state"), "dim");
+  assert.equal(await kitFrame.locator('svg [data-from="client"][data-to="cache"]').getAttribute("data-state"), "active");
+  assert.equal(await kitFrame.locator('svg [data-from="cache"][data-to="db"]').getAttribute("data-state"), "dim");
+  // Click embedded diagram node directly -> fires d.onClick.
+  await kitFrame.locator('svg [data-id="db"]').click();
+  assert.equal(await kitFrame.locator("#st").textContent(), "点击:db");
+  assert.equal(await kitFrame.locator('svg [data-id="db"]').getAttribute("data-state"), "active");
+  // Click reset action -> restores defaults (freq=2, mode=0/自由).
+  await kitFrame.getByRole("button", {name: "恢复"}).click();
+  assert.equal(await kitFrame.locator("#st").textContent(), "参数:2:自由:free:true");
+  await page.evaluate(() => { window.kitCard.destroy(); window.kitCard.element.remove(); delete window.kitCard; });
+
+  // Editorial kit.steps player mode (meta + desc + full-width progress + autoplay + speed),
+  // <action variant="primary" tone="blue"> grouping, and multi-state kit.svg highlight.
+  const playerAppSource =
+    '<app title="算法分步演示">' +
+    '  <controls>' +
+    '    <param key="target" label="目标值" type="number" min="0" max="99" value="37"/>' +
+    '    <action key="find" label="查找" variant="primary"/>' +
+    '    <action key="burst" label="强调动作" variant="primary" tone="blue"/>' +
+    '    <action key="reset" label="重置"/>' +
+    '  </controls>' +
+    '  <diagram id="d"><row><node id="a">头</node><node id="b">37</node><node id="c">50</node></row><link from="a.right" to="b.left"/><link from="b.right" to="c.left"/></diagram>' +
+    '  <div class="ui-legend"><span data-tone="blue">当前</span><span data-tone="orange" data-shape="ring">比较</span><span data-tone="green">变更</span></div>' +
+    '  <div id="player"></div>' +
+    '  <script>' +
+    '    const g = kit.svg("#d");' +
+    '    const stepsData = [' +
+    '      { meta: "查找 37 · 比较 0 次", desc: "从头节点出发。", st: { active: ["a"] } },' +
+    '      { meta: "查找 37 · 比较 1 次", desc: "比较 50，大于目标。", st: { active: ["a"], compare: ["c"], path: ["a", "b"] } },' +
+    '      { meta: "查找 37 · 命中", desc: "找到目标节点 37。", st: { changed: ["b"], path: ["a", "b"] } }' +
+    '    ];' +
+    '    const pl = kit.steps(stepsData.length, i => {' +
+    '      const s = stepsData[i - 1];' +
+    '      g.highlight(s.st);' +
+    '      return { meta: s.meta, desc: s.desc };' +
+    '    }, { host: "#player", autoplay: true, speed: true });' +
+    '    kit.onAction("find", () => pl.go(1));' +
+    '  </script>' +
+    '</app>';
+  await page.evaluate(async src => {
+    const { createAppFrame } = await import("/static/app-frame/frame.js?v=11");
+    window.playerCard = createAppFrame(() => {});
+    document.body.append(window.playerCard.element);
+    window.playerCard.update({ phase: "final", source: src });
+  }, playerAppSource);
+  const plFrame = page.frameLocator("iframe:not([data-preview])");
+  await plFrame.locator(".kit-player").waitFor();
+  assert.equal(await plFrame.locator(".kit-action-row").count(), 1);
+  assert.equal(await plFrame.locator('[data-kit-action="find"]').evaluate(el => getComputedStyle(el).backgroundColor), "rgb(23, 23, 23)");
+  assert.equal(await plFrame.locator('[data-kit-action="burst"]').evaluate(el => getComputedStyle(el).backgroundColor), "rgb(37, 99, 235)");
+  assert.equal(await plFrame.locator(".kit-player-counter").textContent(), "步骤 1 / 3");
+  assert.equal(await plFrame.locator(".kit-player-desc").textContent(), "从头节点出发。");
+  assert.equal(await plFrame.locator(".kit-player-speed select").count(), 1);
+  await plFrame.getByRole("button", { name: "下一步" }).click();
+  assert.equal(await plFrame.locator(".kit-player-counter").textContent(), "步骤 2 / 3");
+  assert.equal(await plFrame.locator('svg [data-id="c"]').getAttribute("data-state"), "compare");
+  assert.equal(await plFrame.locator('svg [data-from="a"][data-to="b"]').getAttribute("data-state"), "path");
+  await plFrame.getByRole("button", { name: "下一步" }).click();
+  assert.equal(await plFrame.locator('svg [data-id="b"]').getAttribute("data-state"), "changed");
+  await page.evaluate(() => { window.playerCard.destroy(); window.playerCard.element.remove(); delete window.playerCard; });
+
+  // Inline SVG in app-render: allows safe interactive styles (cursor/touch-action/display) and width="full",
+  // while still rejecting unsafe url(...) in inline SVG styles.
+  await page.evaluate(async () => {
+    const { validateApp } = await import("/static/app-frame/validate.js?v=kit-7");
+    const good = await validateApp(
+      '<app title="opt"><svg id="s" viewBox="0 0 100 100" width="full" height="auto" style="display:block;touch-action:none">' +
+      '<path id="ray" d="" fill="none" stroke="#2563eb"/><polyline id="pl" points="" fill="none"/>' +
+      '<circle id="h" cx="50" cy="50" r="8" style="cursor:grab"/></svg><script>void 0</script></app>'
+    );
+    if (!good.markup.includes('width="100%"') || !good.markup.includes("cursor:grab") || !good.markup.includes("touch-action:none")) {
+      throw Error("inline svg safe style/width normalization failed");
+    }
+    const badRejected = await validateApp(
+      '<app><svg viewBox="0 0 100 100" style="background:url(https://evil.test/x)"></svg><script>void 0</script></app>'
+    ).then(() => false, () => true);
+    if (!badRejected) throw Error("unsafe inline svg style must be rejected");
+  });
   assert.deepEqual(errors,[]);
 };
 

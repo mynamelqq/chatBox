@@ -35,6 +35,7 @@ module.exports = async function testAppScroll(page) {
         assert.ok(await frame.locator("body").evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
       };
       await send(start);
+      await tab.frameLocator("iframe[data-preview]").getByText("贷款方案").waitFor();
       await assertFits("iframe[data-preview]");
       const top = await pos();
       await send(body);

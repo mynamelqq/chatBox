@@ -1,12 +1,12 @@
 import { app } from "../render/catalog.js";
-import { layout } from "./validate.js";
-import { controls } from "./controls.js";
+import { HtmlScriptError, layout } from "./validate.js?v=interactive-8";
+import { controls } from "./controls.js?v=interactive-3";
 import { dependency } from "../app-frame/dependencies.js";
 import { createLoadingState } from "../render/loading.js";
 
 let theme;
 async function getTheme() {
-  const css = await fetch(new URL("./theme.css?v=2", import.meta.url));
+  const css = await fetch(new URL("./theme.css?v=9", import.meta.url));
   if (!css.ok) throw Error();
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(await css.text());
@@ -105,7 +105,19 @@ export function createLayout(resize) {
       });
     }
   }
-  let latest, timer, destroyed = false;
+  let latest, timer, runtime, controlBridge, destroyed = false;
+  function disposeRuntime() {
+    runtime?.dispose();
+    runtime = null;
+    controlBridge?.dispose();
+    controlBridge = null;
+  }
+  function reportScriptFailure(reason) {
+    disposeRuntime();
+    status.end(reason);
+    element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:reason}));
+    resize();
+  }
   async function flush() {
     timer = null;
     const block = latest;
@@ -121,22 +133,64 @@ export function createLayout(resize) {
         if (icons) sheets.push(icons);
       }
       if (destroyed || latest !== block) return;
+      disposeRuntime();
       root.adoptedStyleSheets = result.sheet ? [...sheets, result.sheet] : sheets;
       release();
       reconcile(root, result.nodes);
+      const scriptAnchors = extractScriptAnchors(root);
       if (!partial) {
         enhance(root);
-        controls(root,resize);
+        const hasScripts = Boolean(result.scripts?.length);
+        controlBridge = controls(root, resize, { hasScripts });
         compose(block.visuals);
-        status.end();
+        if (hasScripts) {
+          if (block.allowApp === false) {
+            reportScriptFailure("回答未正常结束，交互脚本未启动");
+            return;
+          }
+          status.begin("正在初始化交互");
+          let runtimeFailed = false;
+          try {
+            const { runHtmlScripts } = await import("./sandbox.js?v=interactive-8");
+            if (destroyed || latest !== block) return;
+            const instance = await runHtmlScripts(root, result.scripts, {
+              resize,
+              bridge: controlBridge,
+              scriptAnchors,
+              onError(detail) {
+                runtimeFailed = true;
+                if (destroyed || latest !== block) return;
+                reportScriptFailure(detail);
+              },
+            });
+            if (destroyed || latest !== block) {
+              instance.dispose();
+              return;
+            }
+            if (!runtimeFailed) {
+              runtime = instance;
+              status.end();
+            }
+          } catch (error) {
+            if (destroyed || latest !== block) return;
+            const reason = error instanceof HtmlScriptError ? error.message : "交互脚本初始化失败";
+            reportScriptFailure(reason);
+            return;
+          }
+        } else {
+          status.end();
+        }
       }
-    } catch {
+    } catch (error) {
       if (destroyed || latest !== block || partial) return;
+      disposeRuntime();
       release();
       status.end();
       root.adoptedStyleSheets = [];
       element.style.overflowWrap = "anywhere";
-      const reason = block.phase === "incomplete" ? "卡片围栏未闭合" : "布局为空、超出限制或样式资源不可用";
+      const reason = block.phase === "incomplete"
+        ? "卡片围栏未闭合"
+        : error instanceof HtmlScriptError ? error.message : "布局为空、超出限制或样式资源不可用";
       root.textContent = reason;
       element.dispatchEvent(new CustomEvent("render-failure", {bubbles:true, detail:reason}));
     }
@@ -146,10 +200,31 @@ export function createLayout(resize) {
     if (latest?.source === block.source && latest.phase === block.phase) return;
     latest = block;
     if (block.phase === "drawing") {
-      if (!root.hasChildNodes()) status.begin("正在排版");
+      if (/<script[\s>]/i.test(block.source)) status.begin("正在生成交互逻辑");
+      else if (!root.hasChildNodes()) status.begin("正在排版");
       timer ??= setTimeout(flush, root.hasChildNodes() ? 64 : 32);
     } else { clearTimeout(timer); status.begin("正在完成排版"); flush(); }
-  }, destroy() { destroyed = true; release(); clearTimeout(timer); status.end(); } };
+  }, destroy() { destroyed = true; disposeRuntime(); release(); clearTimeout(timer); status.end(); } };
+}
+
+function extractScriptAnchors(root) {
+  const anchors = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  const markers = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    const match = /^__script_(\d+)$/.exec(node.data);
+    if (match) markers.push({ index: Number(match[1]), node });
+  }
+  for (const { index, node: marker } of markers) {
+    anchors[index] = {
+      parent: marker.parentNode,
+      prev: marker.previousElementSibling,
+      next: marker.nextElementSibling,
+    };
+    marker.remove();
+  }
+  return anchors;
 }
 
 function reconcile(parent, children) {

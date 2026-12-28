@@ -40,7 +40,8 @@ export function prepareGallery(source, searches, cached) {
   for (const item of items) {
     const query = typeof item?.query === "string" ? item.query.trim() : "";
     const count = numeric(item?.count ?? data?.count ?? 5);
-    const type = keyword(item?.type ?? data?.type);
+    const rawType = item?.type ?? data?.type;
+    const type = rawType === undefined ? "web" : keyword(rawType);
     if (!query || Array.from(query).length > 160 || !["web", "stock"].includes(type) ||
         !Number.isInteger(count) || count < 1) return null;
     entries.push({item, params:{query, type, count}});

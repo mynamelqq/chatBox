@@ -1,12 +1,32 @@
 # 聊天消息可视化技术框架报告
 
-## 1. 交付范围
+## 0. DIL 2.0：AI Native UI Runtime（默认主力机制）
+
+在保留原有 6 类 `-render` 围栏完全兼容历史消息的基础上，`chatBox` 新增了统一的无围栏声明式界面运行时 **DIL 2.0**（位于 `web/dil/`）：
+
+| 层次 | 核心模块 | 职责 |
+| --- | --- | --- |
+| Protocol Layer | `web/dil/catalog.json`、`web/dil/catalog.js`、`web/dil/parser.js`、`GET /api/capabilities` | 四层能力协议与动态能力协商；四层防误判无围栏拆分；`Streaming AST → Committed AST` 双阶段确定性解析；UTF-16/码点双向偏移转换 |
+| Runtime & Security | `web/dil/expr.js`、`web/dil/graph.js`、`web/dil/runtime.js` | L1/L2/L3 安全分层；基于本地 Acorn 的纯 AST 子集解释器（零 `eval` / `new Function`）；显式依赖图与环检测；作用域状态三态生命周期（`Active`/`Suspended`/`Disposed`） |
+| Renderer & Components | `web/dil/renderer.js`、`web/dil/components.js`、`web/dil/theme.css` | 6 步更新事务（异常回滚保留上一帧）+ Keyed VNode Diff；共享 Shadow DOM 样式表；内联响应式 `<svg>`、细粒度刷新 `<Chart>`、`<AsyncImage>`、`<carousel>`、`<tabs>`、`<accordion>` 与交互控件 |
+| Resource & Action | `web/dil/resources.js`、`web/dil/actions.js`、`image_search.py` | 前端 `DilResourceScheduler`（优先级、取消、去重、预算）+ 服务端 `DilPrefetchScheduler`（SSE 旁路预热与配置指纹缓存隔离）；`ActionRegistry` 宿主权限执行 |
+| Observability | `web/dil/telemetry.js`、`server.py` (`dil_metrics`) | 首可见/首可交互耗时、解析/编译/更新耗时、状态保留率、DOM 复用率、安全拦截与组件级诊断 |
+
+复测新增命令：
+```sh
+python -B -m unittest discover -s tests -p "test_dil_server.py" -v
+node tests/test_dil_p0.cjs
+node tests/test_dil_p1.cjs
+node tests/test_dil.cjs
+```
+
+## 1. 交付范围（传统 6 类围栏与兼容边界）
 
 同一条助手消息可以交替出现 Markdown、静态卡片、矢量图、统计图和可操作的网页应用。服务端继续传输和保存原始 Markdown。图形、页面实例和用户操作只存在于浏览器中。原生 JavaScript 管理消息列表，SVG 继续用 Vue Reactivity。没有新增数据库表、SSE 事件、构建工具或运行服务。
 
 | 需求 | 围栏 | 浏览器呈现 | 生成中 | 历史打开 |
 | --- | --- | --- | --- | --- |
-| 进度、统计、布局、表格 | `html-render` | div 内的 Shadow DOM | 首次约 32 ms，后续约 64 ms 合并文字和布局 | 自动重建 |
+| 自定义布局、视觉效果、动画、内联交互 | `html-render` | div 内的 Shadow DOM（无 iframe，支持受限内联脚本） | 首次约 32 ms，后续约 64 ms 合并预览，闭合后启用交互 | 自动重建 |
 | 精确连线、结构图 | `svg-render` | Data URL 图片 | 校验可闭合的快照 | 按当前主题重建 |
 | 统计图 | `chart-render` | 本地 ECharts | 按有效数据点更新同一图表 | 接近视口再加载 |
 | 三维几何 | `three-render` | 沙箱中运行本地 Three.js | 通过专用消息端口追加已校验的物体 | 接近视口再加载 |
@@ -19,6 +39,8 @@
 同一显示帧内的 SSE 片段合并处理，结束时立即提交。数据预览由 [previewData](../web/render/normalize.js) 扫描字符串、注释和嵌套边界，在完整值之后临时闭合数组和对象。末尾数字等分隔符确认后才绘制。三维预览只接受完整物体。最终校验始终读取原文。浏览器回归见 [test_stream_preview.cjs](../tests/test_stream_preview.cjs)。
 
 ## 2. 从模型到浏览器
+
+正文和组件由同一次模型请求流式返回。模型根据每个知识点选择媒介，服务端保留原始围栏，浏览器负责解析与渲染。旧客户端传入 `visual_mode: "auto"` 时使用精简提示词，旧的 `two_stage_svg` 字段不再启用额外请求。
 
 ```text
 web/render/catalog.json ──→ server.py 生成 VISUAL_INSTRUCTIONS
@@ -42,7 +64,9 @@ web/render/catalog.json ──→ server.py 生成 VISUAL_INSTRUCTIONS
 
 [能力清单](../web/render/catalog.json) 记录协议版本、围栏、标签、属性、枚举、限制、示例和可选库。服务端启动时将其与 SVG 绘图规范组合。Anthropic 使用 system，Gemini 使用 systemInstruction，OpenAI 兼容接口和本地模型使用首条 system 消息。前端单独验证每个块。模型提示只负责引导生成。清单加载失败时浏览器保留旧 SVG 和普通代码展示。
 
-[分块器](../web/render/protocol.js) 识别反引号和波浪线围栏，保留起点、源码、类型和 drawing、final、incomplete 阶段。流式追加时缓存以完整围栏和换行结束的前缀。最后一个 SVG 仍需检查后续图注。`request_id` 与 `resume_from` 负责同一轮补帧。临时回答保留在原消息节点上，历史同步时只关联唯一匹配的新增助手消息，再按消息 ID 复用。
+[分块器](../web/render/protocol.js) 识别 DIL、反引号和波浪线围栏，保留起止位置、源码、类型和 drawing、final、incomplete 阶段。流式追加时复用已确定边界的前缀。最后一个 DIL 块需等待后续内容确认是否合并，最后一个 SVG 围栏仍需检查后续图注。结束时对完整原文重新分块。`request_id` 与 `resume_from` 负责同一轮补帧。临时回答保留在原消息节点上，历史同步时只关联唯一匹配的新增助手消息，再按消息 ID 复用。
+
+`window.__dilMetrics()` 中的 `statePreservationAttempts` 统计声明同步前已有且应保留的状态槽，`statePreservationHits` 统计同步后引用和值都保持不变的次数。没有样本时 `statePreservationRate` 返回 `null`。控件焦点、选区和节点复用另由浏览器测试验证。
 
 普通对话、追问和整条重试使用所选模式的提示词。三档共用英文核心指令，默认用简体中文回答，图内标签和控件也遵循用户的语言要求。短追问结合上下文理解，宽泛的学习问题按读者水平展开。翻译、改写、纯文本和指定格式的请求优先遵循交付要求。
 
@@ -148,9 +172,13 @@ web/render/catalog.json ──→ server.py 生成 VISUAL_INSTRUCTIONS
 
 [分词器](../web/html/parse.js) 在字符串上跟踪引号、标签栈和闭合边界。每次预览重新解析累计片段，保留完整顶层节点和嵌套 div 布局里已经闭合的子项。第二条进度的属性只收到一半时，第一条仍在原位置。定稿时由浏览器在独立文档的惰性 template 内解析，支持标准 HTML 实体、未加引号的属性和可省略的结束标签。解析节点不会直接挂载。更新按节点比较，未变的子树保留。
 
-[校验器](../web/html/validate.js) 逐节点创建安全副本。陌生容器只保留可用子项。脚本、事件、嵌套页面、资源和导航能力不会带入副本。无效属性单独忽略，无法解释的进度显示占位，避免显示错误比例。没有可用内容、围栏残缺、超出结构限制时才显示错误提示。上限为 128 KiB、24 层、1,000 个节点，流式阶段按分词计数。
+[校验器](../web/html/validate.js) 逐节点创建安全副本。陌生容器只保留可用子项。内联普通 `<script>` 在定稿阶段提取，不直接挂载到 DOM，外部脚本、模块脚本、内联 `on*` 事件、嵌套页面、资源和导航能力不会带入副本。无效属性单独忽略，无法解释的进度显示占位，避免显示错误比例。没有可用内容、围栏残缺、超出结构限制时才显示错误提示。上限为 128 KiB、24 层、1,000 个节点，脚本上限 4 段共 32 KiB，流式阶段按分词计数。
 
-[样式过滤](../web/html/styles.js) 用未挂载的 CSSOM 解析简写、注释和各条声明。静态布局只复制受支持的展示属性及受控函数，忽略资源地址、定位、越界选择器和模型提供的 @ 规则。安全样式保留在 Shadow DOM 内。静态网格按展开后的行、列分别限制为 64 条轨道。窄屏下样式表中的 2–4 列等宽卡片自动转为单列，保留带行标的网格和多周热力图。每块最多处理 128 条静态样式规则。iframe 在独立沙箱内使用更宽的样式范围，允许媒体查询，保留 CSP。无效的样式和普通属性局部忽略，危险的应用标记和不完整的脚本仍阻止应用启动。
+复杂图文排版、界面原型、CSS 动效与内联交互组件可用 `html-render`。模型在片段的 `<style>` 中写 `@keyframes` 和交互样式，直接编写自定义 `<button>`、`<input>`、`<select>` 等控件，并通过受限的内联 `<script>` 实现状态管理、动画播放控制（播放/暂停/重播）、动态修改组件内容和自定义事件交互，无需 iframe。流式阶段仅预览静态 HTML 与 CSS，围栏闭合后由 [沙箱运行器](../web/html/sandbox.js) 使用本地 Acorn 做 ES2022 语法与静态 AST 安全检查、动态属性键校验与循环步数限制，并在仅限当前 Shadow DOM 的安全 DOM 门面内执行脚本。平台统一接管定时器、动画帧与事件监听器的生命周期清理，以及异常隔离与修复提示。
+
+旧消息中的 `data-control="replay|pause|resume"` 与 `data-motion="group"` 仍保留渲染兼容，新的系统提示词不再介绍这些专用动画控制协议，由模型通过 `html-render` 的自定义按钮与受限脚本或 `app-render` 自主实现。
+
+[样式过滤](../web/html/styles.js) 用未挂载的 CSSOM 解析简写、注释和各条声明。片段逐帧过滤关键帧，支持本地 CSS 变量与常见交互伪类/属性选择器，忽略资源地址、固定定位、越界选择器和其他 @ 规则。安全样式保留在 Shadow DOM 内。网格按展开后的行、列分别限制为 64 条轨道。窄屏下样式表中的 2–4 列等宽卡片自动转为单列，保留带行标的网格和多周热力图。每块最多处理 160 条样式规则，含关键帧。iframe 在独立沙箱内使用更宽的样式范围，允许媒体查询，保留 CSP。无效的样式和普通属性局部忽略，危险的应用标记和不完整的脚本仍阻止应用启动。
 
 ### SVG 图解
 
@@ -163,6 +191,37 @@ web/render/catalog.json ──→ server.py 生成 VISUAL_INSTRUCTIONS
 ```
 
 [SVG 专项报告](svg-rendering.md) 说明快照生成、XML 校验、颜色注入、图片解码、图注。竖图允许随正文展开至 1200px，其余图形按视口和聊天区高度约束。没有 Blob URL 需要回收。
+
+声明式图解可在由多行组成的 `column` 上设置 `align="tracks"`。各行里具有相同 `identity` 的元素共享横向位置，缺项自然留空。由多列组成的 `row` 可用同样的方法对齐纵向位置。每行或每列也可包在单独的 `group` 里。相同身份的节点和单元默认使用相同色调，单个元素仍可覆盖色调。对齐尊重每条行列的原顺序，顺序冲突时保留独立排布。
+
+```svg-render
+<diagram title="两轮读数">
+  <column align="tracks">
+    <row><node identity="a">A · 12</node><node identity="c">C · 24</node></row>
+    <row><node identity="a">A · 13</node><node>B · 19</node><node identity="c">C · 25</node></row>
+  </column>
+</diagram>
+```
+
+相邻字段、内部包含和对齐可以直接用布局表达。确实需要画线时，用独立的 `id` 指定端点。`relation="same"` 默认绘制无箭头虚线，`relation="maps-to"` 默认绘制无箭头实线。两者都不参与自动分层，显式指定的连线方向仍然有效。原生 SVG 继续支持自由构图。
+
+省略 `align="tracks"` 和 `identity` 时，渲染器也会尝试用上述两种关系对齐相邻行或列里的明确端点。会影响元素顺序、造成同一行重叠，或需要移动手工定位元素时，保留各自的布局。连续字段带不参与这项推断。
+
+逻辑对象可在根级 `collection` 中用 `item id="…"` 定义一次，再用 `<use ref="…"/>` 放进各行或列。引用同一对象的实例自动共享对齐身份。定义只被实例化一次时可以用定义 ID 寻址。同一定义有多个实例时，需要用对应实例的独立 `id` 作为端点。给行或列设置 `connect="next"`，才会按声明的顺序连接相邻实例。显式连线会覆盖同向的自动连线。
+
+```svg-render
+<diagram title="结构示意">
+  <collection id="parts">
+    <item id="a">A</item><item id="b">B</item><item id="c">C</item>
+  </collection>
+  <column>
+    <row connect="next"><use ref="a"/><use ref="c"/></row>
+    <row connect="next"><use ref="a"/><use ref="b"/><use ref="c"/></row>
+  </column>
+</diagram>
+```
+
+只有声明的实例才会绘制。渲染器不会补出缺失的层、对象或跨层引用。用于教学的假设数据应在标题或图注中注明是示意。
 
 ### 交互模拟
 
@@ -229,6 +288,18 @@ web/render/catalog.json ──→ server.py 生成 VISUAL_INSTRUCTIONS
 新增能力时同步更新清单、校验器、主题或装配代码、示例测试和 [package.py](../package.py) 的 FILES。重启服务并刷新前端，确保模型说明和浏览器规则来自同一版本。关闭应用功能可移除清单 fences 中的 app 项，并同步部署前后端。
 
 ## 6. 验收和复测
+
+### 结构语义完整率
+
+[关系完整性离线验收](relationship-integrity-audit.md)记录了三条固定历史回答的逐图检验。无需重新调用模型。
+
+测试前为每题列出图里必须能看出的对象、关系和状态。一项只有在图中能辨认且表达正确时才记通过。正文提到但图里没画、端点指错、不同图里的同一示例互相矛盾，都不计为通过。分开记录 SVG 编译通过率、结构语义完整率、生成耗时和模型是否采用实例语法。示意数据要说明假设，不应被当作实际观测。
+
+| 试题 | 四项检查 |
+| --- | --- |
+| 跳表 | 多层索引、底层完整有序序列、跨层身份一致、各层前向指针可读 |
+| B+ 树 | 父子指针明确、分裂前后及父分隔键、叶子链可追踪、范围查询路径可追踪 |
+| TCP 首部 | 固定字段按线序及正确行列排列、字段位宽和控制位正确、固定头与选项填充及载荷有清楚边界、首部长度示例自洽 |
 
 | 范围 | 结果 |
 | --- | --- |

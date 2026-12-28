@@ -99,8 +99,11 @@ export function bootstrap(nonce, icons, preview) {
     });
   }
   let failed = false;
-  function fail() {
-    if (!failed) send({ type: "error" });
+  function fail(event) {
+    if (!failed) {
+      const detail = String(event?.message || event?.reason?.message || event?.reason || "").trim().slice(0, 160);
+      send(detail ? { type: "error", detail } : { type: "error" });
+    }
     failed = true;
   }
   addEventListener("error", fail);
@@ -221,7 +224,11 @@ export function connect(frame, nonce, fail, resize) {
     port = event.ports[0];
     port.onmessage = ({data}) => {
       if (!port || !data || typeof data !== "object") return;
-      if (data.type === "error" && Object.keys(data).length === 1) return fail("应用脚本运行异常");
+      if (data.type === "error" && (Object.keys(data).length === 1 ||
+          (Object.keys(data).length === 2 && typeof data.detail === "string"))) {
+        const detail = typeof data.detail === "string" ? data.detail.trim().slice(0, 160) : "";
+        return fail(detail ? "应用脚本运行异常：" + detail : "应用脚本运行异常");
+      }
       if (data.type !== "resize" || !Number.isSafeInteger(data.height) || data.height < 0 ||
           data.height > 1000000 || !Number.isSafeInteger(data.width) || data.width <= 0 ||
           Object.keys(data).length !== 3) return;

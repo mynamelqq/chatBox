@@ -3,7 +3,7 @@ import { asList, keyword, numeric, readData, previewData } from "./normalize.js"
 import { createLoadingState } from "./loading.js";
 
 let loading;
-function loadCharts() {
+export function loadCharts() {
   if (!loading) loading = import("../vendor/echarts.min.js").then(() => window.echarts);
   return loading;
 }
@@ -19,7 +19,7 @@ export function parseChart(source) {
   return buildChart(readData(source));
 }
 
-function buildChart(raw, partial = false) {
+export function buildChart(raw, partial = false) {
   const type = keyword(raw.type);
   const title = raw.title ?? "";
   const labels = (raw.labels ?? raw.categories ?? []).map(v => number(v) ? String(v) : v);

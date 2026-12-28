@@ -1,0 +1,233 @@
+{
+  "widths": [
+    921,
+    640,
+    340
+  ],
+  "order": [
+    "before",
+    "after"
+  ],
+  "reference": [
+    {
+      "blocks": 1,
+      "errors": [],
+      "rows": [
+        {
+          "width": 921,
+          "canvas": 853,
+          "inner": 853,
+          "pan": false,
+          "median": 28.03,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 13
+        },
+        {
+          "width": 640,
+          "canvas": 572,
+          "inner": 572,
+          "pan": false,
+          "median": 18.79,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 13
+        },
+        {
+          "width": 340,
+          "canvas": 351,
+          "inner": 272,
+          "pan": true,
+          "median": 11.53,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 13
+        }
+      ]
+    },
+    {
+      "blocks": 1,
+      "errors": [],
+      "rows": [
+        {
+          "width": 921,
+          "canvas": 891,
+          "inner": 891,
+          "pan": false,
+          "median": 29.28,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 13
+        },
+        {
+          "width": 640,
+          "canvas": 610,
+          "inner": 610,
+          "pan": false,
+          "median": 20.04,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 13
+        },
+        {
+          "width": 340,
+          "canvas": 350,
+          "inner": 310,
+          "pan": true,
+          "median": 11.5,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 13
+        }
+      ]
+    }
+  ],
+  "A": [
+    {
+      "blocks": 1,
+      "errors": [],
+      "rows": [
+        {
+          "width": 921,
+          "canvas": 879,
+          "inner": 879,
+          "pan": false,
+          "median": 25.11,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 10
+        },
+        {
+          "width": 640,
+          "canvas": 598,
+          "inner": 598,
+          "pan": false,
+          "median": 17.08,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 10
+        },
+        {
+          "width": 340,
+          "canvas": 386,
+          "inner": 298,
+          "pan": true,
+          "median": 11.03,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 10
+        }
+      ]
+    },
+    {
+      "blocks": 1,
+      "errors": [],
+      "rows": [
+        {
+          "width": 921,
+          "canvas": 879,
+          "inner": 879,
+          "pan": false,
+          "median": 25.11,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 10
+        },
+        {
+          "width": 640,
+          "canvas": 598,
+          "inner": 598,
+          "pan": false,
+          "median": 17.08,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 10
+        },
+        {
+          "width": 340,
+          "canvas": 386,
+          "inner": 298,
+          "pan": true,
+          "median": 11.03,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 10
+        }
+      ]
+    }
+  ],
+  "B": [
+    {
+      "blocks": 1,
+      "errors": [],
+      "rows": [
+        {
+          "width": 921,
+          "canvas": 879,
+          "inner": 879,
+          "pan": false,
+          "median": 29.77,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 7
+        },
+        {
+          "width": 640,
+          "canvas": 598,
+          "inner": 598,
+          "pan": false,
+          "median": 20.25,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 7
+        },
+        {
+          "width": 340,
+          "canvas": 327,
+          "inner": 298,
+          "pan": true,
+          "median": 11.08,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 7
+        }
+      ]
+    },
+    {
+      "blocks": 1,
+      "errors": [],
+      "rows": [
+        {
+          "width": 921,
+          "canvas": 879,
+          "inner": 879,
+          "pan": false,
+          "median": 29.77,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 7
+        },
+        {
+          "width": 640,
+          "canvas": 598,
+          "inner": 598,
+          "pan": false,
+          "median": 20.25,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 7
+        },
+        {
+          "width": 340,
+          "canvas": 327,
+          "inner": 298,
+          "pan": true,
+          "median": 11.08,
+          "clipped": [],
+          "overlaps": [],
+          "labels": 7
+        }
+      ]
+    }
+  ]
+}

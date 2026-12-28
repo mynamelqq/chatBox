@@ -1,0 +1,41 @@
+{
+  "protocol": "B",
+  "profile": "local",
+  "prompt": "0cf9589e2b9c",
+  "chars": 6948,
+  "model": "gpt-6.2-sol",
+  "thinking_level": "medium",
+  "loopback": true,
+  "answers": [
+    {
+      "mid": 1102,
+      "round": 1,
+      "question": "redis内存结构",
+      "attempts": 1,
+      "effort": "medium",
+      "history": "0bb241f61bbbe693",
+      "inputChars": 6957,
+      "first": 8.922,
+      "usage": {
+        "completion_tokens": 2001,
+        "completion_tokens_details": {
+          "reasoning_tokens": 154
+        },
+        "prompt_tokens": 1482,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_creation_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 3483
+      },
+      "limit": "none",
+      "answer": "Redis 的内存结构可以分三层看：**数据库怎么找到一个键，值在内存里怎么存，以及这些数据最终占了多少进程内存。** 例如，`HGET user:42 city` 先按 `user:42` 找到一个 Hash 对象，再按这个对象的内部编码查找 `city`。同一个 Hash，不同编码的查找成本和内存开销可能差很多。\n\n## 1. 数据库层：先找到键，再拿到值对象\n\n以 Redis 7.x 的经典实现为例，每个逻辑数据库主要维护两张表：\n\n- **主键空间**：用哈希表把键映射到值对象。键名通常用 SDS（简单动态字符串）保存。查找时，Redis 对键名计算哈希、定位桶，再比较键名确认命中；平均查找复杂度为 \\(O(1)\\)。\n- **过期索引**：只记录设置了过期时间的键，保存的是过期时间戳。`EXPIRE` 不会把 TTL 写进值对象，也不会复制一份值。Redis 会在访问键时检查它是否过期，也会在后台周期性地抽样清理过期键。\n\n<svg viewBox=\"0 0 620 194\" width=\"100%\" theme=\"clean\" caption=\"同一个键在主键空间中指向值；只有设置了 TTL，才会在过期索引中有记录。\">\n  <rect x=\"35\" y=\"17\" width=\"224\" height=\"71\" rx=\"9\" fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\" />\n  <text x=\"53\" y=\"44\" font-size=\"21\" fill=\"var(--ink)\">主键空间</text>\n  <text x=\"53\" y=\"71\" font-size=\"19\" fill=\"var(--ink)\">键：user:42</text>\n  <path d=\"M 259 53 H 350\" fill=\"none\" stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\" />\n  <rect x=\"360\" y=\"17\" width=\"224\" height=\"71\" rx=\"9\" fill=\"var(--surface)\" stroke=\"var(--edge)\" />\n  <text x=\"378\" y=\"44\" font-size=\"21\" fill=\"var(--ink)\">Hash 值对象</text>\n  <text x=\"378\" y=\"71\" font-size=\"19\" fill=\"var(--ink)\">city：杭州</text>\n  <rect x=\"35\" y=\"108\" width=\"224\" height=\"71\" rx=\"9\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\" />\n  <text x=\"53\" y=\"135\" font-size=\"21\" fill=\"var(--ink)\">过期索引</text>\n  <text x=\"53\" y=\"162\" font-size=\"19\" fill=\"var(--ink)\">键：user:42</text>\n  <path d=\"M 259 144 H 350\" fill=\"none\" stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\" />\n  <rect x=\"360\" y=\"108\" width=\"224\" height=\"71\" rx=\"9\" fill=\"var(--surface)\" stroke=\"var(--edge)\" />\n  <text x=\"378\" y=\"151\" font-size=\"21\" fill=\"var(--ink)\">过期时间戳</text>\n</svg>\n\n主哈希表扩容时，Redis 通常采用**渐进式 rehash**：新旧表暂时共存，旧表中的条目分批迁到新表，查找在必要时检查两张表。这样能避免一次迁完造成长暂停，但扩容期间会多占一份桶数组的空间，并不是把所有值复制一遍。\n\n## 2. 对象层：数据类型决定用法，编码决定存法\n\n**类型**决定能用什么命令，**编码**决定数据实际怎么排在内存里。`TYPE user:42` 看到的是 `hash`，`OBJECT ENCODING user:42` 看到的可能是 `listpack` 或 `hashtable`。应用仍然用 `HGET`，不需要关心 Redis 何时换编码。\n\n| 类型 | 常见内部编码 | 为什么这样存 |\n|---|---|---|\n| String | `int`、`embstr`、`raw` | 能直接表示的整数不必另存文本；短字符串可把对象和字符串放在同一次分配里；普通 `raw` 字符串则单独分配字符串空间。 |\n| Hash | `listpack`、`hashtable` | 小 Hash 把字段和值紧凑地排在一起；变大后改用哈希表，按字段查找不必逐项扫描。 |\n| List | `quicklist` | 用链表连接多个紧凑数据块，兼顾两端操作和内存效率，不必为每个元素单独分配一个链表节点。 |\n| Set | `intset`、`listpack`、`hashtable` | 小型纯整数集合可用紧凑的有序整数数组；部分版本也支持小集合用 `listpack`；哈希表适合较大的集合做成员判断。 |\n| Zset | `listpack`、`skiplist` | 小集合可紧凑存储；较大的集合用跳表配合字典，分别支持按分数排序、范围查询和按成员查找。 |\n\n具体编码和转换阈值随版本、配置而变。例如，Redis 7.2 起支持 Set 使用 `listpack`。\n\n回到 `HGET user:42 city`：如果这个 Hash 很小，Redis 可以把 `name`、`city` 等字段和值连续放在一个 `listpack` 里。查询时从头逐项比较字段，找到 `city` 后取出对应的值。好处是省掉了每个字段的哈希表条目和指针，代价是最坏要扫描整个 Hash。如果字段数或某个字段、值的长度超过配置阈值，Redis 会把已有内容转成哈希表。此后 `HGET` 按字段哈希定位，平均查找复杂度降到 \\(O(1)\\)，但会增加桶和条目的内存开销。\n\n## 3. 进程层：数据变少，RSS 不一定马上下降\n\n排查内存时，先分清这几个指标：\n\n| 看什么 | 命令或指标 | 能回答的问题 |\n|---|---|---|\n| 单个键的开销 | `MEMORY USAGE user:42` | 这个键和值连同相关结构大约占多少内存？对复杂类型，默认可能采用采样估算。 |\n| Redis 的分配总量 | `INFO memory` 中的 `used_memory` | Redis 当前通过分配器分配了多少内存？除了数据和索引，也包含缓冲区等开销。 |\n| 操作系统看到的常驻内存 | `INFO memory` 中的 `used_memory_rss` | Redis 进程当前有多少内存页驻留在物理内存中？ |\n| 分配器和其他开销 | `MEMORY STATS` | 差额更可能来自数据结构、缓冲区，还是分配器与驻留内存开销？ |\n\n比如，批量 `DEL` 后，键和值被释放，`used_memory` 可能明显下降，但 **RSS 不一定同步下降**：释放的小块所在的内存页可能还放着其他对象，或者分配器暂时保留了这些页供后续分配使用。所以，RSS 没降不等于键没删掉，也不能仅凭 RSS 和 `used_memory` 的差额判定内存泄漏。另一个常见混淆是把 `maxmemory` 当作进程 RSS 的硬上限；它是 Redis 判断何时淘汰键或拒绝相关写入的阈值，并不是操作系统级内存限额。\n\n实际排查时，**想知道某个键为什么大，就结合 `TYPE`、`OBJECT ENCODING` 和 `MEMORY USAGE` 看；想知道整个实例为什么占内存，就从 `INFO memory` 和 `MEMORY STATS` 看起。**",
+      "seconds": 42.719
+    }
+  ]
+}

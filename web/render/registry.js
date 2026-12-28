@@ -1,15 +1,17 @@
-import { createDiagram } from "../svg/render.js?v=svg-8";
-import { createLayout } from "../html/render.js?v=2";
-import { createAppFrame } from "../app-frame/frame.js?v=2";
+import { createDiagram } from "../svg/render.js?v=svg-37";
+import { createLayout } from "../html/render.js?v=14";
+import { createAppFrame } from "../app-frame/frame.js?v=19";
 
-import { createCode } from "./markdown.js?v=4";
+import { createCode } from "./markdown.js";
 import { createChart } from "./chart.js?v=2";
 import { createThree } from "./three.js?v=2";
-import { createImageCard, prepareGallery } from "./image.js?v=gallery-5";
+import { createImageCard, prepareGallery } from "./image.js?v=gallery-6";
+import { createDilBlock } from "../dil/components.js?v=dil-17";
 export { prepareGallery };
 
 const factories = new Map([["html", createLayout], ["app", createAppFrame],
-  ["code", createCode], ["chart", createChart], ["three", createThree], ["image", createImageCard]]);
+  ["code", createCode], ["chart", createChart], ["three", createThree],
+  ["image", createImageCard], ["dil", createDilBlock]]);
 
 export function createRenderer(kind, resize) {
   if (kind === "svg") return createDiagram(resize);
