@@ -3,6 +3,19 @@ export { splitMarkdown } from "../render/protocol.js";
 // Find a complete prefix, never repair a half-written attribute or path.
 // The result still has to pass the same XML validator as a final document.
 export function previewSource(source, rootOnly = false) {
+  source=source.replace(/^(\s*)<native(?=[\s>])/,"$1<svg").replace(/<\/native>\s*$/, "</svg>");
+  if (/^\s*<diagram\b/.test(source)) {
+    source = source
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<([a-zA-Z]+)\b((?:"[^"]*"|'[^']*'|[^"'<>])*?)(\/?)>/g, (m, tag, attrs, slash) => {
+        const fixed = attrs.split(/("[^"]*"|'[^']*')/).map((part, i) =>
+          i % 2 ? part : part.replace(/(^|\s)dashed(?=\s|$)/g, '$1dashed="true"')
+        ).join("");
+        return `<${tag}${fixed}${slash}>`;
+      })
+      .replace(/<link\b((?:"[^"]*"|'[^']*'|[^"'<>])*?)>(?=\s*<(?!\/link\s*>))/gi,
+        (match, attrs) => attrs.trimEnd().endsWith("/") ? match : `<link${attrs}/>`);
+  }
   const stack = [];
   let cursor = 0;
   let end = 0;
@@ -39,6 +52,12 @@ export function previewSource(source, rootOnly = false) {
       }
       if (stack.length > 32) break;
       continue;
+    }
+    if (stack[0] === "diagram" && stack.every(name =>
+        ["diagram","row","column","group","grid","strip"].includes(name)) &&
+        tag[2] !== "title") {
+      end = cursor;
+      suffix = stack.slice().reverse().map(name => "</" + name + ">").join("");
     }
     if (stack[0] === "svg" && stack.every((name, n) => !n || name === "g") &&
         !["defs", "title", "desc"].includes(tag[2])) {

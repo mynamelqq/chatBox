@@ -1,0 +1,430 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+function modUrl(rel) {
+  return pathToFileURL(path.join(__dirname, "..", rel)).href;
+}
+
+// Lightweight headless DOM container for verifying exact node identity reuse in Node.
+function createMockNode(kind, props = {}) {
+  const node = {
+    kind,
+    props: { ...props },
+    text: "",
+    parentNode: null,
+    childNodes: [],
+    appendChild(child) {
+      if (child.parentNode) child.remove();
+      child.parentNode = this;
+      this.childNodes.push(child);
+      return child;
+    },
+    insertBefore(child, ref) {
+      if (child.parentNode) child.remove();
+      child.parentNode = this;
+      const idx = this.childNodes.indexOf(ref);
+      if (idx < 0) this.childNodes.push(child);
+      else this.childNodes.splice(idx, 0, child);
+      return child;
+    },
+    remove() {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.childNodes.indexOf(this);
+      if (idx >= 0) this.parentNode.childNodes.splice(idx, 1);
+      this.parentNode = null;
+    },
+    get lastChild() {
+      return this.childNodes[this.childNodes.length - 1] || null;
+    },
+  };
+  return node;
+}
+
+function createMockAdapter() {
+  return {
+    create(vnode, patchChildren) {
+      const el = createMockNode(vnode.vtype === "element" ? vnode.tag : vnode.vtype, vnode.props || {});
+      el.vnode = vnode;
+      if (vnode.vtype === "markdown" || vnode.vtype === "text") {
+        el.text = vnode.text;
+      } else if (vnode.children) {
+        patchChildren(el, vnode.children);
+      }
+      return el;
+    },
+    update(el, vnode, patchChildren) {
+      el.vnode = vnode;
+      el.props = { ...(vnode.props || {}) };
+      if (vnode.vtype === "markdown" || vnode.vtype === "text") {
+        el.text = vnode.text;
+      } else if (vnode.children) {
+        patchChildren(el, vnode.children);
+      }
+      return el;
+    },
+  };
+}
+
+function findNode(root, predicate) {
+  if (predicate(root)) return root;
+  for (const child of root.childNodes || []) {
+    const found = findNode(child, predicate);
+    if (found) return found;
+  }
+  return null;
+}
+
+async function main() {
+  const { createDependencyGraph } = await import(modUrl("web/dil/graph.js"));
+  const { compileBodyStatement } = await import(modUrl("web/dil/expr.js"));
+  const { createDilRuntime } = await import(modUrl("web/dil/runtime.js"));
+  const { createTransactionalDilController, evaluateAstToVNodes } = await import(modUrl("web/dil/renderer.js"));
+
+  {
+    const { parseDil } = await import(modUrl("web/dil/parser.js"));
+    const runtime = createDilRuntime();
+    const draw = (d, attrs = "", extra = "", maxNodes = 100) => {
+      const src = `<svg><g><path d="${d}" markerEnd="url(#dil-arrow)" ${attrs}/></g>${extra}</svg>`;
+      const {vnodes, producedNodes} = evaluateAstToVNodes(parseDil(src).children, runtime,
+        {limits: {...runtime.limits, maxNodes}});
+      assert.ok(producedNodes <= maxNodes);
+      return vnodes[0].children[0].children;
+    };
+    const links = "M10 10 H90 M10 35 H90";
+    const paths = draw(links);
+    assert.deepEqual(paths.map(p => p.props.d), ["M10 10 H90", "M10 35 H90"]);
+    assert.notEqual(paths[0].key, paths[1].key);
+    assert.equal(paths[0].key, draw("M10 10 H90")[0].key);
+    assert.equal(draw("M1,2v20M50 3l5,6").length, 2);
+    assert.equal(draw("M1 2H50 M20 2V30").length, 1);
+    assert.equal(draw("M1 2H50 M50 2V30").length, 1);
+    assert.equal(draw("M1 2H50Z M40 5H50").length, 1);
+    assert.equal(draw("M1 2H50 m40 5H50").length, 1);
+    assert.equal(draw(links, 'id="route"').length, 1);
+    assert.equal(draw(links, "", '<defs><marker id="dil-arrow"/></defs>').length, 1);
+    assert.equal(draw(links, "", "", 3).length, 1);
+    runtime.destroy();
+  }
+
+  // 1. Dependency Graph: topological order, invalidation propagation, cycle detection
+  {
+    const g = createDependencyGraph();
+    const d1 = compileBodyStatement("const [a, setA] = DIL.useState(2); const b = a * 3; const c = b + 1; const z = 99;");
+    const r1 = g.sync(d1);
+    assert.ok(r1.order.indexOf("a") < r1.order.indexOf("b"));
+    assert.ok(r1.order.indexOf("b") < r1.order.indexOf("c"));
+
+    // Updating `b` invalidates `b` and `c`, NOT `a` or `z`.
+    const d2 = compileBodyStatement("const [a, setA] = DIL.useState(2); const b = a * 4; const c = b + 1; const z = 99;");
+    const r2 = g.sync(d2);
+    assert.ok(r2.invalidated.has("b") && r2.invalidated.has("c"));
+    assert.ok(!r2.invalidated.has("a") && !r2.invalidated.has("z"));
+
+    // Cycle detection rejects circular definitions cleanly
+    const cyclic = compileBodyStatement("const a = b + 1; const b = a + 1;");
+    assert.throws(() => g.sync(cyclic), err => err.code === "CIRCULAR_DEPENDENCY");
+    const duplicate = compileBodyStatement('const [x,setX] = DIL.useState(0,"slot"); const [y,setY] = DIL.useState(1,"slot");');
+    assert.throws(() => g.sync(duplicate), err => err.code === "DUPLICATE_STATE_KEY");
+  }
+
+  // 2. Streaming State Preservation (100%) + DOM Identity Reuse + Functional Updater
+  {
+    const runtime = createDilRuntime();
+    const container = createMockNode("root");
+    const adapter = createMockAdapter();
+    const diagnostics = [];
+    const ctrl = createTransactionalDilController({
+      blockId: "b0",
+      mountContainer: container,
+      runtime,
+      adapter,
+      onDiagnostic: d => { if (d) diagnostics.push(d); },
+    });
+
+    // Chunk 1 (streaming): slider appears while <box> is still unclosed!
+    const chunk1 = `{@body const [count, setCount] = DIL.useState(3)}
+<box border>
+  <title>计数演示</title>
+  <slider min={1} max={600} value={count} onChange={setCount} />`;
+    const res1 = ctrl.update(chunk1, { phase: "drawing", streaming: true });
+    assert.equal(runtime.telemetry.snapshot().statePreservationRate, null);
+    assert.equal(res1.committed, true);
+
+    const sliderBefore = findNode(container, n => n.kind === "slider");
+    assert.ok(sliderBefore, "slider must render during streaming");
+    assert.equal(sliderBefore.props.value, 3);
+
+    // User drags slider to 550 mid-stream!
+    sliderBefore.props.onChange(550);
+    assert.equal(sliderBefore.props.value, 550);
+
+    // Chunk 2 (streaming): adds derived `convert`, {#if}, and increment button using functional updater!
+    const chunk2 = chunk1 + `
+{@body const convert = count > 512}
+  {#if convert}
+    <badge color="success">Hashtable ({count})</badge>
+  {:else}
+    <badge color="info">Listpack ({count})</badge>
+  {/if}
+  <button onClick={() => setCount(c => c + 10)}>+10</button>
+</box>`;
+    const res2 = ctrl.update(chunk2, { phase: "drawing", streaming: true });
+    assert.equal(res2.committed, true);
+
+    // Final commit (Committed AST reconciliation)
+    const res3 = ctrl.update(chunk2, { phase: "final", streaming: false });
+    assert.equal(res3.committed, true);
+    assert.equal(diagnostics.length, 0);
+
+    const sliderAfter = findNode(container, n => n.kind === "slider");
+    assert.strictEqual(sliderAfter, sliderBefore, "slider DOM node MUST be reused across streaming updates");
+    assert.equal(sliderAfter.props.value, 550, "user state MUST be preserved (100%) across streaming updates");
+
+    const badge = findNode(container, n => n.kind === "badge");
+    assert.ok(badge && badge.childNodes[0].text.includes("Hashtable (550)"));
+
+    // Functional state updater `c => c + 10`
+    const btn = findNode(container, n => n.kind === "button");
+    btn.props.onClick();
+    assert.equal(sliderAfter.props.value, 560);
+    assert.ok(badge.childNodes[0].text.includes("Hashtable (560)"));
+
+    const snap = runtime.telemetry.snapshot();
+    assert.ok(snap.statePreservationAttempts >= 2);
+    assert.equal(snap.statePreservationRate, 1);
+    assert.ok(snap.domReuseRate > 0.5, `expected high domReuseRate, got ${snap.domReuseRate}`);
+    assert.ok(snap.firstVisualPaintMs !== null);
+    assert.ok(snap.firstInteractivePaintMs !== null);
+    ctrl.destroy();
+    runtime.destroy();
+  }
+
+  // 3. Scoped Isolation: two <scope> blocks with same variable name `count` never collide
+  {
+    const runtime = createDilRuntime();
+    const container = createMockNode("root");
+    const adapter = createMockAdapter();
+    const ctrl = createTransactionalDilController({
+      blockId: "b_scope",
+      mountContainer: container,
+      runtime,
+      adapter,
+    });
+
+    const scopedSource = `<row>
+  <scope id="left">
+    {@body const [count, setCount] = DIL.useState(10)}
+    <button key="incL" onClick={() => setCount(count + 1)}>{count}</button>
+  </scope>
+  <scope id="right">
+    {@body const [count, setCount] = DIL.useState(200)}
+    <button key="incR" onClick={() => setCount(count + 5)}>{count}</button>
+  </scope>
+</row>`;
+    assert.equal(ctrl.update(scopedSource, { phase: "final", streaming: false }).committed, true);
+
+    const btnL = findNode(container, n => n.vnode?.props?.key === "incL");
+    const btnR = findNode(container, n => n.vnode?.props?.key === "incR");
+    assert.equal(btnL.childNodes[0].text.trim(), "10");
+    assert.equal(btnR.childNodes[0].text.trim(), "200");
+
+    btnL.props.onClick();
+    assert.equal(btnL.childNodes[0].text.trim(), "11");
+    assert.equal(btnR.childNodes[0].text.trim(), "200", "right scope must remain isolated");
+
+    btnR.props.onClick();
+    assert.equal(btnL.childNodes[0].text.trim(), "11", "left scope must remain isolated");
+    assert.equal(btnR.childNodes[0].text.trim(), "205");
+    ctrl.destroy();
+    runtime.destroy();
+  }
+
+  // 4. Multi-island shared root scope + Transaction Abort keeps previous DOM intact
+  {
+    const runtime = createDilRuntime();
+    const c1 = createMockNode("root1");
+    const c2 = createMockNode("root2");
+    const adapter = createMockAdapter();
+
+    const ctrl1 = createTransactionalDilController({ blockId: "i1", mountContainer: c1, runtime, adapter });
+    const ctrl2 = createTransactionalDilController({ blockId: "i2", mountContainer: c2, runtime, adapter });
+
+    ctrl1.update(`{@body const [x, setX] = DIL.useState(42)}\n<button onClick={() => setX(99)}>Go</button>`, { phase: "final" });
+    ctrl2.update(`<box><text>Shared: {x}</text></box>`, { phase: "final" });
+
+    assert.ok(findNode(c2, n => n.kind === "text").childNodes[0].text.includes("Shared: 42"));
+    findNode(c1, n => n.kind === "button").props.onClick();
+    assert.ok(findNode(c2, n => n.kind === "text").childNodes[0].text.includes("Shared: 99"), "cross-island shared root state updates reactively");
+
+    // Now feed a cyclic/broken streaming chunk into ctrl2: transaction MUST abort and preserve old DOM!
+    const badChunk = `{@body const a = b + 1}\n{@body const b = a + 1}\n<box><text>Broken</text></box>`;
+    const aborted = ctrl2.update(badChunk, { phase: "drawing", streaming: true });
+    assert.equal(aborted.aborted, true);
+    assert.ok(findNode(c2, n => n.kind === "text").childNodes[0].text.includes("Shared: 99"), "previous DOM preserved after aborted transaction");
+
+    ctrl1.destroy();
+    ctrl2.destroy();
+    runtime.destroy();
+  }
+
+  {
+    const runtime = createDilRuntime();
+    const mountContainer = createMockNode("root");
+    const commits = [], diagnostics = [];
+    const ctrl = createTransactionalDilController({
+      blockId: "stream", runtime, mountContainer, adapter: createMockAdapter(),
+      onCommit: (_, final) => commits.push(final), onDiagnostic: d => diagnostics.push(d),
+    });
+    const source = '<scope id="outer">{@body const base = 5}<scope>' +
+      '{@body const [n,setN] = DIL.useState(base)}<button onClick={() => setN(n+1)}>{n}</button></scope></scope>';
+    ctrl.update(source, { phase: "final", streaming: true });
+    const button = findNode(mountContainer, n => n.kind === "button");
+    button.props.onClick();
+    ctrl.update(source, { phase: "final", streaming: false });
+    assert.equal(commits.at(-1), true);
+    assert.equal(button.childNodes[0].text, "6");
+    assert.equal(findNode(mountContainer, n => n.kind === "button"), button);
+    const invalid = '{@body const [temp,setTemp] = DIL.useState(1)}' +
+      '<scope id="broken">{@body const [fail,setFail] = DIL.useState(missing())}</scope>';
+    assert.ok(ctrl.update(invalid, { streaming: true }).aborted);
+    assert.equal(runtime.buildScopeFrame().has("temp"), false);
+    button.props.onClick();
+    assert.equal(button.childNodes[0].text, "7");
+    assert.ok(ctrl.update(source + "<text>{missing()}</text>", { streaming: true }).aborted);
+    button.props.onClick();
+    assert.equal(button.childNodes[0].text, "8");
+    ctrl.update("<box>{missing()}</box>");
+    assert.equal(diagnostics.at(-1)?.phase, "runtime");
+    button.props.onClick();
+    assert.equal(button.childNodes[0].text, "9", "last usable UI should survive a failed final frame");
+    const tooDeep = "<box>".repeat(runtime.limits.maxDepth + 2);
+    assert.ok(ctrl.update(tooDeep).aborted);
+    assert.equal(diagnostics.at(-1)?.code, "MAX_DEPTH_EXCEEDED");
+    assert.equal(findNode(mountContainer, n => n.kind === "button"), button);
+    assert.ok(ctrl.update(source).committed);
+    assert.equal(diagnostics.at(-1), null);
+    assert.equal(button.childNodes[0].text, "9");
+    ctrl.update("{@body const [newVal,setNew] = DIL.useState(1)}");
+    ctrl.destroy();
+    assert.equal(runtime.buildScopeFrame().has("newVal"), false);
+    runtime.destroy();
+  }
+  {
+    const { consumeTopLevelDilConstruct } = await import(modUrl("web/dil/parser.js"));
+    const { parseDil } = await import(modUrl("web/dil/parser.js"));
+    const partial = parseDil("<text>before<", { mode: "streaming" });
+    assert.equal(parseDil("中文", {limits:{maxBytes:5}}).diagnostics[0]?.code, "MAX_BYTES_EXCEEDED");
+    assert.equal(partial.children[0].children[0].value, "before");
+    const formula = "\\(\\frac{x}{2}\\) and $x^{3}$";
+    assert.equal(parseDil("<text>" + formula + "</text>").children[0].children[0].value, formula);
+    const src = '<box>{true ? "</box>" : "<box>"}</box>';
+    assert.equal(consumeTopLevelDilConstruct(src, 0, false).end, src.length);
+    const conditional = '{#if true}<text>{"{/if}"}</text>{/if}';
+    assert.equal(consumeTopLevelDilConstruct(conditional, 0, false).end, conditional.length);
+    for (const fragment of ['<Chart type="line" series={', '{@body const x = ']) {
+      assert.equal(consumeTopLevelDilConstruct(fragment, 0, false).status, "incomplete");
+    }
+    assert.equal(consumeTopLevelDilConstruct("<Char", 0, false).status, "invalid");
+    const { createResourceScheduler } = await import(modUrl("web/dil/resources.js"));
+    const scheduler = createResourceScheduler({
+      limits: { maxConcurrentResources: 1 }, fetcher: async (_, params) => params.query,
+    });
+    scheduler.request("image", { query: "first" });
+    const one = scheduler.request("image", { query: "shared" });
+    const two = scheduler.request("image", { query: "shared" });
+    one.cancel();
+    assert.equal(scheduler.getStats().queued, 1);
+    assert.equal((await two.promise).data, "shared");
+    const last = scheduler.request("image", { query: "last" });
+    scheduler.disposeAll();
+    assert.equal((await last.promise).status, "cancelled");
+  }
+  // Fake RAF and visibility to test timing without sleeps or browser dependencies.
+  {
+    const {transitionBinding} = await import(modUrl("web/dil/animation.js"));
+    const {evaluateExpression,withFrameBudget} = await import(modUrl("web/dil/expr.js"));
+    const queue = new Map();
+    let serial=0, visibility, commits=0, error=null;
+    globalThis.requestAnimationFrame=fn=>{ queue.set(++serial,fn);return serial; };
+    globalThis.cancelAnimationFrame=id=>queue.delete(id);
+    globalThis.IntersectionObserver=class {
+      constructor(cb){visibility=isIntersecting=>cb([{isIntersecting}]);}
+      observe(){visibility(true);}
+      disconnect(){}
+    };
+    function draw(now){
+      assert.equal(queue.size,1,"one shared animation frame");
+      const [id,fn]=queue.entries().next().value;
+      queue.delete(id);
+      fn(now);
+      assert.equal(error,null);
+    }
+    const runtime=createDilRuntime();
+    const mount=createMockNode("mount");
+    const adapter=createMockAdapter();
+    adapter.bindMotion=(el,node)=>{
+      for (const b of node.motion||[]) b.write=v=>{if(b.name) el.props[b.name]=v;else el.text=v;};
+    };
+    const ctrl=createTransactionalDilController({
+      blockId:"clock",mountContainer:mount,runtime,adapter,
+      onCommit:()=>commits++,onDiagnostic:e=>error=e
+    });
+    const src=[
+      '{@body const timer = DIL.useTimeline({duration:1000,loop:true})}',
+      '{@body const x = DIL.lerp(0,100,timer.progress)}',
+      '<svg viewBox="0 0 100 80"><circle cx={x} cy="20" r="5"/><text>{x}</text></svg>',
+      '<button onClick={()=>timer.pause()}>Stop</button>'
+    ].join("\n");
+    assert.ok(ctrl.update(src,{phase:"drawing",streaming:true}).committed);
+    const ball=findNode(mount,n=>n.vnode?.tag==="circle");
+    const label=findNode(mount,n=>n.vnode?.vtype==="text");
+    const first=commits;
+    draw(0); draw(10); draw(100);
+    assert.equal(ball.props.cx,10);
+    assert.equal(label.text,"10");
+    assert.equal(commits,first,"ticks must not re-render the block");
+    assert.ok(ctrl.update(src+"<caption>done</caption>",{phase:"final"}).committed);
+    assert.equal(findNode(mount,n=>n.vnode?.tag==="circle"),ball);
+    assert.equal(ball.props.cx,10);
+    draw(200);
+    assert.equal(ball.props.cx,20);
+    visibility(false); visibility(true);
+    draw(9000);
+    assert.equal(ball.props.cx,20,"hidden time is excluded");
+    findNode(mount,n=>n.vnode?.tag==="button").props.onClick();
+    assert.equal(queue.size,0);
+    const frame=[runtime.buildScopeFrame()];
+    assert.throws(()=>evaluateExpression("timer.play()",frame),/副作用/);
+    evaluateExpression("timer.seek(0.75)",frame,{allowSideEffects:true});
+    assert.equal(ball.props.cx,75);
+    evaluateExpression("timer.play()",frame,{allowSideEffects:true});
+    draw(9100);draw(9200);
+    assert.equal(ball.props.cx,85);
+    assert.equal(evaluateExpression('DIL.mixColor("#000000","#ffffff",0.5)',frame),"#808080");
+    assert.equal(evaluateExpression("DIL.keyframes([0,10,0],0.25)",frame),5);
+    assert.equal(evaluateExpression("DIL.range(99999).length",frame),256);
+    assert.throws(()=>withFrameBudget(2,()=>evaluateExpression("1+2",frame)),/预算/);
+    const tween=transitionBinding("transform","translate(0 0)","translate(20 40)","fast");
+    tween.clock.advance(0);tween.clock.advance(80);
+    assert.equal(tween.read(),"translate(10 20)");
+    assert.equal(transitionBinding("d","M0 0L1 2","M2 2H3","slow"),null);
+    const oversized = '{@body const t=DIL.useTime()}<svg viewBox="0 0 400 50">{#each DIL.range(193) as i}<circle cx={i+t} cy="10" r="1"/>{/each}</svg>';
+    assert.equal(ctrl.update(oversized,{phase:"final"}).committed,false);
+    assert.equal(error.code,"ANIMATION_LIMIT");
+    error=null;
+    draw(9300);
+    assert.equal(ball.props.cx,95,"a rejected animation must preserve the last valid one");
+    ctrl.destroy();runtime.destroy();
+    assert.equal(queue.size,0);
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+    delete globalThis.IntersectionObserver;
+  }
+  console.log("test_dil_p1.cjs: ALL PASSED");
+}
+
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

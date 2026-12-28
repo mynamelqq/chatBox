@@ -1,0 +1,41 @@
+{
+  "protocol": "B",
+  "profile": "local",
+  "prompt": "d4dcbb52601f",
+  "chars": 6499,
+  "model": "gpt-6.2-sol",
+  "thinking_level": "high",
+  "loopback": true,
+  "answers": [
+    {
+      "mid": 1102,
+      "round": 1,
+      "question": "redis内存结构",
+      "attempts": 1,
+      "effort": "high",
+      "history": "0bb241f61bbbe693",
+      "inputChars": 6508,
+      "first": 22.609,
+      "usage": {
+        "completion_tokens": 2083,
+        "completion_tokens_details": {
+          "reasoning_tokens": 643
+        },
+        "prompt_tokens": 1391,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_creation_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 3474
+      },
+      "limit": "none",
+      "answer": "Redis 的内存结构可以从三层看：**数据库用什么找到 key，value 在内存里怎么存，以及整个进程为什么比键值数据占用更多内存。** 下面以 Redis 7.2 为例。\n\n## 1. 数据库层：主字典找 value，过期字典管 TTL\n\n每个逻辑数据库有一个**主字典**，把 key 映射到 value 对象；还有一个**过期字典**，只记录设置了过期时间的 key。比如执行 `HSET user:42 name Li age 28`，再执行 `EXPIRE user:42 60`：\n\n<svg viewBox=\"0 0 600 290\" width=\"100%\" theme=\"clean\">\n  <rect x=\"200\" y=\"18\" width=\"200\" height=\"44\" rx=\"9\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <text x=\"300\" y=\"40\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"22\" fill=\"var(--ink)\">数据库 DB 0</text>\n  <path d=\"M250 62 V79 H154 V98\" fill=\"none\" stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\"/>\n  <path d=\"M350 62 V79 H446 V98\" fill=\"none\" stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\"/>\n  <rect x=\"33\" y=\"100\" width=\"242\" height=\"88\" rx=\"9\" fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\"/>\n  <text x=\"154\" y=\"123\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"21\" fill=\"var(--ink)\">主字典</text>\n  <text x=\"154\" y=\"158\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"18\" fill=\"var(--ink)\">user:42 → value 对象</text>\n  <rect x=\"325\" y=\"100\" width=\"242\" height=\"88\" rx=\"9\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <text x=\"446\" y=\"123\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"21\" fill=\"var(--ink)\">过期字典</text>\n  <text x=\"446\" y=\"153\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"18\" fill=\"var(--ink)\">user:42 → 到期时间戳</text>\n  <text x=\"446\" y=\"175\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"15\" fill=\"var(--ink)\">引用同一份 key 字符串</text>\n  <path d=\"M154 188 V216\" fill=\"none\" stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\"/>\n  <rect x=\"33\" y=\"218\" width=\"242\" height=\"54\" rx=\"9\" fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\"/>\n  <text x=\"154\" y=\"235\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"17\" fill=\"var(--ink)\">Hash 对象 · listpack 编码</text>\n  <text x=\"154\" y=\"256\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"17\" fill=\"var(--ink)\">name: Li · age: 28</text>\n</svg>\n\n`60` 是相对过期时长，字典里实际保存的是**毫秒级绝对到期时间戳**。不设置 TTL，就没有对应的过期字典条目。\n\n## 2. 对象层：数据类型不等于底层编码\n\n**类型**决定可以执行什么命令，**编码**决定数据怎么存。同一个 Hash 可以用紧凑的 `listpack`，也可以用哈希表；编码变了，`HGET` 的用法不变。\n\n| 数据类型 | Redis 7.2 中的常见底层编码 |\n|---|---|\n| String | `int` 存可按整数编码的值；`embstr` 把短字符串与对象头一起分配；`raw` 分开分配 |\n| Hash | 小且字段、值都较短时用 `listpack`；超过阈值后转为哈希表 |\n| List | `quicklist`，把多个节点串起来；节点通常用 `listpack` 批量存元素 |\n| Set | 小规模纯整数集合可用 `intset`；符合条件的小集合可用 `listpack`；否则用哈希表 |\n| Sorted Set | 小且成员较短时用 `listpack`；否则用跳表加字典，分别支持有序遍历和按成员查找 |\n| Stream | 基数树索引多个 `listpack`，每个 `listpack` 打包多条消息 |\n\n`listpack` 把多个元素紧凑地存放，省掉逐个分配对象的开销，但查找通常要扫描。以 Hash 为例：字段少时，扫描不贵，省内存更划算；字段多时，转成哈希表后通常能更快找到指定字段。\n\n## 3. 进程层：键占用、Redis 分配量、RSS 是三个口径\n\n| 想知道什么 | 看什么 |\n|---|---|\n| 某个 key 是什么类型、用了哪种编码？ | `TYPE user:42`、`OBJECT ENCODING user:42` |\n| 某个 key 大约占多少内存？ | `MEMORY USAGE user:42`；对复合类型默认抽样估算 |\n| Redis 自己分配了多少内存？ | `INFO memory` 里的 `used_memory`，不只包括键值数据 |\n| 操作系统看到 Redis 进程驻留了多少内存？ | `INFO memory` 里的 `used_memory_rss`；分配器保留的内存页等因素会让它和 `used_memory` 不同 |\n\n排查内存时，**单个 key 太大先看 `MEMORY USAGE` 和编码；进程内存太高先对比 `used_memory` 和 `used_memory_rss`**。`maxmemory` 是 Redis 的内存管理阈值，不是操作系统层面的 RSS 硬上限。",
+      "seconds": 44.234
+    }
+  ]
+}

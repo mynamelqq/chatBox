@@ -1,0 +1,167 @@
+{
+  "protocol": "DIL",
+  "version": "2.0",
+  "components": {
+    "layout": {
+      "box": {
+        "props": ["id", "key", "border", "radius", "padding", "gap", "background", "align", "justify", "width", "maxWidth", "minWidth", "flex", "direction"]
+      },
+      "row": {
+        "props": ["id", "key", "gap", "align", "justify", "wrap", "padding", "flex", "width"]
+      },
+      "col": {
+        "props": ["id", "key", "gap", "align", "justify", "padding", "flex", "width"]
+      },
+      "grid": {
+        "props": ["id", "key", "columns", "minWidth", "gap", "align"]
+      },
+      "grid-item": {
+        "props": ["id", "key", "colSpan", "rowSpan"]
+      },
+      "card": {
+        "props": ["id", "key", "padding", "gap", "tone", "interactive"]
+      },
+      "carousel": {
+        "props": ["id", "key", "gap", "itemWidth"]
+      },
+      "divider": {
+        "props": ["key", "color", "spacing"]
+      },
+      "spacer": {
+        "props": ["key", "size"]
+      },
+      "scope": {
+        "props": ["id", "key"]
+      }
+    },
+    "display": {
+      "title": {
+        "props": ["key", "size", "color", "align"]
+      },
+      "text": {
+        "props": ["key", "size", "color", "weight", "align"]
+      },
+      "caption": {
+        "props": ["key", "color", "align"]
+      },
+      "badge": {
+        "props": ["key", "color", "variant", "size"]
+      },
+      "icon": {
+        "props": ["key", "name", "size", "color"]
+      },
+      "callout": {
+        "props": ["key", "color", "title", "icon"]
+      },
+      "metric": {
+        "props": ["key", "label", "value", "delta", "color"]
+      },
+      "progress": {
+        "props": ["key", "value", "max", "color", "variant", "label"]
+      }
+    },
+    "controls": {
+      "segmented-control": {
+        "props": ["key", "options", "value", "onChange", "size", "block", "disabled"]
+      },
+      "slider": {
+        "props": ["key", "min", "max", "step", "value", "onChange", "label", "unit", "showValue", "disabled"]
+      },
+      "checkbox": {
+        "props": ["key", "label", "checked", "onChange", "lineThrough", "disabled"]
+      },
+      "button": {
+        "props": ["key", "onClick", "action", "actionParams", "color", "variant", "size", "block", "disabled"]
+      },
+      "input": {
+        "props": ["key", "type", "value", "onChange", "placeholder", "min", "max", "step", "label", "disabled"]
+      },
+      "select": {
+        "props": ["key", "options", "value", "onChange", "label", "disabled"]
+      },
+      "tabs": {
+        "props": ["key", "value", "defaultValue", "onChange"]
+      },
+      "tab": {
+        "props": ["key", "value", "label"]
+      },
+      "accordion": {
+        "props": ["key", "multiple"]
+      },
+      "accordion-item": {
+        "props": ["key", "title", "defaultOpen"]
+      }
+    },
+    "media": {
+      "svg": {
+        "props": ["id", "key", "viewBox", "width", "height", "xmlns", "preserveAspectRatio", "fill", "stroke", "caption", "theme"]
+      },
+      "AsyncImage": {
+        "props": ["key", "query", "type", "count", "title", "subtitle", "caption", "aspect", "radius", "fit"]
+      },
+      "AsyncImageGroup": {
+        "props": ["key", "layout", "columns", "gap"]
+      },
+      "Chart": {
+        "props": ["key", "type", "title", "labels", "series", "unit", "xTitle", "yTitle", "stacked", "height"]
+      }
+    }
+  },
+  "svgTags": [
+    "svg", "title", "desc", "g", "defs", "use",
+    "rect", "circle", "ellipse", "path", "line", "polygon", "polyline",
+    "text", "tspan",
+    "marker", "linearGradient", "radialGradient", "stop"
+  ],
+  "enums": {
+    "radius": ["none", "sm", "md", "lg", "xl", "2xl", "full"],
+    "size": ["xs", "sm", "md", "lg", "xl", "2xl"],
+    "color": ["primary", "secondary", "muted", "neutral", "info", "success", "warning", "danger"],
+    "align": ["start", "center", "end", "stretch", "baseline", "left", "right"],
+    "justify": ["start", "center", "end", "between", "around", "evenly"],
+    "weight": ["normal", "medium", "semibold", "bold"],
+    "variant": ["solid", "soft", "outline", "ghost"],
+    "aspect": ["16/9", "4/3", "3/2", "1/1", "auto"],
+    "svgTheme": ["clean", "editorial", "ocean", "forest", "warm", "mono"],
+    "imageType": ["web", "stock"],
+    "chartType": ["line", "bar", "pie", "donut", "radar", "scatter", "heatmap", "sankey", "treemap", "gauge", "candlestick"]
+  },
+  "capabilities": {
+    "animation": true,
+    "svg": true,
+    "charts": true,
+    "images": {
+      "web": false,
+      "stock": false
+    },
+    "interactive": true,
+    "three": false,
+    "actions": ["copyText", "resetScope"],
+    "externalActions": false
+  },
+  "runtime": {
+    "animation": {
+      "hooks": ["useTime", "useTimeline"],
+      "helpers": ["clamp", "lerp", "range", "mixColor", "ease", "keyframes", "loop", "pingpong", "pathPoint"],
+      "transition": ["fast", "smooth", "slow"],
+      "maxBindings": 192
+    },
+    "executionLevels": ["L1", "L2", "L3"],
+    "stateModel": "scoped-lifecycle",
+    "dataTiers": ["localState", "derivedState", "externalResource"],
+    "offsetUnit": "codepoint-wire-utf16-js",
+    "visualStyle": "clean-technical"
+  },
+  "security": {
+    "maxBytes": 262144,
+    "maxNodes": 2500,
+    "maxDepth": 28,
+    "maxStepsPerEval": 50000,
+    "maxCallDepth": 16,
+    "maxArrayItems": 1000,
+    "maxStringLength": 65536,
+    "maxResourcesPerMessage": 16,
+    "maxConcurrentResources": 4,
+    "maxPrefetchPerTurn": 8
+  }
+}

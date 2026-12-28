@@ -17,8 +17,7 @@ module.exports = async function testP0(page) {
   const save = await require("./chat_fixture.cjs")(page,[{id:1,role:"user",content:"测试"},{id:2,role:"assistant",content}],errors);
   save();
   async function reopen() {
-    await page.reload();
-    await page.waitForSelector(".message-assistant");
+    await require("./chat_fixture.cjs").reopen(page);
   }
   await reopen();
   const msg = page.locator(".message-assistant .message-content");

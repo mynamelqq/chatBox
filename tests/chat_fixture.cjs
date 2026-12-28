@@ -12,6 +12,8 @@ module.exports = async function mockChat(page, messages, errors) {
     if (p === "/" || p.startsWith("/static/")) return route.fulfill({
       path: path.join(__dirname, "../web", p === "/" ? "index.html" : p.slice(8)),
     });
+    if (p === "/api/sessions" && route.request().method() === "POST")
+      return route.fulfill({json:{id:"s",title:"图解测试"}});
     const data = {
       "/api/sessions": [{id: "s", title: "图解测试"}],
       "/api/sessions/s/messages": saved ? messages : [],
@@ -40,6 +42,13 @@ module.exports = async function mockChat(page, messages, errors) {
   await page.goto("http://localhost/");
   await page.waitForSelector(".session-open", {state: "attached"});
   return () => { saved = true; };
+};
+
+// Reload now starts at home. Open the saved session even with a collapsed mobile sidebar.
+module.exports.reopen = async function(page) {
+  await page.reload();
+  await page.locator(".session-open").first().evaluate(button=>button.click());
+  await page.waitForSelector(".message-assistant");
 };
 
 // Let Chrome commit the new hit-test region of any cross-origin iframe before a pointer click.

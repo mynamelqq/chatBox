@@ -15,7 +15,7 @@ module.exports = async function testP1(page) {
   const save = await require("./chat_fixture.cjs")(page,messages,errors);
   assert(!files.some(f=>/katex|highlight|three.min|echarts.min|icons.json/.test(f)));
   save();
-  await page.reload();
+  await require("./chat_fixture.cjs").reopen(page);
   const frame = page.frameLocator(".render-three iframe");
   await frame.locator("main").waitFor();
   const canvas = frame.locator("canvas");
@@ -56,7 +56,7 @@ module.exports = async function testP1(page) {
   assert.equal(await page.locator(".message-assistant").count(),2);
   assert.equal(await page.locator(".repair-action").count(),1);
   messages.splice(1,2,{id:4,role:"assistant",content:fixed.repeat(18),reply_to:1});
-  await page.reload();
+  await require("./chat_fixture.cjs").reopen(page);
   await page.locator(".render-chart canvas").first().waitFor();
   assert.ok(await page.locator(".render-chart.deferred").count()>0);
   const top = page.locator(".render-chart").first();

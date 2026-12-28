@@ -1,4 +1,5 @@
 """Run with python -m unittest discover -s tests. Never import the working database."""
+import asyncio
 import importlib.util
 import json
 import os
@@ -62,25 +63,25 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         s = self.app
         catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
         prompt = s.visual_instructions(catalog)
-        for kind, fence in catalog["fences"].items():
-            if kind == "three":
-                self.assertNotIn(fence, s.BASE_PROMPT)
-            else:
-                self.assertIn(fence, s.BASE_PROMPT)
+        self.assertIn("DIL 2.0", s.BASE_PROMPT)
+        self.assertNotIn("three-render", s.BASE_PROMPT)
         self.assertIn("three-render", s.REPAIR_PROMPTS["three"])
+        self.assertIn("DIL 2.0", s.REPAIR_PROMPTS["dil"])
         # Include image search instructions in each mode's prompt budget.
         with patch.dict(os.environ, PEXELS_API_KEY="stock-test", SERPER_API_KEY="web-test"):
             enabled, _ = s.load_contracts()
-        for mode, limit in {"compact": 7000, "full": 9700, "specialized": 8800}.items():
+        dil_catalog = s.load_dil_catalog()
+        self.assertIn(s.SVG_DESIGN, prompt)
+        self.assertIn(s.SVG_STYLE, prompt)
+        for mode, limit in {"compact": 3600, "full": 6000, "specialized": 4500}.items():
             self.assertTrue(s.CHAT_CONTRACTS[mode].startswith(s.RESPONSE_GUIDE))
-            self.assertIn(s.build_visual_contract(catalog, mode), s.CHAT_CONTRACTS[mode])
-            self.assertIn(s.SVG_DESIGN, s.CHAT_CONTRACTS[mode])
-            self.assertIn(s.SVG_STYLE, s.CHAT_CONTRACTS[mode])
+            self.assertIn(s.build_visual_contract(dil_catalog, mode), s.CHAT_CONTRACTS[mode])
+            self.assertIn(s.DIL_SVG_GUIDE, s.CHAT_CONTRACTS[mode])
             self.assertNotIn("面试", s.CHAT_CONTRACTS[mode])
             self.assertLess(len(enabled[mode]), limit)
             self.assertLess(len(s.CHAT_CONTRACTS[mode]), limit)
-            for name in (*catalog["html"]["controls"], *catalog["html"]["bindings"]):
-                self.assertIn(name, s.CHAT_CONTRACTS[mode])
+            if mode == "full":
+                self.assertIn("Props schema:", s.CHAT_CONTRACTS[mode])
         for value in [*catalog["fences"].values(), *catalog["html"]["attributes"].values(),
                       *catalog["app"]["libs"], *catalog["app"]["theme"], *catalog["app"]["utilities"],
                       *catalog["chart"]["types"], *catalog["three"]["shapes"]]:
@@ -115,7 +116,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                     patch.object(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(upstream))):
                 self.assertIn("stock", self.app.load_prompts()[0])
                 self.assertNotIn("web=", self.app.load_prompts()[0])
-                self.assertNotIn("screenshot", self.app.load_prompts()[0])
+                self.assertNotIn("软件截图", self.app.load_prompts()[0])
                 for _ in range(2):
                     res = await api.post(path, json=body)
                     self.assertEqual(res.json()["images"][0]["credit"], "Pexels · Alice")
@@ -124,8 +125,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 os.environ["SERPER_API_KEY"] = "web-key"
                 self.assertIn("web=", self.app.load_prompts()[0])
                 for prompt in self.app.load_contracts()[0].values():
-                    self.assertIn("screenshot", prompt)
-                    self.assertIn('```image-render\n', prompt)
+                    self.assertIn("软件截图", prompt)
+                    self.assertIn("<AsyncImage", prompt)
                     self.assertNotIn("EACH deep-dive subsection", prompt)
                     self.assertNotIn("绿植", prompt)
                     self.assertIn("![](url)", prompt)
@@ -145,50 +146,60 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
 
     def test_general_visual_policy(self):
         s = self.app
-        catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
         for prompt in s.CHAT_CONTRACTS.values():
-            self.assertIn("multiple actual render blocks", prompt)
-            self.assertEqual(prompt.count(s.DIAGRAM_GUIDE), 1)
-            self.assertIn("each distinct mechanism", s.DIAGRAM_GUIDE)
-            self.assertIn("Use exact fence names", prompt)
-            self.assertIn('data-ui="tree" on a div containing nested ul/li', prompt)
-            self.assertIn('data-ui="facts" on a dl with dt/dd', prompt)
             self.assertNotRegex(prompt, "[├└│─]")
-            self.assertTrue(prompt.endswith(s.RESPONSE_CHECK))
-            self.assertIn("No ASCII art, Unicode trees or text diagrams", prompt)
-            self.assertIn("No text, plaintext or unlabeled fences for explanations", prompt)
-            self.assertIn("runnable code or exact output", prompt)
-            self.assertIn("Group related commands", prompt)
-            self.assertEqual(prompt.count(s.INTERACTION_GUIDE), 1)
-            self.assertIn("does not illustrate a mechanism", prompt)
-            self.assertNotIn('data-ui="comparison"', prompt)
-            self.assertNotIn("HTML并排对照", prompt)
-            self.assertNotIn("并排卡片", prompt)
+            self.assertIn("字符画", prompt)
+            self.assertIn("Mermaid", prompt)
+            self.assertIn("纯文字", prompt)
+            self.assertIn("窄屏", prompt)
             self.assertIn("candlestick", prompt)
-            self.assertIn("respect text-only", prompt.lower())
-            self.assertIn(catalog["fences"]["app"], prompt)
-            self.assertIn("680px and narrow screens", prompt)
-            self.assertIn("step 1=initial", prompt)
-            self.assertEqual(prompt.count(s.EDITORIAL_GUIDE), 1)
-            self.assertIn("## for distinct main questions", prompt)
-            self.assertIn("### only for subtopics", prompt)
-            self.assertIn("tables to compare shared criteria", prompt)
+            self.assertIn("空间布局", prompt)
+            self.assertIn("连接路径", prompt)
+            self.assertIn("保留正文即可", prompt)
+            self.assertIn("省去组件", prompt)
+            self.assertEqual(prompt.count(s.SVG_CHOICE_GUIDE), 1)
+            self.assertNotRegex(prompt, r"多画图|另画细节|每节配图|每节一图|每个章节都|至少.{0,3}张图")
+            self.assertLess(prompt.index(s.MEDIA_GUIDE), prompt.index("DIL 2.0"))
             self.assertEqual(prompt.count(s.RESPONSE_CHECK), 1)
-            self.assertLess(prompt.index("Component reference"), prompt.index(s.EDITORIAL_GUIDE))
-            self.assertLess(prompt.index(s.EDITORIAL_GUIDE), prompt.index(s.INTERACTION_GUIDE))
             for topic in ("时序图", "TCP", "JVM", "面试", "DevTools", "Chrome", "pinout", "motherboard"):
                 self.assertNotIn(topic, prompt)
+        self.assertIn("@keyframes", s.REPAIR_PROMPTS["html"])
+        self.assertIn("inline ES2022 <script>", s.REPAIR_PROMPTS["html"])
+
+    def test_inline_composition_is_separate_from_legacy_fences_and_repair(self):
+        s = self.app
+        with patch.object(s, "load_dil_catalog", return_value={}):
+            fallback, repairs = s.load_contracts()
+        self.assertNotIn("dil", repairs)
+        for mode, prompt in s.CHAT_CONTRACTS.items():
+            with self.subTest(mode=mode):
+                self.assertIn("DIL 2.0", prompt)
+                self.assertNotIn("DIL 2.0", fallback[mode])
+                self.assertNotIn(s.MEDIA_GUIDE, fallback[mode])
+                self.assertNotIn("-render", prompt)
+                self.assertNotIn("-render", fallback[mode])
+                for kind, repair in repairs.items():
+                    self.assertIn(f"{kind}-render", repair)
+                    self.assertNotIn(f"{kind}-render", prompt)
         for prompt in s.REPAIR_PROMPTS.values():
-            self.assertNotIn(s.ANSWER_GUIDE, prompt)
-            self.assertNotIn(s.EDITORIAL_GUIDE, prompt)
-            self.assertNotIn(s.RESPONSE_CHECK, prompt)
-        del catalog["fences"]["app"]
-        del catalog["app"]
-        for mode in s.CHAT_CONTRACTS:
-            prompt = s.conversation_prompt(catalog, mode)
-            self.assertNotIn("app-render", prompt)
-            self.assertNotIn(s.INTERACTION_GUIDE, prompt)
-            self.assertIn("staged static diagrams", prompt)
+            self.assertNotIn(s.MEDIA_GUIDE, prompt)
+            self.assertNotIn(s.SVG_CHOICE_GUIDE, prompt)
+            self.assertNotIn(s.KNOWLEDGE_DEVELOPMENT_GUIDE, prompt)
+
+    def test_missing_legacy_catalog_does_not_disable_dil(self):
+        s = self.app
+        read_text = Path.read_text
+        legacy = s.WEB_DIR / "render/catalog.json"
+
+        def read_current(path, *args, **kwargs):
+            if path == legacy:
+                raise FileNotFoundError(path)
+            return read_text(path, *args, **kwargs)
+
+        with patch.object(Path, "read_text", read_current), self.assertLogs(s.logger, level="WARNING"):
+            prompts, repairs = s.load_contracts()
+        self.assertEqual(prompts, s.CHAT_CONTRACTS)
+        self.assertEqual(repairs, {"dil": s.REPAIR_PROMPTS["dil"]})
 
     def test_prompt_capabilities_and_template_regressions(self):
         s = self.app
@@ -202,24 +213,20 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 for mode, prompt in modes.items():
                     self.assertEqual("stock=" in prompt, bool(stock))
                     self.assertEqual("web=" in prompt, bool(web))
-                    self.assertEqual("screenshot" in prompt, bool(web))
-                    self.assertEqual(prompt.count("```image-render\n"), int(bool(web)))
+                    self.assertEqual("软件截图" in prompt, bool(web))
+                    self.assertEqual("<AsyncImage " in prompt, bool(stock or web))
                     self.assertNotIn("Reserve searches", prompt)
                     self.assertNotIn("unique searches/answer", prompt)
                     self.assertNotIn("1–6 items", prompt)
                     for forced in ("separate `image-render` row", "regroup earlier photos", "each main option its own item",
                                    "Use single for detail", "checkable lists with live progress"):
                         self.assertNotIn(forced, prompt)
+                    if web and stock:
+                        self.assertLess(prompt.index("web="), prompt.index("stock="))
                     if web:
-                        self.assertLess(prompt.index(s.build_visual_contract(catalog, mode)), prompt.index("```image-render\n"))
-                        example = json.loads(prompt.split("```image-render\n")[1].split("\n```")[0])
-                        s.validate_gallery(example)
-                        self.assertNotIn("layout", example)
-                        self.assertEqual(example["items"][0]["type"], "web")
-                        self.assertIn("description", example["items"][0])
-                        self.assertIn("abstract relationships", prompt)
+                        self.assertIn(s.SVG_CHOICE_GUIDE, prompt)
                         self.assertNotIn("motherboard", prompt.lower())
-                    self.assertEqual("Never claim to have seen results" in prompt, bool(stock or web))
+                    self.assertEqual("不要声称看过搜索结果" in prompt, bool(stock or web))
                     for forced in ("include BOTH", "live 0/N", "layout=list", "per English query",
                                    "Treat a bare topic as", "give each core mechanism a subsection"):
                         self.assertNotIn(forced, prompt)
@@ -240,7 +247,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(repairs, {})
         prompt = modes["compact"]
         self.assertIn(s.RESPONSE_GUIDE, prompt)
-        self.assertIn(s.SVG_INSTRUCTIONS, prompt)
+        self.assertIn(s.FORMAT_GUIDE, prompt)
+        self.assertNotIn(s.DIL_SVG_GUIDE, prompt)
         self.assertIn(s.RESPONSE_CHECK, prompt)
         for unavailable in (s.INTERACTION_GUIDE, "image-render", "app-render", "three-render", "html-render"):
             self.assertNotIn(unavailable, prompt)
@@ -250,32 +258,27 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         catalog = json.loads((s.WEB_DIR / "render/catalog.json").read_text(encoding="utf-8"))
         with patch.dict(os.environ, PEXELS_API_KEY="stock-test", SERPER_API_KEY="web-test"):
             modes, repairs = s.load_contracts()
-        self.assertEqual(set(repairs), set(catalog["fences"]))
+        self.assertEqual(set(repairs), set(catalog["fences"]) | {"dil"})
         for name, prompt in {**modes, **repairs}.items():
             with self.subTest(name=name):
                 # Syntax only. Never seed a subject, a drawing or a filled-in layout.
-                self.assertEqual(s.component_counts(prompt), {"image": 1, "svg": 1} if name in modes else {})
+                self.assertEqual(s.component_counts(prompt), {})
                 if name in modes:
-                    svg = prompt.split("```svg-render\n")[1].split("\n```")[0]
-                    self.assertEqual(svg, '<svg viewBox="0 0 640 H"><title>…</title>…</svg>')
-                    self.assertIn("including after the overview", prompt)
-                    self.assertIn("skip the duplicate", prompt)
-                    schema = json.loads(prompt.split("```image-render\n")[1].split("\n```")[0])
-                    for field in ("query", "title", "description"):
-                        self.assertRegex(schema["items"][0][field], r"^<[^<>]+>$")
+                    self.assertIn(s.DIL_SVG_GUIDE, prompt)
+                    self.assertNotIn('<native viewBox', prompt)
+                    self.assertNotIn('<strip>', prompt)
                 for template in (catalog["html"]["example"], catalog["app"]["example"],
                                  '<section', 'data-ui="comparison"', 'comparison>section',
                                  'main.ui-panel.ui-stack', '月销量', '圆锥与球', '每人30元',
                                  '"layout":"list"', '通常3–5节', '优先水平', '0 0 520 260', '0 0 340 270'):
                     self.assertNotIn(template, prompt)
                 if name in modes:
-                    self.assertIn("top-to-bottom", prompt)
-                    self.assertIn("Layout follows subject", prompt)
-                    self.assertIn("Match composition/color", prompt)
+                    self.assertIn("目标边界", prompt)
+                    self.assertIn("var(--svg-blue-fill)", prompt)
                 else:
                     self.assertIn("preserving the original layout", prompt)
                     self.assertNotIn(s.SVG_DIRECTION, prompt)
-                if name in modes or name == "image":
+                if name == "image":
                     for layout in ("single", "list", "row", "grid", "hero", "masonry", "carousel"):
                         self.assertIn(layout, prompt)
         self.assertIn("No script/", repairs["svg"])
@@ -286,13 +289,12 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         s = self.app
         for mode, prompt in s.CHAT_CONTRACTS.items():
             with self.subTest(mode=mode):
-                self.assertIn("Even a short topic", prompt)
-                self.assertIn("requested language, scope and format", prompt)
-                self.assertIn("explicit output constraint", prompt)
-                self.assertIn("concrete examples", prompt)
-                self.assertIn("important limits and what to do next", prompt)
-                self.assertIn("invented evidence", prompt)
-                self.assertIn("never assume prior globals", prompt)
+                self.assertIn(s.KNOWLEDGE_DEVELOPMENT_GUIDE, prompt)
+                self.assertIn("读者背景", prompt)
+                self.assertIn("运作原理", prompt)
+                self.assertIn("设计取舍", prompt)
+                self.assertIn("例子", prompt)
+                self.assertIn("事实、推断和示例", prompt)
                 self.assertNotIn("uiTimeline", prompt)
                 self.assertNotIn("发动机", prompt)
                 self.assertNotIn("redis", prompt.lower())
@@ -300,17 +302,50 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("MySQL", prompt)
                 self.assertNotIn("InnoDB", prompt)
 
+    async def test_illustrations_use_one_generation_with_shared_prompt(self):
+        s = self.app
+        self.answer = "正文\n\n```svg-render\n<svg viewBox=\"0 0 640 100\"><title>示意</title></svg>\n```\n" * 3
+        for mode in ("compact", "full"):
+            s.runtime_settings["visual_mode"] = mode
+            for question in ("讲解内部结构和变化过程", "怎样辨认外观？", "展示一下动画效果", "只用文字回答"):
+                with self.subTest(mode=mode, question=question):
+                    self.sid = (await s.create_session())["id"]
+                    before = len(self.requests)
+                    await self.send(question)
+                    self.assertEqual(len(self.requests), before + 1)
+                    payload = json.loads(self.requests[-1].content)
+                    self.assertTrue(payload["stream"])
+                    self.assertEqual(payload["messages"], [
+                        {"role": "system", "content": s.CHAT_CONTRACTS[mode]},
+                        {"role": "user", "content": question},
+                    ])
+
+    async def test_legacy_visual_settings_keep_one_generation(self):
+        s = self.app
+        s.runtime_settings["visual_mode"] = "auto"
+        updated = await s.quick_settings(s.QuickSettings(two_stage_svg=True))
+        self.assertFalse(updated.two_stage_svg)
+        self.assertEqual(updated.visual_mode, "compact")
+        self.answer = '正文\n```svg-render\n<diagram><node>A</node></diagram>\n```\n结尾'
+        client = httpx.AsyncClient
+        with patch.object(httpx, "AsyncClient", lambda **_: client(transport=httpx.MockTransport(self.upstream))):
+            stream = await s.chat(s.ChatRequest(session_id=self.sid, content="解释内部结构",
+                                                visual_mode="auto", two_stage_svg=True))
+            frames = "".join([frame async for frame in stream.body_iterator])
+        self.assertIn("event: done", frames)
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(self.history(), ["解释内部结构"])
+        self.assertEqual((await s.session_messages(self.sid))[-1]["content"], self.answer)
+
     async def test_visual_modes(self):
         s = self.app
-        for prompt in [*s.CHAT_CONTRACTS.values(), s.REPAIR_PROMPTS["app"]]:
-            self.assertIn(s.APP_LAYOUT, prompt)
-            self.assertIn("ui-actions", prompt)
-            self.assertIn("ui-reset", prompt)
-            self.assertIn("uiSteps(", prompt)
+        self.assertIn(s.APP_LAYOUT, s.REPAIR_PROMPTS["app"])
+        self.assertIn("uiSteps(", s.REPAIR_PROMPTS["app"])
+        self.assertIn("ui-actions", s.REPAIR_PROMPTS["app"])
+        self.assertIn("ui-reset", s.REPAIR_PROMPTS["app"])
         self.assertNotIn('type="checkbox" checked', s.BASE_PROMPT)
         for key in s.SVG_COMPACT_KEYS:
-            for prompt in [*s.CHAT_CONTRACTS.values(), s.REPAIR_PROMPTS["svg"]]:
-                self.assertIn(s.SVG_RULES[key], prompt)
+            self.assertIn(s.SVG_RULES[key], s.REPAIR_PROMPTS["svg"])
         for mode in ("compact", "specialized", "full"):
             saved = await s.update_settings(s.SettingsUpdate(visual_mode=mode, provider_format="openai",
                 base_url=s.runtime_settings["base_url"], model=s.runtime_settings["model"]))
@@ -320,13 +355,11 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             await self.send("同一问题")
             prompt = json.loads(self.requests[-1].content)["messages"][0]["content"]
             self.assertEqual(prompt, s.CHAT_CONTRACTS[mode])
-            self.assertTrue(prompt.startswith("Write in natural Simplified Chinese"))
-            self.assertEqual(prompt.count("natural Simplified Chinese"), 1)
-            self.assertEqual("three-render" in prompt, mode != "compact")
-            self.assertEqual("three" in prompt.lower(), mode != "compact")
-            self.assertEqual("3D" in prompt, mode != "compact")
-            self.assertEqual("classes flex" in prompt, mode != "compact")
-            self.assertEqual(s.SVG_CONTRACT in prompt, mode == "full")
+            self.assertTrue(prompt.startswith(s.RESPONSE_GUIDE))
+            self.assertEqual(prompt.count("简体中文"), 1)
+            self.assertNotIn("three-render", prompt)
+            self.assertEqual("Controls and media:" in prompt, mode == "specialized")
+            self.assertEqual("Props schema:" in prompt, mode == "full")
 
     def test_closed_component_counts(self):
         example = "````markdown\n```svg-render\n<svg/>\n```\n````\n"
@@ -382,8 +415,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(Path, "read_text", return_value=invalid):
                 prompt, repairs = self.app.load_prompts()
                 self.assertEqual(repairs, {})
-                self.assertIn(self.app.SVG_INSTRUCTIONS, prompt)
-                self.assertIn(self.app.SVG_DIRECTION, prompt)
+                self.assertIn(self.app.RESPONSE_GUIDE, prompt)
+                self.assertIn(self.app.FORMAT_GUIDE, prompt)
                 self.assertNotIn("app-render", prompt)
 
     async def test_same_rendering_guidance_for_every_conversation(self):
@@ -395,10 +428,9 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 messages = json.loads(self.requests[-1].content)["messages"]
                 self.assertEqual(messages[0], {"role": "system", "content": s.BASE_PROMPT})
                 self.assertEqual(messages[-1]["content"], question)
-        self.assertIn("Begin with the answer", s.BASE_PROMPT)
-        self.assertIn("Write in natural Simplified Chinese", s.BASE_PROMPT)
-        self.assertIn("including labels and controls", s.BASE_PROMPT)
-        self.assertIn("text-only", s.BASE_PROMPT)
+        self.assertIn("简体中文", s.BASE_PROMPT)
+        self.assertIn("图注和控件", s.BASE_PROMPT)
+        self.assertIn("纯文字", s.BASE_PROMPT)
         self.assertIn("viewBox", s.BASE_PROMPT)
 
     async def test_component_repair(self):
@@ -422,6 +454,53 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.answer = bad + "\n~~~app-render\n1\n~~~"
         self.assertIn("event: error", await self.send(retry=original["id"], repair=repair))
         self.assertEqual(await s.session_messages(self.sid), messages)
+
+    async def test_stop_cancels_upstream_and_saves_partial_answer(self):
+        s = self.app
+        rid = uuid.uuid4()
+        args = dict(session_id=self.sid, request_id=rid)
+        partial = "已生成的正文\n<Dil"
+        closed = asyncio.Event()
+
+        class SlowUpstream(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                chunk = {"choices": [{"delta": {"content": partial}}]}
+                yield f"data: {json.dumps(chunk)}\n\n".encode()
+                await asyncio.Event().wait()
+
+            async def aclose(self):
+                closed.set()
+
+        client = httpx.AsyncClient
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, stream=SlowUpstream()))
+        async with client(transport=httpx.ASGITransport(app=s.app), base_url="http://test") as api:
+            with patch.object(httpx, "AsyncClient", lambda **kw: client(transport=transport)):
+                response = await s.chat(s.ChatRequest(**args, content="生成正文"))
+                frames = response.body_iterator
+                self.assertEqual(json.loads((await asyncio.wait_for(anext(frames), 2))[6:])["text"], partial)
+                self.assertEqual((await api.post(f"/api/chat/wrong-session/{rid}/stop")).status_code, 404)
+                for _ in range(2):
+                    self.assertEqual((await api.post(f"/api/chat/{self.sid}/{rid}/stop")).status_code, 200)
+                terminal = 'event: done\ndata: {"cancelled":true}\n\n'
+                self.assertEqual(await asyncio.wait_for(anext(frames), 2), terminal)
+                with self.assertRaises(StopAsyncIteration):
+                    await anext(frames)
+                self.assertTrue(closed.is_set())
+                resumed = await s.chat(s.ChatRequest(**args, resume_from=1))
+                self.assertEqual([frame async for frame in resumed.body_iterator], [terminal])
+        messages = await s.session_messages(self.sid)
+        self.assertEqual([m["content"] for m in messages], ["生成正文", partial])
+        self.assertEqual(messages[-1]["reply_to"], messages[0]["id"])
+
+    async def test_stop_before_producer_starts_leaves_only_question(self):
+        s = self.app
+        rid = uuid.uuid4()
+        with patch.object(httpx, "AsyncClient", side_effect=AssertionError("upstream must not start")):
+            response = await s.chat(s.ChatRequest(session_id=self.sid, request_id=rid, content="立即停止"))
+            await s.stop_chat(self.sid, rid)
+            self.assertEqual([frame async for frame in response.body_iterator],
+                             ['event: done\ndata: {"cancelled":true}\n\n'])
+        self.assertEqual([m["content"] for m in await s.session_messages(self.sid)], ["立即停止"])
 
     async def test_resume_svg_without_repeating_generation(self):
         s = self.app
@@ -485,6 +564,23 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(s.runtime_settings["thinking_level"], "high")
         self.assertEqual(s.runtime_settings["api_key"], "second-key")
 
+    async def test_delete_profile_by_id(self):
+        s = self.app
+        active, other = [await s.create_profile(s.ProfileCreate(
+            name=name, model=name, base_url="http://localhost:3788/v1"
+        )) for name in ("first", "second")]
+        await s.activate_profile(active.id, cloud=True)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=s.app), base_url="http://test") as api:
+            self.assertEqual((await api.delete("/api/profiles/" + other.id)).status_code, 200)
+            self.assertEqual(s.runtime_settings["active_profile_id"], active.id)
+            self.assertEqual(s.runtime_settings["model"], active.model)
+            self.assertEqual((await api.delete("/api/profiles/" + other.id)).status_code, 404)
+            self.assertEqual((await api.delete("/api/profiles/" + active.id)).status_code, 200)
+            self.assertEqual((await api.delete("/api/profiles/default")).status_code, 400)
+        self.assertEqual([p.id for p in await s.list_profiles() if p.active], ["default"])
+        with s.db_connection() as db:
+            self.assertEqual(db.execute("SELECT value FROM settings WHERE key='active_profile_id'").fetchone()[0], "default")
+
     async def test_loopback_profile(self):
         s = self.app
         s.runtime_settings["local_enabled"] = True
@@ -530,6 +626,14 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         await self.send("C")
         self.assertEqual(self.history(), ["A", "A3", "B", "B1", "C"])
 
+    async def test_whitespace_only_stream(self):
+        self.answer = " \r\n\t"
+        result = await self.send("test")
+        self.assertIn("event: error", result)
+        self.assertNotIn("event: done", result)
+        with self.app.db_connection() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM messages WHERE role='assistant'").fetchone()[0], 0)
+
     async def test_gateway_error(self):
         self.upstream = lambda request: httpx.Response(500, headers={"x-request-id": "req_test"}, json={
             "reason": "MODEL_NOT_AVAILABLE", "message": "model not available",
@@ -547,6 +651,9 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         samples = {
             "openai": ({"choices": [{"delta": {"content": "hello"}}]},
                        {"choices": [{"finish_reason": "length"}]}, "[DONE]"),
+            "openai-response": ({"type": "response.output_text.delta", "delta": "hello"},
+                                {"type": "response.incomplete", "response": {"incomplete_details": {"reason": "max_output_tokens"}}},
+                                {"type": "response.completed", "response": {"status": "completed"}}),
             "anthropic": ({"type": "content_block_delta", "delta": {"text": "hello"}},
                           {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}},
                           {"type": "message_stop"}),
@@ -576,12 +683,14 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 instruction = payload["systemInstruction"]["parts"][0]["text"]
             elif provider == "anthropic":
                 instruction = payload["system"]
+            elif provider == "openai-response":
+                instruction = payload["instructions"]
             else:
                 instruction = payload["messages"][0]["content"]
-            self.assertIn("svg-render", instruction)
+            self.assertIn("DIL 2.0", instruction)
             self.assertEqual(instruction, self.app.BASE_PROMPT)
             instruction = self.app.REPAIR_PROMPTS["svg"]
-            for token in ('viewBox', 'x y w h', 'data-node', 'neutral|normal|focus|warn', '*caption*'):
+            for token in ('viewBox', 'x y w h', 'standalone standard <svg>', 'shared grid', '*caption*'):
                 self.assertIn(token, instruction)
             self.assertNotIn("fill-opacity=", instruction)
             self.assertNotIn("font-size=", instruction)
@@ -610,6 +719,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         for provider, local, suffix, field in [
             ("anthropic", False, "/messages/count_tokens", "input_tokens"),
             ("gemini", False, ":countTokens", "totalTokens"),
+            ("openai-response", False, "/responses/input_tokens", "input_tokens"),
             ("openai", True, "/tokenize", "count"),
         ]:
             self.sid = (await s.create_session())["id"]
@@ -625,11 +735,15 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             self.frames = {
                 "anthropic": [{"type": "content_block_delta", "delta": {"text": "ok"}}, {"type": "message_stop"}],
                 "gemini": [{"candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}]}],
+                "openai-response": [{"type": "response.output_text.delta", "delta": "ok"},
+                                    {"type": "response.completed", "response": {"status": "completed"}}],
             }.get(provider)
             self.assertIn("event: done", await self.send(question))
             payload = json.loads(self.requests[-1].content)
             if provider == "gemini":
                 self.assertEqual(payload["generationConfig"]["maxOutputTokens"], 32768)
+            elif provider == "openai-response":
+                self.assertEqual(payload["max_output_tokens"], 32768)
             else:
                 self.assertEqual(payload["max_tokens"], 32768)
             if provider == "anthropic":
@@ -684,6 +798,34 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         await self.send("继续")
         self.assertEqual(self.history(), ["long", "最后一段", "继续"])
 
+    async def test_history_pages_have_stable_order_and_total(self):
+        s = self.app
+        for _ in range(44):
+            await s.create_session()
+        with s.db_connection() as db:
+            db.execute("UPDATE sessions SET created_at = '2026-01-01'")
+            expected = [row[0] for row in db.execute("SELECT id FROM sessions ORDER BY id DESC")]
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=s.app), base_url="http://test") as api:
+            ids = []
+            for offset, size in [(0, 20), (20, 20), (40, 5), (45, 0)]:
+                result = await api.get("/api/sessions", params={"offset": offset})
+                self.assertEqual(result.headers["X-Total-Count"], "45")
+                self.assertEqual(len(result.json()), size)
+                ids.extend(item["id"] for item in result.json())
+            self.assertEqual(ids, expected)
+            self.assertEqual((await api.get("/api/sessions?offset=-1")).status_code, 422)
+
+    async def test_chat_clears_only_submitted_draft(self):
+        s = self.app
+        image = s.ImageAttachment(media_type="image/png", data="YWJj")
+        draft = s.SessionDraft(content="  下一条  ", images=[image])
+        await s.update_session_draft(self.sid, draft)
+        await self.send("上一条")
+        self.assertEqual(await s.get_session_draft(self.sid), draft)
+        await self.send(draft.content, images=draft.images)
+        self.assertEqual(await s.get_session_draft(self.sid), s.SessionDraft())
+        self.assertEqual((await s.session_messages(self.sid))[-2]["content"], "下一条")
+
     async def test_json_and_images(self):
         s = self.app
         image = s.ImageAttachment(media_type="image/png", data="YWJj")
@@ -718,3 +860,51 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[1]["content"], '{"version":1,"foo":42}')
         await self.send(retry=rows[1]["id"])
         self.assertEqual(len(self.history()), 1)
+
+    async def test_openai_response_protocol(self):
+        s = self.app
+        self.assertEqual(s.normalize_base_url("https://api.example.com/v1/responses"), "https://api.example.com/v1")
+        profile = await s.create_profile(s.ProfileCreate(
+            name="resp-local", api_key="", model="gpt-5",
+            base_url="http://127.0.0.1:8080/v1/responses", provider_format="openai-response",
+        ))
+        self.assertEqual(profile.provider_format, "openai-response")
+        self.assertEqual(profile.base_url, "http://127.0.0.1:8080/v1")
+
+        s.runtime_settings.update(
+            provider_format="openai-response",
+            base_url="https://example.invalid",
+            api_key="cloud-test",
+            model="gpt-5",
+            thinking_level="high",
+            local_enabled=False,
+        )
+        image = s.ImageAttachment(media_type="image/png", data="YWJj")
+        self.frames = [
+            {"type": "response.output_text.delta", "delta": "hi "},
+            {"type": "response.output_text.delta", "delta": "there"},
+            {"type": "response.completed", "response": {"status": "completed", "usage": {"input_tokens": 10, "output_tokens": 2}}},
+        ]
+        result = await self.send("describe", images=[image])
+        self.assertIn("event: done", result)
+        req = self.requests[-1]
+        self.assertEqual(req.url.path, "/v1/responses")
+        self.assertEqual(req.headers["authorization"], "Bearer cloud-test")
+        payload = json.loads(req.content)
+        self.assertEqual(payload["model"], "gpt-5")
+        self.assertEqual(payload["instructions"], s.BASE_PROMPT)
+        self.assertEqual(payload["max_output_tokens"], 32768)
+        self.assertEqual(payload["reasoning"], {"effort": "high"})
+        self.assertEqual(payload["input"], [{
+            "role": "user",
+            "content": [
+                {"type": "input_text", "text": "describe"},
+                {"type": "input_image", "image_url": "data:image/png;base64,YWJj"},
+            ],
+        }])
+        self.assertEqual((await s.session_messages(self.sid))[-1]["content"], "hi there")
+
+        self.frames = [{"type": "response.failed", "response": {"error": {"message": "rate limited"}}}]
+        err_result = await self.send("again")
+        self.assertIn("event: error", err_result)
+        self.assertIn("rate limited", err_result)

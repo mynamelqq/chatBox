@@ -1,0 +1,41 @@
+{
+  "protocol": "B",
+  "profile": "local",
+  "prompt": "26823bbb1e59",
+  "chars": 7001,
+  "model": "gpt-6.2-sol",
+  "thinking_level": "high",
+  "loopback": true,
+  "answers": [
+    {
+      "mid": 1102,
+      "round": 1,
+      "question": "redis内存结构",
+      "attempts": 1,
+      "effort": "high",
+      "history": "0bb241f61bbbe693",
+      "inputChars": 7010,
+      "first": 23.172,
+      "usage": {
+        "completion_tokens": 2324,
+        "completion_tokens_details": {
+          "reasoning_tokens": 793
+        },
+        "prompt_tokens": 1478,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 0,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 0
+          },
+          "cached_creation_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 3802
+      },
+      "limit": "none",
+      "answer": "Redis 的内存结构可以分两层看：**单个键在内存里怎么存**，以及**整个 Redis 进程的内存花在哪儿**。前者解释为什么同样的数据换一种存法就能省内存，后者解释为什么所有键加起来，比进程实际占用的内存少。\n\n### 一个键在内存里怎么存\n\n以 **Redis 7.2** 为例，每个逻辑数据库有一张主键空间字典，用键名找到值对象；另有一张过期字典，只记录设置了过期时间的键。**值对象的类型决定能对它做什么，编码决定它在内存里怎么存。**\n\n比如执行 `HSET user:42 name Li age 30`，再执行 `EXPIRE user:42 3600`：\n\n<svg viewBox=\"0 0 620 254\" width=\"100%\" theme=\"clean\" caption=\"过期字典记录的是绝对过期时间，不保存另一份值。\">\n  <rect x=\"206\" y=\"8\" width=\"208\" height=\"42\" rx=\"8\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <text x=\"310\" y=\"29\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"21\" fill=\"var(--ink)\">逻辑数据库</text>\n  <path d=\"M285 50 V64 H165 V79\" fill=\"none\" stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\"/>\n  <path d=\"M335 50 V64 H455 V79\" fill=\"none\" stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\"/>\n  <rect x=\"30\" y=\"81\" width=\"270\" height=\"68\" rx=\"8\" fill=\"var(--svg-blue-fill)\" stroke=\"var(--svg-blue-stroke)\"/>\n  <text x=\"165\" y=\"102\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"21\" fill=\"var(--ink)\">主键空间字典</text>\n  <text x=\"165\" y=\"129\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"18\" fill=\"var(--ink)\">user:42 → 值对象</text>\n  <rect x=\"320\" y=\"81\" width=\"270\" height=\"68\" rx=\"8\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <text x=\"455\" y=\"102\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"21\" fill=\"var(--ink)\">过期字典</text>\n  <text x=\"455\" y=\"129\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"18\" fill=\"var(--ink)\">user:42 → 过期时间戳</text>\n  <path d=\"M165 149 V174\" fill=\"none\" stroke=\"var(--svg-line)\" stroke-width=\"2\" marker-end=\"url(#dil-arrow)\"/>\n  <rect x=\"30\" y=\"176\" width=\"270\" height=\"68\" rx=\"8\" fill=\"var(--surface-subtle)\" stroke=\"var(--edge)\"/>\n  <text x=\"165\" y=\"197\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"21\" fill=\"var(--ink)\">Hash 值 · listpack</text>\n  <text x=\"165\" y=\"224\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"18\" fill=\"var(--ink)\">name = Li，age = 30</text>\n</svg>\n\n主字典里的键名用 **SDS**（Redis 的动态字符串）保存。这里的 `Hash` 则是**值的类型**，和负责查找 `user:42` 的主字典不是一回事。示例里的 Hash 很小，默认配置下用 `listpack` 把字段和值紧凑地存放在一块连续内存里，不必为每个字段单独建哈希表条目。\n\n| 值类型 | Redis 7.2 的常见底层编码 |\n|---|---|\n| String | `int` 直接保存可用整数表示的值；`embstr` 把短字符串和对象放在同一块分配中；`raw` 单独分配字符串 |\n| Hash | 小对象通常用 `listpack`；字段数或字段、值的长度超过配置阈值后用哈希表 |\n| List | `quicklist`，把多个节点串起来，普通节点用 `listpack` 紧凑存放元素 |\n| Set | 小型纯整数集合可用 `intset`；符合条件的小集合可用 `listpack`；其他情况用哈希表 |\n| Zset | 小对象用 `listpack`；较大对象组合使用跳表和哈希表，分别支持有序范围查询和按成员查找 |\n| Stream | 用基数树索引消息块，块内用 `listpack` 存放消息 |\n\n因此，**内存不一定随数据量平滑增长**。例如一个 Hash 原本用 `listpack`，加入一个超过阈值的字段值后，整个 Hash 可能转成哈希表；虽然只加了一个字段，内存却可能明显上升。具体编码可以用 `OBJECT ENCODING user:42` 查看。\n\n### 整个进程的内存花在哪儿\n\n除了键和值，Redis 还要为字典、客户端缓冲区、复制和持久化相关缓冲区等结构分配内存。内存分配器也可能保留已释放但尚未归还给操作系统的页。所以，**键占用、Redis 分配的内存、操作系统看到的驻留内存，是三个不同的口径**。\n\n| 想看什么 | 用哪个命令或指标 |\n|---|---|\n| 某个键大概占多少内存 | `MEMORY USAGE user:42`；对复合类型默认可能采样 |\n| 数据集和管理开销各占多少 | `INFO memory` 中的 `used_memory_dataset` 和 `used_memory_overhead`，或用 `MEMORY STATS` 看明细 |\n| Redis 通过分配器分配了多少内存 | `INFO memory` 中的 `used_memory` |\n| Redis 主进程实际有多少内存驻留在物理内存中 | `INFO memory` 中的 `used_memory_rss` |\n\n排查时，**单个键异常**先看 `MEMORY USAGE` 和 `OBJECT ENCODING`；**整个实例内存偏高**先看是数据集大、管理开销大，还是 RSS 明显高于 `used_memory`。不要把 RSS 的差额直接等同于内存碎片，也不要把 `maxmemory` 当成进程 RSS 的硬上限。",
+      "seconds": 49.547
+    }
+  ]
+}

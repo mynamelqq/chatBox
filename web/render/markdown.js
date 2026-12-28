@@ -1,4 +1,5 @@
 // Only markdown-it and KaTeX produce markup. Never load remote images from a reply.
+import { createTokenSpan, patchProseDom, prefersReducedMotion, unwrapTokens } from "./stream.js?v=1";
 const md = window.markdownit?.({ html: false, linkify: true, maxNesting: 32 });
 const resources = new Map();
 // Some copied replies have lost the escapes around the display brackets.
@@ -53,6 +54,9 @@ function loadLibrary(name, exts = ["css", "js"]) {
     }))).catch(() => { resources.delete(name); }));
   }
   return resources.get(name);
+}
+export function loadMath() {
+  return loadLibrary("katex");
 }
 if (md) {
   md.validateLink = url => /^(https?:\/\/|mailto:)/i.test(url);
@@ -130,7 +134,25 @@ function formatSections(node) {
   }
 }
 
-export function renderProse(node, source, resize) {
+export function renderInlineMarkdown(source) {
+  if (!md) return null;
+  try {
+    return md.renderInline(String(source ?? ""));
+  } catch {
+    return null;
+  }
+}
+
+export function renderBlockMarkdown(source) {
+  if (!md) return null;
+  try {
+    return md.render(String(source ?? ""));
+  } catch {
+    return null;
+  }
+}
+
+export function renderProse(node, source, resize, streaming = false) {
   if (!md) { node.textContent = source; return; }
   if (!window.katex && !node.waitingForMath &&
       (/\$[^$]+\$|\\[[(]/.test(source) || source.split("\n").some(line=>bareDisplay.test(line.trimStart())))) {
@@ -138,15 +160,17 @@ export function renderProse(node, source, resize) {
     loadLibrary("katex").then(() => {
       node.waitingForMath = false;
       if (window.katex && node.isConnected) {
-        renderProse(node, node.blockSource, resize);
+        const activeStreaming = Boolean(node.closest(".message.is-streaming"));
+        renderProse(node, node.blockSource, resize, activeStreaming);
         resize();
       }
     });
   }
   try {
-    node.innerHTML = md.render(source);
-    formatSections(node);
-    for (const li of node.querySelectorAll("li")) {
+    const temp = document.createElement("div");
+    temp.innerHTML = md.render(source);
+    formatSections(temp);
+    for (const li of temp.querySelectorAll("li")) {
       const text = (li.querySelector(":scope > p:first-child") || li).firstChild;
       if (text?.nodeType !== Node.TEXT_NODE || !/^\[[ xX]\]\s/.test(text.data)) continue;
       const box = document.createElement("input");
@@ -156,6 +180,11 @@ export function renderProse(node, source, resize) {
       text.deleteData(0, 3);
       text.before(box);
       li.classList.add("task-item");
+    }
+    if (streaming) {
+      patchProseDom(node, temp, true);
+    } else {
+      node.replaceChildren(...temp.childNodes);
     }
   } catch { node.textContent = source; }
 }
@@ -182,6 +211,8 @@ export function createCode() {
   element.append(bar, pre);
   let revision = 0;
   let latestSource = "";
+  let renderedSource = "";
+  let highlighted = false;
   let copyTimer = null;
   copy.onclick = async () => {
     try {
@@ -203,14 +234,39 @@ export function createCode() {
     latestSource = source;
     const label = (language || "").trim();
     lang.textContent = /^(?:text|plaintext|txt)$/i.test(label) ? "" : label.toLowerCase();
-    code.textContent = source;
+    const drawing = phase === "drawing";
+    element.classList.toggle("is-drawing", drawing);
+    if (drawing) {
+      highlighted = false;
+      for (const cursor of code.querySelectorAll(".stream-cursor")) cursor.remove();
+      if (!prefersReducedMotion() && source.startsWith(renderedSource) && source.length > renderedSource.length) {
+        const delta = source.slice(renderedSource.length);
+        if (renderedSource.length === 0) code.replaceChildren(createTokenSpan(delta));
+        else code.append(createTokenSpan(delta));
+        unwrapTokens(code);
+      } else if (source !== renderedSource) {
+        code.textContent = source;
+      }
+      renderedSource = source;
+      return;
+    }
+    if (source !== renderedSource || !highlighted) {
+      if (source === renderedSource) {
+        unwrapTokens(code, true);
+      } else {
+        code.textContent = source;
+        renderedSource = source;
+      }
+    }
     if (!language || phase !== "final" || source.length > 65536) return;
+    if (highlighted && source === renderedSource) return;
     if (!window.hljs) await loadLibrary("highlight", ["js"]);
     if (current !== revision) return;
     const hl = window.hljs;
     if (phase === "final" && source.length <= 65536 && hl?.getLanguage(language)) {
       try {
         code.innerHTML = hl.highlight(source, {language, ignoreIllegals: true}).value;
+        highlighted = true;
         return;
       } catch { /* preserve the original code */ }
     }

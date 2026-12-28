@@ -12,18 +12,21 @@
   "html": {
     "controls": {
       "slider": "range", "number": "range", "stepper": "range",
-      "select": "options", "segmented": "options", "checkbox": "flag", "reset": "action"
+      "select": "options", "segmented": "options", "step": "step", "checkbox": "flag", "reset": "action"
     },
     "range": {"min":0,"max":100,"step":1},
     "minWidth": [64,640],
     "bindings": {
-      "data-calc": "数字、变量、+-*/、括号、round",
-      "data-show": "变量=整数",
-      "data-visual-ref": "前文图片组/图表JSON顶层或SVG根id，或image-1/chart-1/svg-1，各一次"
+      "data-calc": "+-*/()与min/max/abs/round/floor/ceil/clamp/pow/sqrt",
+      "data-show": "key=值/!=/>/</>=/<=/|",
+      "data-active": "同data-show高亮",
+      "data-bind": "key或key.label/value",
+      "data-visual-ref": "图表/图片/SVG的id或image-1/chart-1/svg-1"
     },
-    "tags": "main section article header footer aside nav address figure figcaption blockquote dl dt dd time b i u s mark sub sup kbd samp abbr cite q del ins caption tfoot wbr div span p strong em small code pre h1 h2 h3 h4 h5 h6 ul ol li table thead tbody tr th td progress br hr",
+    "tags": "main section article header footer aside nav address figure figcaption blockquote dl dt dd time b i u s mark sub sup kbd samp abbr cite q del ins caption tfoot wbr div span p strong em small code pre h1 h2 h3 h4 h5 h6 ul ol li table thead tbody tr th td progress br hr button input textarea select option optgroup label output details summary fieldset legend",
+    "inputTypes": "text number range checkbox radio color search",
     "attributes": {
-      "data-ui": "card box row column grid text heading caption code badge stat progress divider spacer icon arrow timeline steps checklist callout facts bars comparison pros-cons metric quote source tree diff rating accordion tabs",
+      "data-ui": "card box row column grid stage controls split chips flow legend kpi note text heading caption code badge stat progress divider spacer icon arrow timeline steps checklist callout facts bars comparison pros-cons metric quote source tree diff rating accordion tabs",
       "data-state": "done pending",
       "data-align": "start center end stretch",
       "data-wrap": "true false",
@@ -31,16 +34,18 @@
       "data-gap": "0 1 2 3 4 5 6",
       "data-padding": "0 1 2 3 4 5 6",
       "data-color": "neutral info success warning danger",
+      "data-tone": "neutral blue green orange cyan purple",
       "data-size": "sm md lg",
       "data-name": "activity arrow-right check circle database server user zap footprints droplet moon-star timer flame heart-pulse wallet book-open target clock calendar circle-check trending-up chart-column",
-      "data-variant": "bar ring"
+      "data-variant": "bar ring",
+      "data-shape": "dot ring line"
     },
-    "roles": "progressbar group list listitem region status",
+    "roles": "progressbar group list listitem region status tab tablist tabpanel switch alert",
     "fontSizePx": [10, 40],
     "textOnly": "badge icon arrow progress",
-    "css": "color background-color border border-radius padding padding-top padding-right padding-bottom padding-left margin margin-top margin-right margin-bottom margin-left gap font-size font-weight text-align line-height width height display flex-direction justify-content align-items flex-wrap grid-template-columns grid-template-rows grid-auto-flow grid-column-start grid-column-end grid-row-start grid-row-end row-gap column-gap flex-grow flex-shrink flex-basis align-self align-content justify-self justify-items order min-width max-width min-height max-height box-sizing box-shadow text-shadow letter-spacing text-transform text-decoration-line text-decoration-color text-decoration-style text-overflow overflow-wrap word-break white-space font-style font-variant-numeric opacity background-image background-position-x background-position-y background-size border-collapse aspect-ratio vertical-align list-style-type",
+    "css": "color background-color border border-radius padding padding-top padding-right padding-bottom padding-left margin margin-top margin-right margin-bottom margin-left gap font-size font-weight text-align line-height width height display flex-direction justify-content align-items flex-wrap grid-template-columns grid-template-rows grid-auto-flow grid-column-start grid-column-end grid-row-start grid-row-end row-gap column-gap flex-grow flex-shrink flex-basis align-self align-content justify-self justify-items order min-width max-width min-height max-height box-sizing box-shadow text-shadow letter-spacing text-transform text-decoration-line text-decoration-color text-decoration-style text-overflow overflow-wrap word-break white-space font-style font-variant-numeric opacity background-image background-position-x background-position-y background-size background-clip -webkit-background-clip -webkit-text-fill-color border-collapse aspect-ratio vertical-align list-style-type cursor user-select visibility accent-color outline-width outline-style outline-color outline-offset mix-blend-mode perspective backface-visibility",
     "maxGridTracks": 64,
-    "limits": { "bytes": 131072, "nodes": 1000, "depth": 24, "rules": 128 },
+    "limits": { "bytes": 131072, "nodes": 1000, "depth": 24, "rules": 160, "scriptBytes": 32768, "scripts": 4 },
     "example": "<div data-ui=\"card\"><strong>核心链路</strong><progress data-ui=\"progress\" value=\"80\" max=\"100\"></progress><span data-ui=\"caption\">已完成 80%</span></div>"
   },
   "app": {
@@ -64,15 +69,19 @@
       "ui-value": "突出显示单个关键数值",
       "ui-actions": "同级动作并排，窄屏换行",
       "ui-steps": "逐步演示的导航容器",
-      "ui-reset": "独立的轻量重置按钮"
+      "ui-reset": "独立的轻量重置按钮",
+      "ui-primary": "实心主操作按钮",
+      "ui-accent": "蓝色强调主按钮",
+      "ui-legend": "紧凑状态图例条",
+      "ui-kpi": "横向居中指标组"
     },
     "theme": {
       "--background": "#ffffff",
-      "--foreground": "#171717",
-      "--muted": "#f4f4f6",
-      "--muted-foreground": "#66666c",
-      "--border": "#e5e5e8",
-      "--primary": "#0b57d0",
+      "--foreground": "#111827",
+      "--muted": "#f3f4f6",
+      "--muted-foreground": "#6b7280",
+      "--border": "#e5e7eb",
+      "--primary": "#2563eb",
       "--primary-foreground": "#ffffff",
       "--viz-series-1": "#2563eb",
       "--viz-series-2": "#0d9488",
@@ -81,10 +90,12 @@
       "--viz-series-5": "#e11d48",
       "--viz-series-6": "#0284c7",
       "--radius": "10px",
+      "--radius-card": "16px",
       "--spacing": "12px"
     },
-    "tags": "html head title body script form main section article header footer nav aside hgroup button input textarea select option label output canvas details summary fieldset legend b i sub sup",
+    "tags": "html head title body script form main section article header footer nav aside hgroup button input textarea select option label output canvas details summary fieldset legend b i sub sup app controls param action diagram",
     "attributes": "id type value max min step placeholder for checked selected disabled readonly multiple rows cols width height open name data-lucide",
+    "kit": ["state", "onChange", "onAction", "reset", "status", "metric", "canvas", "loop", "steps", "svg"],
     "inputModes": "numeric decimal text",
     "inputTypes": "text number range checkbox radio date color",
     "libs": {

@@ -1,3 +1,32 @@
+import { clipArrows } from "./clip.js?v=4";
+
+// Escape comparisons, never guess tag names, closing delimiters or missing quotes.
+export function escapeComparisons(source) {
+  let tag = false, quote = "", start = 0, result = "";
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    if (quote) {
+      if (c === quote) quote = "";
+    } else if (tag) {
+      if (c === "'" || c === '"') quote = c;
+      if (c === ">") tag = false;
+    } else if (c === "<") {
+      if (source.startsWith("<!--",i)) {
+        const stop = source.indexOf("-->",i+4);
+        if (stop < 0) break;
+        i = stop+2;
+        continue;
+      }
+      if (!/[\s\d=+\-.]/.test(source[i+1])) { tag = true; continue; }
+    }
+    if (c === "<" && (quote || !tag)) {
+      result += source.slice(start,i) + "&lt;";
+      start = i+1;
+    }
+  }
+  return result + source.slice(start);
+}
+
 const NS = "http://www.w3.org/2000/svg";
 export const MAX_SOURCE = 160_000;
 
@@ -31,6 +60,10 @@ const number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const numeric = value => value && value.length <= 32 && number.test(value) && Math.abs(Number(value)) <= 100000;
 const length = value => numeric(value.replace(/(?:px|%)$/, ""));
 const numbers = value => value.split(/[,\s]+/);
+const themePaint = new Map([
+  ["var(--ink)", "currentColor"], ["var(--edge)", "#94a3b8"], ["var(--soft)", "#64748b"],
+  ["var(--surface)", "#ffffff"], ["var(--surface-subtle)", "#f1f5f9"]
+]);
 const paint = /^(?:none|transparent|currentColor|#[\da-f]{3,4}|#[\da-f]{6}(?:[\da-f]{2})?|[a-z]{1,24}|rgba?\([\d.,%\s]+\)|hsla?\([\d.,%\s]+\))$/i;
 
 export class SvgFormatError extends Error {}
@@ -39,29 +72,43 @@ function check(ok, reason = "图解结构或属性值无效") {
   if (!ok) throw new SvgFormatError(reason);
 }
 
+const inlineSafeStyleProp = /^(?:-webkit-)?[a-z][a-z0-9-]{0,39}$/;
+const unsafeStyleValue = /url\s*\(|image-set\s*\(|(?:^|[^\w-])image\s*\(|expression\s*\(|@import|behavior|-moz-binding|[\\<>{}]|\/\*/i;
+
 // Canonicalize inert metadata and presentation syntax, never execute CSS.
 // Every emitted pair still goes through the same attribute and reference checks.
-function presentation(node) {
+function presentation(node, inline = false) {
   const attrs = new Map();
   for (const attr of node.attributes) {
     const name = attr.name;
     if (/^(?:aria-|data-)/.test(name) ||
         ["role", "focusable", "tabindex", "class", "style", "xmlns:xlink"].includes(name)) continue;
+    if (inline && ["cursor", "pointer-events", "user-select", "touch-action", "vector-effect"].includes(name)) continue;
     attrs.set(name, attr.value.trim());
   }
   const style = node.getAttribute("style");
+  let inlineCss = "";
   if (style) {
+    const kept = [];
     for (const rule of style.split(";")) {
       if (!rule.trim()) continue;
       const colon = rule.indexOf(":");
       const name = rule.slice(0, colon).trim().toLowerCase();
-      check(colon > 0 && (common.has(name) && name !== "id" ||
-        ["stop-color","stop-opacity","marker-start","marker-end"].includes(name)),
-        "图解包含无法转换的内联样式，请使用 SVG 展示属性");
-      attrs.set(name, rule.slice(colon + 1).trim());
+      const val = rule.slice(colon + 1).trim();
+      if (inline) {
+        check(colon > 0 && inlineSafeStyleProp.test(name) && val.length > 0 && val.length <= 240 && !unsafeStyleValue.test(val),
+          "图解包含不安全的内联样式");
+        kept.push(name + ":" + val);
+      } else {
+        check(colon > 0 && (common.has(name) && name !== "id" ||
+          ["stop-color","stop-opacity","marker-start","marker-end"].includes(name)),
+          "图解包含无法转换的内联样式，请使用 SVG 展示属性");
+        attrs.set(name, val);
+      }
     }
+    if (kept.length) inlineCss = kept.join(";");
   }
-  return attrs;
+  return { attrs, inlineCss };
 }
 
 function validValue(name, value) {
@@ -106,7 +153,11 @@ function labelText(text) {
 // No DOM nodes from the parsed document are inserted into the chat page.
 // Only opted-in diagram nodes receive defaults. Work on sanitized SVG elements.
 function styleNode(group, kind) {
-  const colors = new Map([["neutral","#697c97"],["normal","#4269df"],["focus","#0d9488"],["warn","#dc7729"]]);
+  const colors = new Map([
+    ["neutral","#697c97"],["normal","#4269df"],["focus","#0d9488"],
+    ["warn","#dc7729"],["orange","#d97706"],["purple","#7c3aed"],
+    ["blue","#2563eb"],["green","#16a34a"],["cyan","#0891b2"],
+  ]);
   const region = kind === "region";
   if (!region && !colors.has(kind)) return;
   const labels = [...group.children].filter(el=>el.localName === "text");
@@ -141,7 +192,10 @@ function styleNode(group, kind) {
   const x = center("x","width"), y = region ? Number(rect.getAttribute("y")) + 18 : center("y","height");
   labels.forEach((el,i)=>{
     if (themed && !el.closest("[fill],[color]")) {
-      const text = {normal:"#254797",focus:"#05665c",warn:"#914609",neutral:"#324560"};
+      const text = {
+        normal:"#254797",focus:"#05665c",warn:"#914609",neutral:"#324560",
+        orange:"#914609",purple:"#5b21b6",blue:"#254797",green:"#166534",cyan:"#155e75",
+      };
       preset(el,"fill",i ? "#35475f" : text[kind]);
     }
     if (!el.closest("[font-size]")) {
@@ -165,11 +219,43 @@ function styleNode(group, kind) {
   });
 }
 
+export function isSafeSvgElement(tag) {
+  return elements.has(tag);
+}
+
+const SAFE_SVG_THEME_VAR = /^var\(--(?:surface|surface-subtle|surface-secondary|edge|edge-strong|ink|soft|muted|accent|accent-soft|accent-ink|svg-[a-z0-9-]+|dil-[a-z0-9-]+)\)$/;
+
+export function isSafeSvgAttr(tag, name, rawValue) {
+  const allowed = elements.get(tag);
+  if (!allowed) return false;
+  if (rawValue === null || rawValue === undefined) return false;
+  const value = String(rawValue).trim();
+  if (!value || value.length > 4096) return false;
+  if (/^on/i.test(name) || name === "style") return false;
+  if (name === "aria-label" || name === "role") return value.length <= 200;
+  if (name === "href" || name === "xlink:href") {
+    return /^#[a-zA-Z_][\w.-]{0,63}$/.test(value);
+  }
+  if (name === "marker-start" || name === "marker-mid" || name === "marker-end") {
+    return /^url\(#([a-zA-Z_][\w.-]{0,63})\)$/.test(value);
+  }
+  if (name === "fill" || name === "stroke" || name === "color" || name === "stop-color") {
+    if ((name === "fill" || name === "stroke") && /^url\(#([a-zA-Z_][\w.-]{0,63})\)$/.test(value)) return true;
+    if (SAFE_SVG_THEME_VAR.test(value)) return true;
+    const mapped = themePaint.get(value) ?? value;
+    return validValue(name, mapped);
+  }
+  if (!allowed.has(name) && !common.has(name)) return false;
+  return validValue(name, value);
+}
+
 export function validateSvg(source, { inline = false } = {}) {
   check(source.length <= MAX_SOURCE, "图解超过长度限制");
   check(!/<!(?!--)|<\?/.test(source), "图解不允许文档声明或处理指令");
   // Normalize accidental fence-name closing tag and escape bare ampersands.
-  const xml = source
+  const xml = escapeComparisons(source)
+    .replace(/^(\s*)<native(?=[\s>])/,"$1<svg")
+    .replace(/<\/native>\s*$/, "</svg>")
     .replace(/<\/svg-render>?\s*$/i, "</svg>")
     .replace(/&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[\da-fA-F]+);)/g, "&amp;");
   const parsed = new DOMParser().parseFromString(xml, "application/xml");
@@ -177,6 +263,35 @@ export function validateSvg(source, { inline = false } = {}) {
   check(root.nodeName === "svg" && (root.namespaceURI === NS || !root.namespaceURI) &&
     !parsed.getElementsByTagName("parsererror").length,
     "SVG 文档无法解析，请检查标签闭合、属性引号和特殊字符");
+  // Translate simple text breaks only. Every resulting tspan is validated below.
+  for (const label of root.querySelectorAll("text")) {
+    // Historical fences sometimes use HTML's inline spelling for an SVG
+    // text run. Rebuild only direct, plain runs before normal validation.
+    if (!inline) for (const run of [...label.children]) {
+      if (run.nodeName !== "span" || run.namespaceURI !== root.namespaceURI ||
+          [...run.childNodes].some(n => n.nodeType !== Node.TEXT_NODE) ||
+          [...run.attributes].some(a => a.namespaceURI)) continue;
+      const line = parsed.createElementNS(root.namespaceURI, "tspan");
+      for (const a of run.attributes) line.setAttribute(a.name, a.value);
+      line.textContent = run.textContent;
+      run.replaceWith(line);
+    }
+    if (!label.children.length || ![...label.children].every(e=>e.nodeName==="br" &&
+        e.namespaceURI===root.namespaceURI && !e.attributes.length && !e.hasChildNodes())) continue;
+    const parts=[""];
+    for (const child of label.childNodes) {
+      if (child.nodeType===1) parts.push("");
+      if (child.nodeType===3) parts[parts.length-1]+=child.data;
+    }
+    const step=parseFloat(label.getAttribute("font-size")) || 16;
+    label.replaceChildren(...parts.map((part,i)=>{
+      const line=parsed.createElementNS(root.namespaceURI,"tspan");
+      line.setAttribute("x",label.getAttribute("x") || "0");
+      line.setAttribute("dy",String(step*(i?1.1:-.55*(parts.length-1))));
+      line.textContent=part;
+      return line;
+    }));
+  }
   const doc = document.implementation.createDocument(NS, "svg");
   const ids = new Map();
   const references = [];
@@ -203,15 +318,34 @@ export function validateSvg(source, { inline = false } = {}) {
       for (const attr of node.attributes) {
         if (/^(class|role|hidden|aria-[\w-]+|data-[\w-]+)$/.test(attr.name))
           output.setAttribute(attr.name, attr.value);
+        else if (attr.name === "tabindex" && (attr.value === "0" || attr.value === "-1"))
+          output.setAttribute("tabindex", attr.value);
+        else if (["cursor", "pointer-events", "user-select", "touch-action", "vector-effect"].includes(attr.name) &&
+            /^[a-z0-9 -]{1,40}$/i.test(attr.value.trim()))
+          output.setAttribute(attr.name, attr.value.trim());
       }
     }
-    for (const [name, raw] of presentation(node)) {
+    const { attrs: presAttrs, inlineCss } = presentation(node, inline);
+    if (inline && inlineCss) output.setAttribute("style", inlineCss);
+    for (const [name, raw] of presAttrs) {
       if (reuse && (name === "href" || name === "xlink:href")) continue;
       if (copying && name === "id") continue;
       if (inline && name === "hidden") continue;
-      const value = raw.replace(/^url\(\s*(['"]?)(#[a-zA-Z_][\w.-]{0,63})\1\s*\)$/, "url($2)");
+      if (inline && raw === "" && (name === "d" || name === "points" || name === "transform")) continue;
+      if (tag === "svg" && (name === "width" || name === "height")) {
+        if (raw === "auto") continue;
+        if (name === "width" && raw === "full") {
+          output.setAttribute("width", "100%");
+          continue;
+        }
+      }
+      // Resolve known theme colors to literals. Never evaluate arbitrary CSS.
+      const paintToken = (name === "fill" || name === "stroke") && themePaint.get(raw);
+      const value = paintToken || raw.replace(/^url\(\s*(['"]?)(#[a-zA-Z_][\w.-]{0,63})\1\s*\)$/, "url($2)");
       const marker = (name === "marker-end" || name === "marker-start") &&
         ["g", "line", "path", "polyline", "polygon"].includes(tag) && !inMarker;
+      // Keep normalization idempotent when a validated native fragment is embedded.
+      if (tag === "marker" && (name === "marker-start" || name === "marker-end") && value === "none") continue;
       check(allowed.has(name) || common.has(name) || marker, tag + " 不支持属性 " + name.slice(0, 40));
       const ref = /^url\(#([a-zA-Z_][\w.-]{0,63})\)$/.exec(value);
       if (ref) {
@@ -292,5 +426,6 @@ export function validateSvg(source, { inline = false } = {}) {
   const scale = Math.min(1, 4096 / Math.max(w, h));
   svg.setAttribute("width", String(w * scale));
   svg.setAttribute("height", String(h * scale));
+  if (!inline) clipArrows(svg);
   return svg;
 }

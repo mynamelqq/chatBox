@@ -1,6 +1,20 @@
 # chatBox 消息渲染原理
 
-**模型决定用什么方式表达，服务端传输并保存回答，浏览器负责把回答变成可阅读、可交互的内容。** 一条回答以 Markdown 为基础，可以在段落之间穿插图解、卡片、统计图、三维场景和交互应用。每个组件独立渲染，按原文顺序出现在对话中。
+**模型决定用什么方式表达，服务端传输并保存回答，浏览器负责把回答变成可阅读、可交互的内容。** 从 **DIL 2.0（AI Native UI Runtime）** 起，助手回复以无围栏 Markdown + DIL 声明式组件混排为主力，可直接在正文中自由组合布局容器、响应式 `<svg>`、`<Chart>`、`<AsyncImage>` 与交互控件；同时保留 `app-render` / `three-render` 作为重型 Canvas/3D 逃生舱，并完全兼容历史会话中的旧 6 类 `-render` 围栏。
+
+## DIL 2.0 架构要点
+
+1. **四层能力协议（`web/dil/catalog.json` + `/api/capabilities`）**：统一定义组件契约、运行环境能力、运行时模型与安全限额；服务端根据实际已配置的密钥与本地库动态裁剪提示词，前后端执行同一套边界。
+2. **L1 / L2 / L3 三级安全执行**：
+   - **L1 声明式界面层**：布局（`<box>`/`<row>`/`<col>`/`<grid>`/`<card>`/`<carousel>`/`<tabs>`/`<accordion>`）、排版、内联白名单 `<svg>`、`<Chart>`、`<AsyncImage>`。
+   - **L2 受限表达式层（`web/dil/expr.js`）**：基于本地 `acorn.js` 的纯 AST 子集树遍历解释器，**零 `eval`、零 `new Function`**，禁止访问全局对象、原型链、正则字面量与任意循环，严格执行步数与深度上限。
+   - **L3 宿主 Action 层（`web/dil/actions.js`）**：通过 `ActionRegistry` 执行参数校验与权限分级（`auto`/`confirm`/`disabled`），隔离界面声明权与宿主执行权。
+3. **双阶段解析与跨流式帧状态保活**：流式阶段生成容错 `Streaming AST`（隐式闭合容器、绝不提前执行半截表达式），流结束后对账 `Committed AST`；依托显式依赖图（`web/dil/graph.js`）与作用域状态生命周期（`Active`/`Suspended`/`Disposed`），通过 6 步更新事务与 Keyed VNode Diff 确保用户流式操作状态 100% 保留。
+4. **生产者-消费者并行资源预热**：服务端 `DilPrefetchScheduler` 在 SSE 转发期间旁路识别已闭合的静态 `<AsyncImage>` 并按预算/优先级预热缓存（配置指纹隔离）；前端 `DilResourceScheduler` 在流式解析到组件时即刻拉图并去重。
+
+## 历史渲染模式与兼容机制
+
+以下为既有 6 类围栏渲染模式说明，历史消息与 `app-render`/`three-render` 继续完整沿用：
 
 ## 整体渲染流程
 

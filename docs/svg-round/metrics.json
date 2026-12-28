@@ -1,0 +1,7530 @@
+{
+ "previous": [
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 9,
+   "rendered": 9,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "一个带过期时间的字符串 key",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "error": "精确区间需要无间距的水平 strip"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection",
+    "forward"
+   ],
+   "error": "对象尚未实例化 cursor"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "List 的 Quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "error": "精确区间需要无间距的水平 strip"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "ZSet 的双索引结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 4,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "error": "diagram 标签、引号或特殊字符无效"
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "B+树上的范围查询：10 到 18",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部布局：每行 32 位",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "Data Offset 如何决定 TCP 首部边界",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的内部结构与 4 字节对齐",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表结构与查找 21",
+   "occluded": 14,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "键空间与过期表的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "一个 Hash 值的对象封装",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "String 对象的两种典型布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Sorted Set 的双结构存储",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+ 树分裂后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 之前：根本身也是叶子",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 后：叶子暂时溢出",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "叶子分裂后的完整结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "范围查询 [15, 35] 的执行路径",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文头布局（每行 32 位）",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与 Data Offset 的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的 TLV 组织方式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表查找 11：从高层向右，再逐层下沉",
+   "occluded": 17,
+   "lineText": 14,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "error": "找不到同级定位目标 dict"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "error": "找不到同级定位目标 RedisObject 对象头"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [],
+   "title": "Redis 字符串的三种内部编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Hash 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [],
+   "title": "List 的 quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Set 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [],
+   "error": "找不到同级定位目标 d"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 8,
+   "width": 640,
+   "features": [],
+   "title": "过期键的双字典结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "B+ 树的内部节点、叶子节点与叶子链表",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 前：单个叶子已满",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 后：叶子分裂并创建新的根",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "范围查询 15 到 35：定位起点后顺序扫描叶子",
+   "occluded": 0,
+   "lineText": 3,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 首部固定部分：32 位字段布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 2,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与数据偏移：一个具体实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的两种编码形式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：从高层开始查找 12",
+   "occluded": 17,
+   "lineText": 1,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "键空间与过期字典的对应关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "redisObject 的组成",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 1,
+   "arrows": 1,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "整数 String 的紧凑表示",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 的内存布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "小 Hash 的 listpack 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 8,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数 Set 的 intset 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 9,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 之前：根节点也是叶子节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 后：叶子分裂并生成新的根内部节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 5,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "多个叶子节点由一个内部节点组织",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 10,
+   "rendered": 10,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "范围查询 [15, 35]：定位一次，随后顺序扫描",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 2,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部：32 位一行",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "数据偏移与首部长度",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "一个带选项的 TCP 首部实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：查找 8，横向前进，遇大则下沉",
+   "occluded": 18,
+   "lineText": 17,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "error": "图解内部引用缺失或类型错误：skip-arrow"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 9,
+   "rendered": 9,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "一个带过期时间的字符串 key",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "error": "精确区间需要无间距的水平 strip"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection",
+    "forward"
+   ],
+   "error": "对象尚未实例化 cursor"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "List 的 Quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "error": "精确区间需要无间距的水平 strip"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "ZSet 的双索引结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 4,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "error": "diagram 标签、引号或特殊字符无效"
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "B+树上的范围查询：10 到 18",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部布局：每行 32 位",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "Data Offset 如何决定 TCP 首部边界",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的内部结构与 4 字节对齐",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表结构与查找 21",
+   "occluded": 14,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "键空间与过期表的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "一个 Hash 值的对象封装",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "String 对象的两种典型布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Sorted Set 的双结构存储",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+ 树分裂后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 之前：根本身也是叶子",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 后：叶子暂时溢出",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "叶子分裂后的完整结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "范围查询 [15, 35] 的执行路径",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文头布局（每行 32 位）",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与 Data Offset 的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的 TLV 组织方式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表查找 11：从高层向右，再逐层下沉",
+   "occluded": 17,
+   "lineText": 14,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "error": "找不到同级定位目标 dict"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "error": "找不到同级定位目标 RedisObject 对象头"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [],
+   "title": "Redis 字符串的三种内部编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Hash 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [],
+   "title": "List 的 quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Set 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [],
+   "error": "找不到同级定位目标 d"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 8,
+   "width": 340,
+   "features": [],
+   "title": "过期键的双字典结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "B+ 树的内部节点、叶子节点与叶子链表",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 前：单个叶子已满",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 后：叶子分裂并创建新的根",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "范围查询 15 到 35：定位起点后顺序扫描叶子",
+   "occluded": 0,
+   "lineText": 3,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 首部固定部分：32 位字段布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 2,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与数据偏移：一个具体实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的两种编码形式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：从高层开始查找 12",
+   "occluded": 17,
+   "lineText": 1,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "键空间与过期字典的对应关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "redisObject 的组成",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 1,
+   "arrows": 1,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "整数 String 的紧凑表示",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 的内存布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "小 Hash 的 listpack 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 8,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数 Set 的 intset 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 9,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 之前：根节点也是叶子节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 后：叶子分裂并生成新的根内部节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 5,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "多个叶子节点由一个内部节点组织",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 10,
+   "rendered": 10,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "范围查询 [15, 35]：定位一次，随后顺序扫描",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 2,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部：32 位一行",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "数据偏移与首部长度",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "一个带选项的 TCP 首部实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：查找 8，横向前进，遇大则下沉",
+   "occluded": 18,
+   "lineText": 17,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "error": "图解内部引用缺失或类型错误：skip-arrow"
+  }
+ ],
+ "beforeSupplement": [
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 9,
+   "rendered": 9,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "一个带过期时间的字符串 key",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 字符串的内部字段",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "buf",
+     "id": "$box-1"
+    },
+    {
+     "ref": "len",
+     "id": "$box-2"
+    }
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection",
+    "forward"
+   ],
+   "title": "Redis 哈希表渐进式 rehash",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0,
+   "materialized": [
+    "cursor"
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "List 的 Quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数集合 Intset",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "length",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "ZSet 的双索引结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 4,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+树分裂前后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0,
+   "unused": [
+    "root-before"
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "B+树上的范围查询：10 到 18",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部布局：每行 32 位",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "Data Offset 如何决定 TCP 首部边界",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的内部结构与 4 字节对齐",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表结构与查找 21",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "键空间与过期表的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "一个 Hash 值的对象封装",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "String 对象的两种典型布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Sorted Set 的双结构存储",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+ 树分裂后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 之前：根本身也是叶子",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 后：叶子暂时溢出",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "叶子分裂后的完整结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "范围查询 [15, 35] 的执行路径",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文头布局（每行 32 位）",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与 Data Offset 的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的 TLV 组织方式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表查找 11：从高层向右，再逐层下沉",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "error": "找不到同级定位目标 dict"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "error": "找不到同级定位目标 RedisObject 对象头"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [],
+   "title": "Redis 字符串的三种内部编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Hash 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "name",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [],
+   "title": "List 的 quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Set 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [],
+   "error": "找不到同级定位目标 d"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 8,
+   "width": 640,
+   "features": [],
+   "title": "过期键的双字典结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "B+ 树的内部节点、叶子节点与叶子链表",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 前：单个叶子已满",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 后：叶子分裂并创建新的根",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "范围查询 15 到 35：定位起点后顺序扫描叶子",
+   "occluded": 0,
+   "lineText": 3,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 首部固定部分：32 位字段布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 2,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与数据偏移：一个具体实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的两种编码形式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：从高层开始查找 12",
+   "occluded": 0,
+   "lineText": 1,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "键空间与过期字典的对应关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "redisObject 的组成",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 1,
+   "arrows": 1,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "整数 String 的紧凑表示",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 的内存布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "小 Hash 的 listpack 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 8,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数 Set 的 intset 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 9,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 之前：根节点也是叶子节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 后：叶子分裂并生成新的根内部节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 5,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "多个叶子节点由一个内部节点组织",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 10,
+   "rendered": 10,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "范围查询 [15, 35]：定位一次，随后顺序扫描",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 2,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部：32 位一行",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "数据偏移与首部长度",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "一个带选项的 TCP 首部实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：查找 8，横向前进，遇大则下沉",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "error": "图解内部引用缺失或类型错误：skip-arrow"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 9,
+   "rendered": 9,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "一个带过期时间的字符串 key",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 字符串的内部字段",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "buf",
+     "id": "$box-1"
+    },
+    {
+     "ref": "len",
+     "id": "$box-2"
+    }
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection",
+    "forward"
+   ],
+   "title": "Redis 哈希表渐进式 rehash",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0,
+   "materialized": [
+    "cursor"
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "List 的 Quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数集合 Intset",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "length",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "ZSet 的双索引结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 4,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+树分裂前后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0,
+   "unused": [
+    "root-before"
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "B+树上的范围查询：10 到 18",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部布局：每行 32 位",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "Data Offset 如何决定 TCP 首部边界",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的内部结构与 4 字节对齐",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表结构与查找 21",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "键空间与过期表的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "一个 Hash 值的对象封装",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "String 对象的两种典型布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Sorted Set 的双结构存储",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+ 树分裂后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 之前：根本身也是叶子",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 后：叶子暂时溢出",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "叶子分裂后的完整结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "范围查询 [15, 35] 的执行路径",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文头布局（每行 32 位）",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与 Data Offset 的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的 TLV 组织方式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表查找 11：从高层向右，再逐层下沉",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "error": "找不到同级定位目标 dict"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "error": "找不到同级定位目标 RedisObject 对象头"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [],
+   "title": "Redis 字符串的三种内部编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Hash 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "name",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [],
+   "title": "List 的 quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Set 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [],
+   "error": "找不到同级定位目标 d"
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 8,
+   "width": 340,
+   "features": [],
+   "title": "过期键的双字典结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "B+ 树的内部节点、叶子节点与叶子链表",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 前：单个叶子已满",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 后：叶子分裂并创建新的根",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "范围查询 15 到 35：定位起点后顺序扫描叶子",
+   "occluded": 0,
+   "lineText": 3,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 首部固定部分：32 位字段布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 2,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与数据偏移：一个具体实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的两种编码形式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：从高层开始查找 12",
+   "occluded": 0,
+   "lineText": 1,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "键空间与过期字典的对应关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "redisObject 的组成",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 1,
+   "arrows": 1,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "整数 String 的紧凑表示",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 的内存布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "小 Hash 的 listpack 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 8,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数 Set 的 intset 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 9,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "error": "无效的连线关系"
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 之前：根节点也是叶子节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 后：叶子分裂并生成新的根内部节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 5,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "多个叶子节点由一个内部节点组织",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 10,
+   "rendered": 10,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "范围查询 [15, 35]：定位一次，随后顺序扫描",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 2,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部：32 位一行",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "数据偏移与首部长度",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "一个带选项的 TCP 首部实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：查找 8，横向前进，遇大则下沉",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "error": "图解内部引用缺失或类型错误：skip-arrow"
+  }
+ ],
+ "final": [
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 9,
+   "rendered": 9,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "一个带过期时间的字符串 key",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 字符串的内部字段",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "buf",
+     "id": "$box-1"
+    },
+    {
+     "ref": "len",
+     "id": "$box-2"
+    }
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection",
+    "forward"
+   ],
+   "title": "Redis 哈希表渐进式 rehash",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0,
+   "materialized": [
+    "cursor"
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "List 的 Quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数集合 Intset",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "length",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "ZSet 的双索引结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 4,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+树分裂前后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0,
+   "unused": [
+    "root-before"
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "B+树上的范围查询：10 到 18",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部布局：每行 32 位",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "Data Offset 如何决定 TCP 首部边界",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的内部结构与 4 字节对齐",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表结构与查找 21",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "键空间与过期表的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "一个 Hash 值的对象封装",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "String 对象的两种典型布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Sorted Set 的双结构存储",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+ 树分裂后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 之前：根本身也是叶子",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 后：叶子暂时溢出",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "叶子分裂后的完整结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "范围查询 [15, 35] 的执行路径",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文头布局（每行 32 位）",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与 Data Offset 的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的 TLV 组织方式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表查找 11：从高层向右，再逐层下沉",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "RedisObject 与底层值的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [],
+   "title": "Redis 字符串的三种内部编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Hash 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "name",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [],
+   "title": "List 的 quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Set 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [],
+   "title": "ZSet 的 skiplist 与 dict",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 5,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 8,
+   "width": 640,
+   "features": [],
+   "title": "过期键的双字典结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "B+ 树的内部节点、叶子节点与叶子链表",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 前：单个叶子已满",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 后：叶子分裂并创建新的根",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "范围查询 15 到 35：定位起点后顺序扫描叶子",
+   "occluded": 0,
+   "lineText": 3,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 首部固定部分：32 位字段布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 2,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与数据偏移：一个具体实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的两种编码形式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：从高层开始查找 12",
+   "occluded": 0,
+   "lineText": 1,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "Redis 键值在内存中的整体结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 2,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "键空间与过期字典的对应关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "redisObject 的组成",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 1,
+   "arrows": 1,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "整数 String 的紧凑表示",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 5,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 的内存布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 6,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "List 的 quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 7,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "小 Hash 的 listpack 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 8,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数 Set 的 intset 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 9,
+   "width": 640,
+   "features": [
+    "collection"
+   ],
+   "title": "Sorted Set 的双结构设计",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 2,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 9,
+   "rendered": 9,
+   "expectedArrows": 9,
+   "arrows": 9,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 之前：根节点也是叶子节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 后：叶子分裂并生成新的根内部节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 5,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "多个叶子节点由一个内部节点组织",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 10,
+   "rendered": 10,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 4,
+   "width": 640,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "范围查询 [15, 35]：定位一次，随后顺序扫描",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 2,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部：32 位一行",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "数据偏移与首部长度",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 3,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "一个带选项的 TCP 首部实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 1,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：查找 8，横向前进，遇大则下沉",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 2,
+   "width": 640,
+   "features": [
+    "native"
+   ],
+   "error": "图解内部引用缺失或类型错误：skip-arrow"
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 9,
+   "rendered": 9,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "一个带过期时间的字符串 key",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 字符串的内部字段",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "buf",
+     "id": "$box-1"
+    },
+    {
+     "ref": "len",
+     "id": "$box-2"
+    }
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection",
+    "forward"
+   ],
+   "title": "Redis 哈希表渐进式 rehash",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0,
+   "materialized": [
+    "cursor"
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "List 的 Quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数集合 Intset",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "length",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "ZSet 的双索引结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 4,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+树分裂前后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0,
+   "unused": [
+    "root-before"
+   ]
+  },
+  {
+   "round": 0,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "B+树上的范围查询：10 到 18",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部布局：每行 32 位",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "Data Offset 如何决定 TCP 首部边界",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的内部结构与 4 字节对齐",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 0,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表结构与查找 21",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "键空间与过期表的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "一个 Hash 值的对象封装",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "String 对象的两种典型布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "Sorted Set 的双结构存储",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "B+ 树分裂后的组织结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 之前：根本身也是叶子",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "插入 40 后：叶子暂时溢出",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "叶子分裂后的完整结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1106,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "collection",
+    "both"
+   ],
+   "title": "范围查询 [15, 35] 的执行路径",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文头布局（每行 32 位）",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与 Data Offset 的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的 TLV 组织方式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 1,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表查找 11：从高层向右，再逐层下沉",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 1,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "Redis 内存结构总览",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "RedisObject 与底层值的关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    },
+    {
+     "ref": "RedisObject 对象头",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [],
+   "title": "Redis 字符串的三种内部编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 5,
+   "rendered": 5,
+   "expectedArrows": 5,
+   "arrows": 5,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Hash 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0,
+   "bindings": [
+    {
+     "ref": "name",
+     "id": "$box-1"
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [],
+   "title": "List 的 quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "Set 的两种底层编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 3,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [],
+   "title": "ZSet 的 skiplist 与 dict",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 5,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1102,
+   "figure": 8,
+   "width": 340,
+   "features": [],
+   "title": "过期键的双字典结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "B+ 树的内部节点、叶子节点与叶子链表",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 前：单个叶子已满",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "插入 40 后：叶子分裂并创建新的根",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "范围查询 15 到 35：定位起点后顺序扫描叶子",
+   "occluded": 0,
+   "lineText": 3,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 首部固定部分：32 位字段布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 2,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项与数据偏移：一个具体实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 选项的两种编码形式",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 2,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：从高层开始查找 12",
+   "occluded": 0,
+   "lineText": 1,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "Redis 键值在内存中的整体结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "键空间与过期字典的对应关系",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "redisObject 的组成",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 1,
+   "rendered": 1,
+   "expectedArrows": 1,
+   "arrows": 1,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "整数 String 的紧凑表示",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 2,
+   "rendered": 2,
+   "expectedArrows": 2,
+   "arrows": 2,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 5,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "SDS 的内存布局",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 6,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "List 的 quicklist 结构",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 6,
+   "rendered": 6,
+   "expectedArrows": 6,
+   "arrows": 6,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 7,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "小 Hash 的 listpack 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 8,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "整数 Set 的 intset 编码",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1102,
+   "figure": 9,
+   "width": 340,
+   "features": [
+    "collection"
+   ],
+   "title": "Sorted Set 的双结构设计",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 9,
+   "rendered": 9,
+   "expectedArrows": 9,
+   "arrows": 9,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 之前：根节点也是叶子节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "插入 40 后：叶子分裂并生成新的根内部节点",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 5,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 4,
+   "rendered": 4,
+   "expectedArrows": 4,
+   "arrows": 4,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "多个叶子节点由一个内部节点组织",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 1,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 10,
+   "rendered": 10,
+   "expectedArrows": 10,
+   "arrows": 10,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1106,
+   "figure": 4,
+   "width": 340,
+   "features": [
+    "units",
+    "span"
+   ],
+   "title": "范围查询 [15, 35]：定位一次，随后顺序扫描",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 2,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 3,
+   "rendered": 3,
+   "expectedArrows": 3,
+   "arrows": 3,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "TCP 报文首部：32 位一行",
+   "occluded": 0,
+   "lineText": 2,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 1,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "数据偏移与首部长度",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1107,
+   "figure": 3,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "一个带选项的 TCP 首部实例",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 1,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "title": "跳表示例：查找 8，横向前进，遇大则下沉",
+   "occluded": 0,
+   "lineText": 0,
+   "crossings": 0,
+   "clipped": 0,
+   "collisions": 0,
+   "expected": 0,
+   "rendered": 0,
+   "expectedArrows": 0,
+   "arrows": 0,
+   "conflicts": 0,
+   "missing": 0
+  },
+  {
+   "round": 3,
+   "message": 1108,
+   "figure": 2,
+   "width": 340,
+   "features": [
+    "native"
+   ],
+   "error": "图解内部引用缺失或类型错误：skip-arrow"
+  }
+ ]
+}

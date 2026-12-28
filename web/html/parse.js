@@ -13,7 +13,7 @@ function decode(text) {
 }
 
 const layoutContainers = new Set("main section article header footer aside div ul ol li dl table thead tbody tr".split(" "));
-const appContainers = new Set([...layoutContainers, "html", "body", "nav", "form", "fieldset"]);
+const appContainers = new Set([...layoutContainers, "html", "body", "nav", "form", "fieldset", "app", "controls"]);
 const textContainers = new Set("p span strong b em i small h1 h2 h3 h4 h5 h6 dt dd td th label figcaption blockquote code pre output".split(" "));
 
 export function parse(source, limits, partial = false, appPreview = false, inlineSvg = false) {
@@ -48,7 +48,7 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
     tag.lastIndex = pos;
     const match = tag.exec(source);
     if (!match) break;
-    const svg = inlineSvg && (parent.svg || match[2] === "svg");
+    const svg = inlineSvg && (parent.svg || match[2] === "svg" || match[2] === "diagram");
     const name = svg ? match[2] : match[2].toLowerCase();
     let cursor = tag.lastIndex;
     const attrs = Object.create(null);
@@ -72,6 +72,9 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
         stack.pop();
         stack.at(-1).children.push(parent);
       }
+      if (inlineSvg && !svg && !close[1] && name === "param" && stack.at(-1).name !== "param") {
+        continue;
+      }
       const current = stack.at(-1);
       if (current.name !== name || close[1]) {
         const expected = current.name ? "，应先闭合 <" + current.name.slice(0,40) + ">" : "";
@@ -93,7 +96,11 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
       else stack.push(node);
       continue;
     }
-    if (["input", "br", "hr", "meta", "wbr", "img", "source", "link", "area", "base", "col", "embed", "track"].includes(name)) {
+    if (["input", "br", "hr", "meta", "wbr", "img", "source", "link", "area", "base", "col", "embed", "track", "param"].includes(name)) {
+      parent.children.push(node);
+      continue;
+    }
+    if (inlineSvg && !svg && name === "action" && close[1]) {
       parent.children.push(node);
       continue;
     }

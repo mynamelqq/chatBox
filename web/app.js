@@ -1,16 +1,38 @@
-import { messageText, splitMarkdown } from "./render/protocol.js";
-import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-26";
+import { messageText, splitMessageBlocks } from "./render/protocol.js";
+import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-73";
 import { readData } from "./render/normalize.js";
-import { renderProse } from "./render/markdown.js?v=4";
+import { renderProse } from "./render/markdown.js";
+// Use the same module URLs as the DIL renderer, especially its capability store.
+import { createDilRuntime } from "./dil/runtime.js";
+import { createDilTelemetry } from "./dil/telemetry.js";
+import { createResourceScheduler } from "./dil/resources.js";
+import { createActionRegistry } from "./dil/actions.js";
+import { setRuntimeCapabilities, getRuntimeCapabilities } from "./dil/catalog.js";
+import { utf16ToCodePoint } from "./dil/parser.js";
+import {
+  animateComponentEnter,
+  createStreamPacer,
+  fadeOutStreamCursor,
+  prefersReducedMotion,
+  selectionWithin,
+  syncStreamCursor,
+  unwrapTokens,
+} from "./render/stream.js?v=1";
 
 let sessions = [];
+const historyPageSize = 20;
+let sessionTotal = 0;
 let currentSessionId = null;
 let messages = [];
-let isLoading = false;
+const generations = new Map();
+const sessionNotices = new Map();
+let preparing = false;
+function isLoading() {
+  return preparing || generations.has(currentSessionId);
+}
 let isNavigating = false;
 let navigationQueue = Promise.resolve();
 let errorMessage = "";
-let thinkingStartedAt = 0;
 let thinkingTimer = null;
 
 const messageList = document.querySelector("#messages");
@@ -44,7 +66,7 @@ const profileStatus = document.querySelector("#profile-status");
 const importProfilesButton = document.querySelector("#import-profiles");
 const importPastedProfilesButton = document.querySelector("#import-pasted-profiles");
 const profileJson = document.querySelector("#profile-json");
-const deleteProfileButton = document.querySelector("#delete-profile");
+const profileList = document.querySelector("#profile-list");
 const profileFile = document.querySelector("#profile-file");
 const thinkingLevel = document.querySelector("#thinking-level");
 const thinkingValue = document.querySelector("#thinking-value");
@@ -126,8 +148,8 @@ function syncToolbar() {
   quickModel.value = settings.local_enabled ? "local" : settings.active_profile_id;
   quickModel.title = quickModel.selectedOptions[0]?.textContent || "切换模型";
   quickThinking.value = settings.thinking_level;
-  quickModel.disabled = quickThinking.disabled = switching || isLoading;
-  settingsButton.disabled = switching || isLoading;
+  quickModel.disabled = quickThinking.disabled = switching;
+  settingsButton.disabled = switching;
   const unconfigured = !settings.local_enabled && settings.api_key_masked === "未设置" &&
     !allowsEmptyKey(settings.base_url, settings.provider_format);
   settingsButton.textContent = unconfigured ? "配置接口" : "设置";
@@ -137,7 +159,7 @@ function syncToolbar() {
 }
 
 async function switchPreference(url, options) {
-  if (switching || isLoading) return;
+  if (switching) return;
   switching = true;
   quickStatus.textContent = "正在切换…";
   quickModel.disabled = quickThinking.disabled = settingsButton.disabled = true;
@@ -146,7 +168,6 @@ async function switchPreference(url, options) {
     const settings = await request(url, options);
     applySettings(settings);
     profileSelect.value = settings.active_profile_id;
-    deleteProfileButton.disabled = profileSelect.value === "default";
     quickStatus.textContent = "";
   } catch (error) {
     quickStatus.textContent = error.message;
@@ -183,7 +204,11 @@ async function request(url, options) {
 }
 
 async function loadSettings() {
-  const settings = await request("/api/settings");
+  const [settings, caps] = await Promise.all([
+    request("/api/settings"),
+    fetch("/api/capabilities").then(r => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
+  if (caps?.capabilities) setRuntimeCapabilities(caps.capabilities);
   applySettings(settings);
   await loadProfiles(settings.active_profile_id);
 }
@@ -220,7 +245,44 @@ async function loadProfiles(selectedId) {
     profileSelect.append(option);
   }
   profileSelect.value = selectedId || profiles.find((profile) => profile.active)?.id || "default";
-  deleteProfileButton.disabled = profileSelect.value === "default";
+  renderProfileList();
+}
+
+function renderProfileList() {
+  profileList.replaceChildren();
+  for (const option of profileSelect.options) {
+    const id = option.value;
+    const active = id === appliedSettings.active_profile_id;
+    const row = document.createElement("div");
+    const label = document.createElement("span");
+    label.textContent = option.textContent;
+    const note = document.createElement("small");
+    note.textContent = [active && "当前分组", id === "default" && "默认分组不可删除"].filter(Boolean).join(" · ");
+    if (note.textContent) label.append(note);
+    row.append(label);
+    if (id !== "default") {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dialog-delete";
+      button.textContent = "删除";
+      button.setAttribute("aria-label", "删除分组 " + option.textContent);
+      button.onclick = () => void profileAction(async () => {
+        const effect = active ? "删除后将切换到默认分组。" : "";
+        if (!window.confirm(`确定删除「${option.textContent}」？\n${effect}此操作无法撤销。`)) return;
+        for (const item of profileList.querySelectorAll("button")) item.disabled = true;
+        try {
+          await request(`/api/profiles/${encodeURIComponent(id)}`, { method: "DELETE" });
+          if (active) await loadSettings();
+          else await loadProfiles(appliedSettings.active_profile_id);
+          profileStatus.textContent = active ? "已删除分组，已切换到默认分组" : "已删除分组";
+        } finally {
+          for (const item of profileList.querySelectorAll("button")) item.disabled = false;
+        }
+      });
+      row.append(button);
+    }
+    profileList.append(row);
+  }
 }
 
 async function activateProfile(id) {
@@ -236,11 +298,13 @@ function profileUrl(value) {
 }
 
 function allowsEmptyKey(url, format = "openai") {
-  return format === "openai" && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(url);
+  return (format === "openai" || format === "openai-response") && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(url);
 }
 
 profileBaseUrl.addEventListener("input", () => {
-  if (allowsEmptyKey(profileUrl(profileBaseUrl.value))) profileProviderFormat.value = "openai";
+  if (allowsEmptyKey(profileUrl(profileBaseUrl.value)) && !["openai", "openai-response"].includes(profileProviderFormat.value)) {
+    profileProviderFormat.value = "openai";
+  }
 });
 
 async function addProfile() {
@@ -266,7 +330,7 @@ async function addProfile() {
 async function importProfiles(jsonText) {
   const parsed = JSON.parse(jsonText);
   const items = Array.isArray(parsed) ? parsed : parsed.profiles;
-  const formats = ["anthropic", "openai", "gemini"];
+  const formats = ["anthropic", "openai", "openai-response", "gemini"];
   if (!Array.isArray(items) || !items.length || items.some((item) =>
     !item || typeof item.name !== "string" || typeof item.model !== "string" ||
     !item.name.trim() || !item.model.trim() || typeof (item.api_key ?? "") !== "string" ||
@@ -348,7 +412,7 @@ function updateMessageInfo(article, message) {
     ? `回答 ${message.version}/${message.version_count}${message.version === message.version_count ? " · 当前" : ""}`
     : "";
   const time = message.created_at ? new Date(message.created_at).toLocaleString("zh-CN") : "生成中";
-  const provider = { anthropic: "Anthropic Messages", openai: "OpenAI Chat Completions", gemini: "Google Gemini", local: "本地模型" };
+  const provider = { anthropic: "Anthropic Messages", openai: "OpenAI Chat Completions", "openai-response": "OpenAI Responses", gemini: "Google Gemini", local: "本地模型" };
   article.messageInfo.time.textContent = time;
   article.messageInfo.model.textContent = messageInfoValue(message.model, "旧消息未记录");
   article.messageInfo.provider.textContent = provider[message.provider_format] || messageInfoValue(message.provider_format, "旧消息未记录");
@@ -397,7 +461,7 @@ function createMessage(message, streaming = false) {
   retry.innerHTML = messageIcons.retry;
   retry.title = "重试此提问";
   retry.setAttribute("aria-label", "重试此提问");
-  retry.disabled = !message.id || isLoading;
+  retry.disabled = !message.id || isLoading();
   retry.onclick = () => { void retryMessage(article.messageData.id); };
   actions.append(copy, retry);
   if (message.role === "assistant") {
@@ -439,7 +503,8 @@ function createMessage(message, streaming = false) {
 async function copyMessage(message, button) {
   try {
     if (message.content) {
-      await navigator.clipboard.writeText(message.role === "assistant" ? messageText(message.content) : message.content);
+      const content = button.closest(".message")?.querySelector(".message-content");
+      await navigator.clipboard.writeText(message.role === "assistant" ? messageText(message.content, content) : message.content);
     } else if (message.images?.length && navigator.clipboard.write && window.ClipboardItem) {
       const image = message.images[0];
       const raw = atob(image.data);
@@ -505,24 +570,34 @@ function registerVisual(visuals, block, ordinal, node) {
   if (block.visualId && !visuals.has(block.visualId)) visuals.set(block.visualId,node);
 }
 
-function renderMarkdown(content, markdown, streaming, allowApp = true) {
-  // A closed fence followed by a newline cannot change as tokens arrive.
-  // Revisit the last SVG until its optional caption can be resolved.
-  const cached = content.parsedPrefix;
-  const offset = cached && markdown.startsWith(cached.text) ? cached.text.length : 0;
-  const tail = splitMarkdown(markdown.slice(offset), streaming);
-  for (const block of tail) if (block.start != null) block.start += offset;
-  const blocks = offset ? cached.blocks.concat(tail) : tail;
-  if (streaming) {
-    const stable = blocks.findLastIndex(b => b.phase === "final" && b.kind !== "svg" && b.end != null);
-    if (stable >= (offset ? cached.blocks.length : 0)) {
-      const end = blocks[stable].end + offset;
-      content.parsedPrefix = {text:markdown.slice(0,end), blocks:blocks.slice(0,stable+1)};
-    }
-  } else content.parsedPrefix = null;
+function renderMarkdown(content, markdown, streaming, allowApp = true, animateProse = streaming) {
+  const { blocks, reused, cache } = splitMessageBlocks(markdown, streaming, content.parsedPrefix);
+  content.parsedPrefix = cache;
+  const hasDil = blocks.some(b => b.kind === "dil");
+  if (hasDil && !content.dilRuntime) {
+    const caps = getRuntimeCapabilities();
+    const telemetry = createDilTelemetry();
+    content.dilRuntime = createDilRuntime({
+      capabilities: caps,
+      telemetry,
+      resourceScheduler: createResourceScheduler({
+        telemetry,
+        configVersion: JSON.stringify(caps.images || {}),
+      }),
+      actionRegistry: createActionRegistry(),
+    });
+  }
   // Keep completed cards mounted while the trailing Markdown keeps changing.
   const imageQueries = new Map();
   const visuals = new Map(), counts = new Map();
+  const diagramViews = new Map();
+  function rememberDiagram(node) {
+    const shared = node?.renderer?.sharedView?.();
+    if (shared) {
+      diagramViews.set(shared.name,shared.xml);
+      diagramViews.set("$previous",shared.xml);
+    }
+  }
   blocks.forEach((block, index) => {
     const previous = content.children[index];
     const visual = ["svg","image","chart"].includes(block.kind);
@@ -531,7 +606,8 @@ function renderMarkdown(content, markdown, streaming, allowApp = true) {
     if (block.kind === "image" && block.phase === "final") {
       block.gallery = prepareGallery(block.source, imageQueries, block.gallery);
     }
-    if (offset && index < cached.blocks.length && streaming) {
+    if (index < reused) {
+      if (block.kind==="svg") rememberDiagram(previous);
       if (visual) registerVisual(visuals,block,ordinal,previous);
       return;
     }
@@ -541,21 +617,30 @@ function renderMarkdown(content, markdown, streaming, allowApp = true) {
       const next = renderer?.element || document.createElement("div");
       next.renderer = renderer;
       next.blockStart = block.start;
+      next.blockEnd = block.end;
       next.blockKind = block.kind;
       if (node) {
         node.renderer?.destroy();
         node.replaceWith(next);
       } else content.append(next);
+      if (streaming && block.kind !== "prose") {
+        animateComponentEnter(next);
+      }
       node = next;
+    } else {
+      node.blockEnd = block.end;
     }
     if (visual) registerVisual(visuals,block,ordinal,node);
     if (node.renderer) node.renderer.update({ ...block, allowApp, streaming,
+      dilRuntime: block.kind === "dil" ? content.dilRuntime : undefined,
+      diagramViews:block.kind==="svg" ? diagramViews : undefined,
       visuals:block.kind === "html" ? new Map(visuals) : undefined });
     else if (node.blockSource !== block.source) {
-      if (block.kind === "prose") renderProse(node, block.source, onDiagramResize);
+      if (block.kind === "prose") renderProse(node, block.source, onDiagramResize, animateProse);
       else node.textContent = "组件暂时不可用";
       node.blockSource = block.source;
     }
+    if (block.kind==="svg") rememberDiagram(node);
   });
   while (content.children.length > blocks.length) {
     content.lastElementChild.renderer?.destroy();
@@ -566,14 +651,30 @@ function renderMarkdown(content, markdown, streaming, allowApp = true) {
 
 class ConnectionLost extends Error {}
 
-async function streamChat(content, images, onText, retryOfMessageId = null, repair = null) {
-  const session_id = currentSessionId;
+function beginGeneration(repair = null) {
   // getRandomValues also works for a LAN deployment served over plain HTTP.
   const request_id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
     byte => byte.toString(16).padStart(2, "0")).join("");
-  const liveMessage = repair ? {} : messages.at(-1);
-  liveMessage.requestId = request_id;
+  const generation = {
+    session_id: currentSessionId, request_id, ready: false, stopping: false,
+    startedAt: Date.now(), messages, liveMessage: repair ? null : messages.at(-1),
+    draft: { content: input.value, images: pendingImages }, draftVersion, submittedVersion: draftVersion,
+  };
+  generations.set(currentSessionId, generation);
+  sessionNotices.delete(currentSessionId);
+  errorMessage = "";
+  startThinkingTimer();
+  resizeInput();
+  renderSessions();
+  render(true);
+  return generation;
+}
+
+async function readGeneration(generation, content, images, retryOfMessageId, repair) {
+  const { session_id, request_id, liveMessage } = generation;
+  if (liveMessage) liveMessage.requestId = request_id;
   let received = 0;
+  let leading = "", started = false;
   for (let attempt = 0; ; attempt++) {
     const payload = attempt ? { session_id, request_id, resume_from: received } :
       { session_id, request_id, content, images, retry_of_message_id: retryOfMessageId, ...(repair && {repair}) };
@@ -587,16 +688,45 @@ async function streamChat(content, images, onText, retryOfMessageId = null, repa
         const data = await response.json().catch(() => ({}));
         throw new Error(data.detail || "请求失败，请稍后重试。");
       }
-      const { warning, notice } = await readChatStream(response, text => {
-        onText(text);
+      generation.ready = true;
+      if (session_id === currentSessionId) resizeInput();
+      const { warning, notice, cancelled } = await readChatStream(response, text => {
         received++;
+        // Some providers send whitespace several seconds before the first
+        // visible token. Count each frame for resume, preserving exact offsets.
+        if (!started) {
+          leading += text;
+          if (!text.trim()) return;
+          started = true;
+          text = leading;
+          leading = "";
+        }
+        if (liveMessage) {
+          if (currentSessionId === session_id) appendStreamText(liveMessage, text);
+          else liveMessage.content += text;
+        }
       });
-      liveMessage.completed = !warning;
-      return [notice, warning].filter(Boolean).join("");
+      if (liveMessage) liveMessage.completed = !warning && !cancelled;
+      return { notice: [notice, warning].filter(Boolean).join(""), cancelled };
     } catch (error) {
       if (!(error instanceof ConnectionLost)) throw error;
       if (attempt >= 3) throw new Error("流式连接中断，无法续传，请查看历史或重试。");
       await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
+    }
+  }
+}
+
+async function stopGeneration(generation) {
+  generation.stopping = true;
+  resizeInput();
+  const { session_id, request_id } = generation;
+  try {
+    await request(`/api/chat/${encodeURIComponent(session_id)}/${request_id}/stop`, { method: "POST" });
+  } catch (error) {
+    generation.stopping = false;
+    if (generations.get(currentSessionId) === generation) {
+      resizeInput();
+      quickStatus.textContent = error.message || "停止失败，请重试。";
     }
   }
 }
@@ -626,13 +756,18 @@ async function readChatStream(response, onText) {
 function createThinking() {
   const article = document.createElement("article");
   article.className = "message message-assistant message-thinking";
+  const thinkingStartedAt = generations.get(currentSessionId)?.startedAt;
   const elapsed = thinkingStartedAt ? Math.max(0, Math.round((Date.now() - thinkingStartedAt) / 1000)) : 0;
   article.innerHTML = `
     <p class="message-role">AI</p>
-    <details class="thinking-details" open>
-      <summary><span class="thinking"><span></span><span></span><span></span></span><span class="thinking-elapsed">正在思考 · ${elapsed}s</span></summary>
+    <div class="stream-waiting" role="status" aria-live="polite">
+      <div class="waiting-row">
+        <span class="waiting-breath" aria-hidden="true"><span></span></span>
+        <span class="waiting-shimmer">正在思考</span>
+        <span class="thinking-elapsed">· ${elapsed}s</span>
+      </div>
       <p class="thinking-note">模型正在生成回答，中间推理不会直接展示。</p>
-    </details>
+    </div>
   `;
   return article;
 }
@@ -658,14 +793,16 @@ function appendError(text) {
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "关闭";
-  close.onclick = () => { errorMessage = ""; render(true); };
+  close.onclick = () => { sessionNotices.delete(currentSessionId); errorMessage = ""; render(true); };
   box.append(message, close);
   messageList.append(box);
 }
 
 function render(preserveExisting = false) {
+  const loading = isLoading();
+  const liveMessage = generations.get(currentSessionId)?.liveMessage;
   const previousScrollTop = conversation.scrollTop;
-  if (isLoading && followConversationBottom && lastAutoScrollTop !== null &&
+  if (loading && followConversationBottom && lastAutoScrollTop !== null &&
       previousScrollTop < lastAutoScrollTop - 4) {
     followConversationBottom = false;
     resumeFollowOnUserScroll = false;
@@ -684,22 +821,21 @@ function render(preserveExisting = false) {
     const reusable = previous && previous.classList.contains(`message-${message.role}`) &&
       (!previous.messageData?.id || previous.messageData.id === message.id) &&
       (previous !== live || message === newest) &&
-      (!previous.classList.contains("is-streaming") || !isLoading || message.id) &&
+      (!previous.classList.contains("is-streaming") || !loading || message.id || message === liveMessage) &&
       !previous.classList.contains("message-thinking") &&
       previous.dataset.rawContent === message.content;
     const element = reusable ? previous :
-      isLoading && index === messages.length - 1 && message.role === "assistant" && !message.content
-        ? createThinking() : createMessage(message);
+      message === liveMessage && !message.content
+        ? createThinking() : createMessage(message, message === liveMessage);
     if (reusable) {
       if (element === live) element.streamCompleted = live.messageData.completed === true;
       element.messageData = message;
       updateMessageInfo(element, message);
-      if ((!isLoading || message.id) && element.classList.contains("is-streaming")) {
-        element.classList.remove("is-streaming");
-        updateStreamMarkdown(element);
+      if ((!loading || message.id) && element.classList.contains("is-streaming")) {
+        finishStream(element);
       }
       const retry = element.querySelector(".message-retry");
-      if (retry) retry.disabled = !message.id || isLoading;
+      if (retry) retry.disabled = !message.id || loading;
     }
     element.dataset.messageIndex = index;
     if (message.role === "user") element.id = `user-message-${index}`;
@@ -708,7 +844,9 @@ function render(preserveExisting = false) {
   const retained = new Set(elements);
   for (const article of previousArticles) {
     if (!retained.has(article)) {
+      article.streamPacer?.destroy();
       article.querySelectorAll(".message-content > *").forEach(card => card.renderer?.destroy());
+      article.querySelector(".message-content")?.dilRuntime?.destroy();
       article.remove();
     }
   }
@@ -729,11 +867,11 @@ function render(preserveExisting = false) {
   } else {
     messageList.replaceChildren(...elements);
   }
-  emptyState.hidden = messages.length > 0 || Boolean(errorMessage) || isLoading;
+  emptyState.hidden = messages.length > 0 || Boolean(errorMessage) || loading;
   shell.classList.toggle("home", !emptyState.hidden);
   shell.classList.toggle("no-outline", !messages.some((message) => message.role === "user"));
   if (appliedSettings && quickModel.options.length) syncToolbar();
-  if (isLoading && !messages.length) messageList.append(createThinking());
+  if (loading && !messages.length) messageList.append(createThinking());
   if (errorMessage) appendError(errorMessage);
   renderJumpList();
   if (scrollConversationToTop) {
@@ -748,24 +886,79 @@ function render(preserveExisting = false) {
   scrollConversationToTop = false;
 }
 
-function selectionWithin(element) {
-  const selection = window.getSelection?.();
-  return Boolean(selection && !selection.isCollapsed &&
-    (element.contains(selection.anchorNode) || element.contains(selection.focusNode)));
-}
-
-function updateStreamMarkdown(article) {
+function renderStreamSnapshot(article, markdown) {
   const content = article.querySelector(".message-content");
-  const markdown = article.messageData?.content;
   const streaming = article.classList.contains("is-streaming");
   if (!content || (streaming && markdown === article.dataset.renderedContent)) return;
   if (selectionWithin(content)) {
     article.dataset.pendingMarkdown = "true";
     return;
   }
-  renderMarkdown(content, markdown, streaming, streaming || article.streamCompleted === true);
+  renderMarkdown(content, markdown, streaming, streaming || article.streamCompleted === true, streaming);
+  syncStreamCursor(content, streaming);
   article.dataset.renderedContent = markdown;
   delete article.dataset.pendingMarkdown;
+}
+
+function updateStreamMarkdown(article) {
+  const streaming = article.classList.contains("is-streaming");
+  const markdown = streaming && article.streamPacer
+    ? article.streamPacer.getDisplayedText()
+    : article.messageData?.content;
+  if (typeof markdown !== "string") return;
+  renderStreamSnapshot(article, markdown);
+}
+
+function finishStream(article) {
+  const content = article.querySelector(".message-content");
+  const fullMarkdown = article.messageData?.content ?? "";
+  const hadPending = article.streamPacer?.hasPending() ?? false;
+  article.streamPacer?.flush();
+  article.streamPacer?.destroy();
+  article.streamPacer = null;
+  article.classList.remove("is-streaming");
+
+  if (content && !selectionWithin(content)) {
+    if (hadPending && fullMarkdown !== article.dataset.renderedContent) {
+      renderMarkdown(content, fullMarkdown, true, true, true);
+      article.dataset.renderedContent = fullMarkdown;
+    }
+    renderMarkdown(content, fullMarkdown, false, article.streamCompleted === true, false);
+    article.dataset.renderedContent = fullMarkdown;
+    delete article.dataset.pendingMarkdown;
+    fadeOutStreamCursor(content);
+    window.setTimeout(() => {
+      if (content.isConnected && !selectionWithin(content)) unwrapTokens(content, true);
+    }, prefersReducedMotion() ? 0 : 280);
+  } else if (content) {
+    article.dataset.pendingMarkdown = "true";
+    fadeOutStreamCursor(content);
+  }
+
+  if (!prefersReducedMotion()) {
+    article.classList.add("is-stream-complete");
+    window.setTimeout(() => article.classList.remove("is-stream-complete"), 420);
+  }
+}
+
+function handoffThinkingIndicator(oldThinking, nextArticle) {
+  nextArticle.classList.add("from-thinking");
+  const waiting = oldThinking?.querySelector(".stream-waiting");
+  if (!waiting || prefersReducedMotion()) return;
+  waiting.classList.add("is-leaving");
+  waiting.setAttribute("aria-hidden", "true");
+  waiting.removeAttribute("role");
+  waiting.removeAttribute("aria-live");
+  nextArticle.classList.add("is-stream-handoff");
+  nextArticle.append(waiting);
+  const cleanup = () => {
+    waiting.remove();
+    nextArticle.classList.remove("is-stream-handoff");
+  };
+  waiting.addEventListener("animationend", (event) => {
+    if (event.target === waiting) cleanup();
+  });
+  window.setTimeout(cleanup, 240);
 }
 
 document.addEventListener("selectionchange", () => {
@@ -780,27 +973,31 @@ function appendStreamText(message, text) {
   const index = messages.length - 1;
   let article = messageList.querySelector(`[data-message-index="${index}"]`);
   if (!article || article.classList.contains("message-thinking")) {
+    const previousThinking = article?.classList.contains("message-thinking") ? article : null;
     const replacement = createMessage(message, true);
     replacement.dataset.messageIndex = index;
     replacement.dataset.requestId = message.requestId;
+    if (previousThinking) handoffThinkingIndicator(previousThinking, replacement);
     if (article) article.replaceWith(replacement);
     else messageList.append(replacement);
     article = replacement;
   }
   message.content += text;
   article.dataset.rawContent = message.content;
-  // Several SSE frames can arrive in one read. Parse and measure once per
-  // paint. Completion still flushes synchronously, even in background tabs.
-  if (article.streamFrame != null) return;
-  article.streamFrame = requestAnimationFrame(() => {
-    article.streamFrame = null;
-    if (!article.isConnected || !article.classList.contains("is-streaming")) return;
-    updateStreamMarkdown(article);
-    if (followConversationBottom) {
-      conversation.scrollTop = conversation.scrollHeight;
-      lastAutoScrollTop = conversation.scrollTop;
-    }
-  });
+  if (!article.streamPacer) {
+    article.streamPacer = createStreamPacer(article, {
+      onRender(visibleMarkdown) {
+        renderStreamSnapshot(article, visibleMarkdown);
+      },
+      onScroll() {
+        if (followConversationBottom) {
+          conversation.scrollTop = conversation.scrollHeight;
+          lastAutoScrollTop = conversation.scrollTop;
+        }
+      },
+    });
+  }
+  article.streamPacer.push(message.content);
 }
 
 function renderJumpList() {
@@ -871,20 +1068,17 @@ conversation.addEventListener("wheel", (event) => {
 }, { passive: true });
 
 function startThinkingTimer() {
-  thinkingStartedAt = Date.now();
   window.clearInterval(thinkingTimer);
+  const thinkingStartedAt = generations.get(currentSessionId)?.startedAt;
+  if (!thinkingStartedAt) return;
   thinkingTimer = window.setInterval(() => {
-    if (!isLoading) {
-      window.clearInterval(thinkingTimer);
-      return;
-    }
     const elapsed = messageList.querySelector(".message-thinking .thinking-elapsed");
-    if (elapsed) elapsed.textContent = `正在思考 · ${Math.max(0, Math.round((Date.now() - thinkingStartedAt) / 1000))}s`;
+    if (elapsed) elapsed.textContent = `· ${Math.max(0, Math.round((Date.now() - thinkingStartedAt) / 1000))}s`;
   }, 1000);
 }
 
 function renderSessions() {
-  sessionCount.textContent = String(sessions.length);
+  sessionCount.textContent = String(sessionTotal);
   if (!sessions.length) {
     const empty = document.createElement("p");
     empty.className = "session-empty";
@@ -892,7 +1086,11 @@ function renderSessions() {
     sessionList.replaceChildren(empty);
     return;
   }
-  sessionList.replaceChildren(...sessions.map((session) => {
+  sessionList.replaceChildren(...sessions.map(createSessionRow));
+  requestAnimationFrame(checkHistoryScroll);
+}
+
+function createSessionRow(session) {
     const item = document.createElement("div");
     item.className = `session-item${session.id === currentSessionId ? " active" : ""}`;
     const button = document.createElement("button");
@@ -903,7 +1101,8 @@ function renderSessions() {
     title.textContent = session.title;
     const meta = document.createElement("small");
     meta.className = "session-meta";
-    meta.textContent = `${session.message_count || 0} 条消息 · ${formatDate(session.updated_at)}`;
+    const generating = generations.has(session.id);
+    meta.textContent = generating ? "正在生成…" : `${session.message_count || 0} 条消息 · ${formatDate(session.updated_at)}`;
     button.append(title, meta);
     button.onclick = () => { navDrawer.close(); void openSession(session.id); };
     const edit = document.createElement("button");
@@ -915,14 +1114,24 @@ function renderSessions() {
     edit.onclick = () => startSessionRename(item, session);
     const remove = document.createElement("button");
     remove.className = "session-action session-delete";
+    remove.disabled = generating;
+    if (generating) remove.title = "请先停止生成再删除会话";
     remove.type = "button";
     remove.textContent = "×";
     remove.setAttribute("aria-label", `删除${session.title}`);
     remove.onclick = (event) => { event.stopPropagation(); deleteSession(session.id); };
     item.append(button, edit, remove);
     return item;
-  }));
 }
+
+function checkHistoryScroll() {
+  if (historyLoading || sessions.length >= sessionTotal || !sessionList.clientHeight) return;
+  const remaining = sessionList.scrollHeight - sessionList.scrollTop - sessionList.clientHeight;
+  if (remaining <= 200) void fetchHistoryPage(sessions.length);
+}
+
+sessionList.addEventListener("scroll", checkHistoryScroll, { passive: true });
+new ResizeObserver(checkHistoryScroll).observe(sessionList);
 
 function startSessionRename(item, session) {
   const field = document.createElement("input");
@@ -963,15 +1172,55 @@ function startSessionRename(item, session) {
   field.select();
 }
 
+let historyRequest = 0;
+let historyLoading = false;
+async function fetchHistoryPage(offset = 0) {
+  const version = ++historyRequest;
+  historyLoading = true;
+  sessionList.querySelector(".history-retry")?.remove();
+  try {
+    const response = await fetch(`/api/sessions?offset=${offset}&limit=${historyPageSize}`);
+    if (!response.ok) throw new Error("历史对话加载失败");
+    const page = await response.json();
+    if (version !== historyRequest) return;
+    sessionTotal = Number(response.headers.get("X-Total-Count") ?? (offset + page.length));
+    if (offset) {
+      const known = new Set(sessions.map(session => session.id));
+      const added = page.filter(session => !known.has(session.id));
+      sessions.push(...added);
+      sessionList.append(...added.map(createSessionRow));
+      sessionCount.textContent = String(sessionTotal);
+      if (added.length) requestAnimationFrame(checkHistoryScroll);
+      return;
+    }
+    const fresh = new Set(page.map(session => session.id));
+    sessions = [...page, ...sessions.filter(session => !fresh.has(session.id))].slice(0, sessionTotal);
+    const current = sessions.find(session => session.id === currentSessionId);
+    if (current) currentTitle.textContent = current.title;
+    renderSessions();
+  } catch {
+    if (version !== historyRequest) return;
+    const retry = document.createElement("button");
+    retry.className = "session-open history-retry";
+    retry.textContent = "加载失败，点击重试";
+    retry.onclick = () => void fetchHistoryPage(offset ? sessions.length : 0);
+    if (!sessions.length) sessionList.replaceChildren();
+    sessionList.append(retry);
+  } finally {
+    if (version === historyRequest) historyLoading = false;
+  }
+}
+
 async function loadSessions() {
-  sessions = await request("/api/sessions");
-  if (sessions.length) await openSession(sessions[0].id);
-  else await resetToHome();
-  renderSessions();
+  await resetToHome();
+  await fetchHistoryPage();
 }
 
 async function createSession() {
   const session = await request("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "新对话" }) });
+  historyRequest++;
+  historyLoading = false;
+  sessionTotal++;
   sessions = [session, ...sessions.filter((item) => item.id !== session.id)];
   currentSessionId = session.id;
   currentTitle.textContent = session.title;
@@ -1006,15 +1255,7 @@ function saveDraft() {
       body: JSON.stringify({ content, images }),
     });
     savedDraftVersion = Math.max(savedDraftVersion, version);
-    try {
-      sessions = await request("/api/sessions");
-      if (currentSessionId === sessionId) {
-        currentTitle.textContent = sessions.find((session) => session.id === sessionId)?.title || currentTitle.textContent;
-      }
-      renderSessions();
-    } catch {
-      // The draft is saved; the history list can refresh on the next successful request.
-    }
+    await fetchHistoryPage();
   });
   return draftSaving;
 }
@@ -1034,31 +1275,38 @@ async function flushDraft() {
   window.clearTimeout(draftTimer);
   if (draftVersion !== savedDraftVersion) await saveDraft();
   else await draftSaving;
+  const generation = generations.get(currentSessionId);
+  if (generation) {
+    generation.draft = { content: input.value, images: pendingImages };
+    generation.draftVersion = draftVersion;
+  }
 }
 
 async function openSession(sessionId) {
   const session = sessions.find((item) => item.id === sessionId);
-  if (!session || isLoading) return;
+  if (!session) return;
   const navigation = navigationQueue.catch(() => {}).then(async () => {
+    if (sessionId === currentSessionId) return;
     isNavigating = true;
     input.disabled = true;
     try {
       await flushDraft();
-      currentSessionId = sessionId;
-      currentTitle.textContent = session.title;
-      const [stored, draft] = await Promise.all([
+      const generation = generations.get(sessionId);
+      const [stored, draft] = generation ? [generation.messages, generation.draft] : await Promise.all([
         request(`/api/sessions/${sessionId}/messages`),
         request(`/api/sessions/${sessionId}/draft`),
       ]);
+      currentSessionId = sessionId;
+      currentTitle.textContent = sessions.find(item => item.id === sessionId)?.title || session.title;
       messages = stored;
       input.value = draft.content;
       pendingImages = draft.images;
-      draftVersion = 0;
-      savedDraftVersion = 0;
+      draftVersion = savedDraftVersion = generation?.draftVersion ?? 0;
       renderImagePreviews();
       resizeInput();
       activeUserMessageIndex = messages.findLastIndex((message) => message.role === "user");
-      errorMessage = "";
+      errorMessage = sessionNotices.get(sessionId) || "";
+      startThinkingTimer();
       followConversationBottom = true;
       lastAutoScrollTop = null;
       renderSessions();
@@ -1074,12 +1322,16 @@ async function openSession(sessionId) {
 }
 
 async function deleteSession(sessionId) {
-  if (isLoading || isNavigating) return;
+  if (generations.has(sessionId) || preparing || isNavigating) return;
   const session = sessions.find((item) => item.id === sessionId);
   if (session && !window.confirm(`确定删除“${session.title}”吗？其中的消息也会被删除。`)) return;
   const wasCurrent = sessionId === currentSessionId;
   if (wasCurrent) await flushDraft();
   await request(`/api/sessions/${sessionId}`, { method: "DELETE" });
+  historyRequest++;
+  historyLoading = false;
+  sessionTotal--;
+  sessionNotices.delete(sessionId);
   sessions = sessions.filter((session) => session.id !== sessionId);
   if (wasCurrent) {
     currentSessionId = null;
@@ -1088,15 +1340,23 @@ async function deleteSession(sessionId) {
     renderImagePreviews();
     resizeInput();
   }
-  if (!sessions.length) await resetToHome();
+  if (!sessions.length && wasCurrent) await resetToHome();
   else if (wasCurrent) await openSession(sessions[0].id);
   renderSessions();
 }
 
 function resizeInput() {
+  const activeGeneration = generations.get(currentSessionId);
   input.style.height = "auto";
   input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
-  sendButton.disabled = (!input.value.trim() && !pendingImages.length) || isLoading || switching;
+  const stopping = activeGeneration?.stopping;
+  const stopMode = Boolean(activeGeneration?.ready && !activeGeneration.finished);
+  const label = stopMode ? (stopping ? "正在停止" : "停止生成") : "发送消息";
+  sendButton.setAttribute("aria-label", label);
+  sendButton.title = label;
+  sendButton.classList.toggle("is-stop", stopMode);
+  sendButton.disabled = stopMode ? stopping || isNavigating :
+    (!input.value.trim() && !pendingImages.length) || isLoading() || switching || isNavigating;
 }
 
 function renderImagePreviews() {
@@ -1164,82 +1424,107 @@ async function addImages(files) {
   }
 }
 
-function generationError(error) {
-  const last = messages.at(-1);
-  const detail = error instanceof Error ? error.message : "暂时无法连接服务。";
-  return last?.role === "assistant" && !last.id && last.content
-    ? { detail, partial: last.content }
-    : detail;
+async function prepareMessage() {
+  preparing = true;
+  input.disabled = true;
+  resizeInput();
+  // Navigation waits for the outgoing draft, then runs independently of the stream.
+  navigationQueue = flushDraft();
+  try {
+    await navigationQueue;
+    return true;
+  } catch (error) {
+    errorMessage = error.message || "草稿保存失败。";
+    render();
+    return false;
+  } finally {
+    preparing = false;
+    input.disabled = false;
+    resizeInput();
+  }
+}
+
+async function runGeneration({ content = "", images = [], retryId = null, repair = null, blockIndex }) {
+  const generation = beginGeneration(repair);
+  const { session_id, liveMessage } = generation;
+  const path = `/api/sessions/${session_id}`;
+  let notice = "";
+  let cancelled = false;
+  let stored;
+  try {
+    ({ notice, cancelled } = await readGeneration(generation, content, images, retryId, repair));
+  } catch (error) {
+    const detail = error.message || "暂时无法连接服务。";
+    notice = liveMessage?.content ? { detail, partial: liveMessage.content } : detail;
+  }
+  generation.finished = true;
+  if (currentSessionId === session_id) resizeInput();
+  try {
+    if (!repair || !cancelled) stored = await request(`${path}/messages`);
+    if (notice && !retryId && !generation.ready) {
+      const draft = await request(`${path}/draft`);
+      if (currentSessionId === session_id && draftVersion === generation.submittedVersion) {
+        input.value = draft.content;
+        pendingImages = draft.images;
+        renderImagePreviews();
+      }
+    }
+  } catch (error) {
+    notice ||= error.message || "无法同步会话记录。";
+  }
+
+  generations.delete(session_id);
+  if (notice) sessionNotices.set(session_id, notice);
+  if (currentSessionId === session_id) {
+    errorMessage = notice;
+    if (stored) messages = stored;
+    else if (liveMessage && !liveMessage.content) messages.pop();
+    startThinkingTimer();
+    resizeInput();
+    const target = retryId && generation.messages.find(message => message.id === retryId);
+    const questionId = target?.reply_to ?? retryId;
+    const index = !cancelled && stored && target
+      ? stored.findLastIndex(message => message.reply_to === questionId &&
+          (!repair || !generation.messages.some(previous => previous.id === message.id)))
+      : -1;
+    if (index >= 0) followConversationBottom = false;
+    render(true);
+    if (index >= 0) {
+      const answer = messageList.children[index];
+      const block = answer?.querySelector(".message-content")?.children[blockIndex];
+      (block || answer)?.scrollIntoView({ block: "center" });
+    }
+  }
+  renderSessions();
+  await fetchHistoryPage();
 }
 
 async function sendMessage(event) {
   event?.preventDefault();
-  const content = input.value.trim();
-  const images = pendingImages;
-  if ((!content && !images.length) || isLoading || switching || isNavigating) return;
-  isLoading = true;
-  input.disabled = true;
-  sendButton.disabled = true;
-  try {
-    await flushDraft();
-  } catch (error) {
-    isLoading = false;
-    input.disabled = false;
-    resizeInput();
-    errorMessage = error instanceof Error ? error.message : "草稿保存失败。";
-    render();
+  const activeGeneration = generations.get(currentSessionId);
+  if (isNavigating) return;
+  if (activeGeneration?.ready && !activeGeneration.finished) {
+    if (!activeGeneration.stopping) await stopGeneration(activeGeneration);
     return;
   }
+  if ((!input.value.trim() && !pendingImages.length) || isLoading() || switching) return;
+  if (!await prepareMessage()) return;
+  const content = input.value;
+  const images = pendingImages;
   activeUserMessageIndex = messages.length;
-  messages.push({ role: "user", content, images });
+  messages.push({ role: "user", content: content.trim(), images }, { role: "assistant", content: "" });
   followConversationBottom = true;
   lastAutoScrollTop = null;
   input.value = "";
   pendingImages = [];
   renderImagePreviews();
-  errorMessage = "";
-  startThinkingTimer();
-  input.disabled = true;
-  resetButton.disabled = true;
-  resizeInput();
-  render(true);
-  try {
-    messages.push({ role: "assistant", content: "" });
-    render(true);
-    errorMessage = await streamChat(content, images, (text) => {
-      appendStreamText(messages[messages.length - 1], text);
-    });
-    messages = await request(`/api/sessions/${currentSessionId}/messages`);
-    const updated = await request("/api/sessions");
-    sessions = updated;
-    currentTitle.textContent = sessions.find((session) => session.id === currentSessionId)?.title || currentTitle.textContent;
-  } catch (error) {
-    errorMessage = generationError(error);
-    try {
-      const [stored, draft, updated] = await Promise.all([
-        request(`/api/sessions/${currentSessionId}/messages`),
-        request(`/api/sessions/${currentSessionId}/draft`),
-        request("/api/sessions"),
-      ]);
-      messages = stored;
-      sessions = updated;
-      input.value = draft.content;
-      pendingImages = draft.images;
-      renderImagePreviews();
-    } catch {
-      // Keep the current view if the local service is temporarily unavailable.
-    }
-  } finally {
-    isLoading = false;
-    window.clearInterval(thinkingTimer);
-    input.disabled = false;
-    resetButton.disabled = false;
-    resizeInput();
-    renderSessions();
-    render(true);
-    input.focus({ preventScroll: true });
-  }
+  input.focus({ preventScroll: true });
+  await runGeneration({ content, images });
 }
+
+messageList.addEventListener("render-recovered", event => {
+  event.target.closest(".render-dil")?.querySelector(".repair-action")?.remove();
+});
 
 messageList.addEventListener("render-failure", event => {
   const node = event.target.closest(".render-shell, .svg-card");
@@ -1252,93 +1537,45 @@ messageList.addEventListener("render-failure", event => {
   const reason = String(event.detail).slice(0,256);
   action.onclick = async () => {
     const message = node.closest(".message").messageData;
-    if (!message.id || isLoading || switching || isNavigating) {
+    if (!message.id || isLoading() || switching || isNavigating) {
       action.textContent = "请稍后重试";
       return;
     }
     const original = node.visualAnchor || node;
     const blockIndex = Array.from(original.parentElement.children).indexOf(original);
     const repair = {kind:node.blockKind, reason,
-      start:Array.from(message.content.slice(0,node.blockStart)).length};
+      start:utf16ToCodePoint(message.content, node.blockStart),
+      ...(node.blockKind === "dil" && node.blockEnd != null
+        ? { end: utf16ToCodePoint(message.content, node.blockEnd) }
+        : {})};
     action.disabled = true;
     action.textContent = "正在修复…";
-    isLoading = true;
-    input.disabled = resetButton.disabled = true;
-    resizeInput();
     try {
-      errorMessage = "";
-      const session = currentSessionId;
-      const known = new Set(messages.map(m=>m.id));
-      await streamChat("", [], () => {}, message.id, repair);
-      if (currentSessionId !== session) return;
-      messages = await request(`/api/sessions/${session}/messages`);
-      const index = messages.findLastIndex(m=>!known.has(m.id) && m.reply_to === message.reply_to);
-      followConversationBottom = false;
-      render(true);
-      const answer = messageList.children[index];
-      (answer?.querySelector(".message-content")?.children[blockIndex] ||
-        answer)?.scrollIntoView({block:"center"});
-    } catch (error) {
-      errorMessage = error.message;
+      await runGeneration({ retryId: message.id, repair, blockIndex });
     } finally {
       action.disabled = false;
       action.textContent = "修复组件";
-      isLoading = input.disabled = resetButton.disabled = false;
-      resizeInput();
-      render(true);
     }
   };
   node.prepend(action);
 });
 
 async function retryMessage(messageId) {
-  if (!messageId || isLoading || switching || isNavigating) return;
-  isLoading = true;
-  input.disabled = true;
-  resetButton.disabled = true;
-  try {
-    await flushDraft();
-    errorMessage = "";
-    messages.push({ role: "assistant", content: "" });
-    startThinkingTimer();
-    resizeInput();
-    render(true);
-    errorMessage = await streamChat("", [], (text) => {
-      appendStreamText(messages[messages.length - 1], text);
-    }, messageId);
-    messages = await request(`/api/sessions/${currentSessionId}/messages`);
-    const target = messages.find((message) => message.id === messageId);
-    const questionId = target?.reply_to ?? messageId;
-    const index = messages.findLastIndex((message) => message.reply_to === questionId);
-    if (index >= 0) {
-      followConversationBottom = false;
-      render(true);
-      messageList.children[index]?.scrollIntoView({ block: "center" });
-    }
-    sessions = await request("/api/sessions");
-  } catch (error) {
-    errorMessage = generationError(error);
-    if (messages.at(-1)?.role === "assistant" && !messages.at(-1)?.id) messages.pop();
-    try {
-      messages = await request(`/api/sessions/${currentSessionId}/messages`);
-    } catch {
-      // Preserve the previous versions if history is also unavailable.
-    }
-  } finally {
-    isLoading = false;
-    window.clearInterval(thinkingTimer);
-    input.disabled = false;
-    resetButton.disabled = false;
-    resizeInput();
-    renderSessions();
-    render(true);
-  }
+  if (!messageId || isLoading() || switching || isNavigating) return;
+  if (!await prepareMessage()) return;
+  messages.push({ role: "assistant", content: "" });
+  await runGeneration({ retryId: messageId });
 }
 
 form.addEventListener("submit", sendMessage);
 input.addEventListener("input", () => { resizeInput(); scheduleDraftSave(); });
 input.addEventListener("paste", (event) => { void pasteImages(event); });
-input.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); void sendMessage(); } });
+input.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  if (isLoading()) return;
+  event.preventDefault();
+  void sendMessage();
+});
 uploadImageButton.onclick = () => imageInput.click();
 imageInput.onchange = () => { void addImages(imageInput.files); imageInput.value = ""; };
 async function pasteImages(event) {
@@ -1380,6 +1617,7 @@ async function resetToHome() {
     await flushDraft();
     currentSessionId = null;
     currentTitle.textContent = "新对话";
+    startThinkingTimer();
     messages = [];
     input.value = "";
     pendingImages = [];
@@ -1403,7 +1641,7 @@ async function resetToHome() {
   return navigation;
 }
 
-resetButton.onclick = () => { navDrawer.close(); if (!isLoading) void resetToHome().catch((error) => { errorMessage = error.message; render(); }); };
+resetButton.onclick = () => { navDrawer.close(); void resetToHome().catch((error) => { errorMessage = error.message; render(); }); };
 function selectThinkingLevel(level) {
   const value = ["low", "medium", "high"].includes(level) ? level : "medium";
   thinkingValue.value = value;
@@ -1433,8 +1671,9 @@ manageProfilesButton.onclick = () => {
   profileBaseUrl.value = "";
   profileProviderFormat.value = providerFormat.value;
   profileKey.value = "";
+  renderProfileList();
   profilesDialog.showModal();
-  profileName.focus();
+  profilesDialog.scrollTop = 0;
 };
 closeProfilesButton.onclick = () => profilesDialog.close();
 profilesDialog.addEventListener("cancel", (event) => {
@@ -1449,12 +1688,6 @@ profileFile.onchange = () => {
   if (file) void profileAction(async () => importProfiles(await file.text()));
   profileFile.value = "";
 };
-deleteProfileButton.onclick = () => { void profileAction(async () => {
-  if (!window.confirm("确定删除当前调用分组并切换到默认分组吗？")) return;
-  await request(`/api/profiles/${encodeURIComponent(profileSelect.value)}`, { method: "DELETE" });
-  await loadSettings();
-  profileStatus.textContent = "已删除分组，已切换到默认分组";
-}); };
 localEnabled.onchange = updateLocalMode;
 
 function formatDate(value) {
