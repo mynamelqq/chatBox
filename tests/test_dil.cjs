@@ -443,6 +443,8 @@ module.exports = async function testDilE2E(page) {
       '  <text x="95" y="55" text-anchor="middle" dominant-baseline="central" font-size="17" fill="var(--ink)">Key</text>' +
       '  <text x="95" y="76" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--ink)">user:1001</text>' +
       '  <g font-size="13" fill="var(--soft)"><text x="4" y="55">16–19</text></g>' +
+      '  <rect x="220" y="92" width="200" height="16" rx="8" fill="var(--surface-subtle)"/>' +
+      '  <rect x="220" y="92" width="90" height="16" rx="8" fill="var(--svg-neutral-fill)"/>' +
       '  <path d="M170 55 H220" stroke="var(--svg-line)" marker-end="url(#dil-arrow)"/>' +
       '  <path d="M340 55 H420" stroke="var(--svg-line)" marker-end="url(#missing-from-other-svg)"/>' +
       '</svg>' +
@@ -460,6 +462,7 @@ module.exports = async function testDilE2E(page) {
     const [t1, t2] = svg1.querySelectorAll(":scope > text");
     const gutterLabel = svg1.querySelector("g > text");
     const expandedVbX = Number(svg1.getAttribute("viewBox")?.split(/\s+/)[0]);
+    const overlayBar = svg1.querySelectorAll(":scope > rect")[2];
     const customLine = svg2.querySelector("line");
     const customRef = customLine.getAttribute("marker-end")?.match(/^url\(#([^)]+)\)$/)?.[1];
     const customTarget = customRef ? svg2.querySelector(`[id="${CSS.escape(customRef)}"]`) : null;
@@ -469,6 +472,7 @@ module.exports = async function testDilE2E(page) {
       healedMissing: Boolean(m2 && m2 === m1),
       balancedClipped: Boolean(t1.getAttribute("transform")?.startsWith("translate(0 -") && t1.getAttribute("transform") === t2.getAttribute("transform")),
       gutterCleared: Boolean(gutterLabel?.dataset.dilMoved === "left-gutter" && expandedVbX < 0),
+      barClarified: Boolean(overlayBar?.style.fill === "var(--svg-neutral-stroke)"),
       customWins: Boolean(customTarget && customTarget.querySelector("path")?.getAttribute("fill") === "#dc2626"),
       captionText: svgWraps[0].querySelector(".dil-svg-caption")?.textContent,
     };
@@ -537,7 +541,7 @@ module.exports = async function testDilE2E(page) {
     result.afterWrap = root.querySelector("text").textContent;
     host.style.removeProperty("width");
     const source = '{@body const [choice,choose]=DIL.useState("a")}' +
-      '<box><segmented-control value={choice} onChange={choose}>' +
+      '<box border radius padding={12} gap={10}><segmented-control value={choice} onChange={choose}>' +
       '<button value="a">A</button><button value="b">B</button></segmented-control>' +
       '<checkbox label="确认"/><text><strong>选择</strong>：`{choice}`</text>' +
       '<callout>\n    <b>说明</b>\n    <br />\n    结果 `{JSON.stringify(choice)}`\n</callout>' +
@@ -549,13 +553,64 @@ module.exports = async function testDilE2E(page) {
     ctrl.update(source + "</box>");
     await new Promise(resolve => requestAnimationFrame(resolve));
     const boxes = [...root.querySelectorAll("svg > text")].map(el=>el.getBoundingClientRect()).filter(b=>b.width);
+    const outerBox = root.querySelector(".dil-box");
     result.bindings = {
       label:root.querySelector(".dil-checkbox-label").textContent,
       code:[...root.querySelectorAll(".dil-md code")].map(el=>el.textContent),
       emphasis:root.querySelectorAll(".dil-md strong").length,
       note:root.querySelector(".dil-svg-notes")?.textContent,
       separated:boxes.length === 2 && (boxes[0].bottom <= boxes[1].top || boxes[1].bottom <= boxes[0].top),
+      boxStyle:[outerBox.style.borderRadius, outerBox.style.padding, outerBox.style.gap],
     };
+    const { createDilBlock } = await import("/static/dil/components.js?v=dil-17");
+    const blockRenderer = createDilBlock();
+    document.body.append(blockRenderer.element);
+    blockRenderer.update({
+      start: 0,
+      phase: "final",
+      streaming: false,
+      dilRuntime: runtime,
+      source:
+        '{@body const [enabled, setEnabled] = DIL.useState(false)}\n' +
+        '<card padding={16} gap={12}>' +
+        '  <row justify="between" align="center"><title size="md">默认设计语言</title><badge color="success">推荐默认</badge></row>' +
+        '  <switch label="开启自动缓存" description="命中时跳过上游请求" checked={enabled} onChange={setEnabled} color="success" />' +
+        '  <text>{enabled ? "开关已开" : "开关已关"}</text>' +
+        '  <grid columns={2} gap={12}>' +
+        '    <card tone="neutral"><title size="xl">Aa</title><text size="sm" color="secondary">简洁排版</text><title size="md">清晰的信息层级</title></card>' +
+        '    <card tone="info"><icon name="git-branch" size="xl" color="info"/><text size="sm" color="info">模块化</text><title size="md" color="info">卡片与分组布局</title></card>' +
+        '    <card tone="success"><icon name="mouse-pointer-click" size="xl" color="success"/><text size="sm" color="success">交互优先</text><title size="md" color="success">即时反馈</title></card>' +
+        '    <card tone="purple"><icon name="alert-triangle" size="xl" color="purple"/><text size="sm" color="purple">适度装饰</text><title size="md" color="purple">克制的视觉效果</title></card>' +
+        '  </grid>' +
+        '</card>',
+    });
+    const styledRoot = blockRenderer.element.shadowRoot;
+    for (let i = 0; i < 40 && !styledRoot.querySelector('.dil-icon[data-name="git-branch"]'); i++) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    const sw = styledRoot.querySelector(".dil-switch");
+    const swInput = styledRoot.querySelector(".dil-switch-input");
+    const beforeSw = swInput.getAttribute("aria-checked");
+    sw.click();
+    const afterSw = swInput.getAttribute("aria-checked");
+    const swText = styledRoot.querySelector(".dil-card > .dil-text")?.textContent;
+    const headerRow = styledRoot.querySelector(".dil-row");
+    const purpleCard = styledRoot.querySelector('.dil-card[data-tone="purple"]');
+    const badgeEl = styledRoot.querySelector(".dil-row > .dil-badge");
+    const gitIcon = styledRoot.querySelector('.dil-icon[data-name="git-branch"]');
+    const aliasIcon = styledRoot.querySelector('.dil-icon[data-name="alert-triangle"]');
+    result.cardGrid = {
+      tones: [...styledRoot.querySelectorAll(".dil-card[data-tone]")].map(c => c.dataset.tone),
+      rowFullWidth: headerRow.style.width === "100%" && headerRow.style.justifyContent === "space-between",
+      badgeCentered: getComputedStyle(badgeEl).alignSelf === "center",
+      purpleBg: getComputedStyle(purpleCard).backgroundColor === "rgb(244, 238, 251)",
+      purpleBorderless: getComputedStyle(purpleCard).borderTopColor === "rgba(0, 0, 0, 0)",
+      fullLucideLoaded: getComputedStyle(gitIcon).getPropertyValue("--icon").includes("data:image/svg+xml"),
+      aliasResolved: getComputedStyle(aliasIcon).getPropertyValue("--icon").includes("data:image/svg+xml"),
+      switchToggled: beforeSw === "false" && afterSw === "true" && sw.classList.contains("is-checked") && swText === "开关已开",
+    };
+    blockRenderer.destroy();
+    blockRenderer.element.remove();
     ctrl.destroy();
     runtime.destroy();
     host.remove();
@@ -566,7 +621,8 @@ module.exports = async function testDilE2E(page) {
     wrapped: 2, afterWrap: "结束",
     repeated: {cap:"butt", width:"1.6px", coords:["20","80"], arrow:["var(--svg-line)","none"],
       inherited:["rgb(0, 0, 255)","3px"], label:["80","阶段 1"], retained:true},
-    bindings: {label:"确认", code:["b",'"b"'], emphasis:2, note:"b", separated:true},
+    bindings: {label:"确认", code:["b",'"b"'], emphasis:2, note:"b", separated:true, boxStyle:["12px","12px","10px"]},
+    cardGrid: {tones:["neutral","info","success","purple"], rowFullWidth:true, badgeCentered:true, purpleBg:true, purpleBorderless:true, fullLucideLoaded:true, aliasResolved:true, switchToggled:true},
     focus: true, controls: ["中文测试", "73", true], references: true,
     seriesCount: 1, reused: true, recovered: true, disposed: true,
     duplicate: [true,true,"one","two","1","9","2"], reset: ["","",0,"0"], numeric: "3",
@@ -576,6 +632,7 @@ module.exports = async function testDilE2E(page) {
       healedMissing: true,
       balancedClipped: true,
       gutterCleared: true,
+      barClarified: true,
       customWins: true,
       captionText: "内置箭头与缺失引用自愈",
     },
@@ -713,6 +770,8 @@ module.exports = async function testDilE2E(page) {
   assert.deepEqual(errors, []);
   console.log("test_dil.cjs: ALL E2E PASSED", JSON.stringify(metrics));
 };
+
+module.exports.setupMockPage = setupMockPage;
 
 if (require.main === module) {
   (async () => {

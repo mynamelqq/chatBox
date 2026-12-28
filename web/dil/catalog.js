@@ -76,10 +76,17 @@ export function getAllowedPropsForTag(catalog, tag) {
 export const DEFAULT_DIL_TAGS = new Set([
   "box", "row", "col", "grid", "grid-item", "card", "carousel", "divider", "spacer", "scope",
   "title", "text", "caption", "badge", "icon", "callout", "metric", "progress",
-  "segmented-control", "slider", "checkbox", "button", "input", "select", "tabs", "tab",
+  "segmented-control", "slider", "checkbox", "switch", "button", "input", "select", "tabs", "tab",
   "accordion", "accordion-item",
   "svg", "AsyncImage", "AsyncImageGroup", "Chart",
 ]);
+
+export const SVG_SHORTHANDS = {
+  tone: ["rect", "circle", "ellipse", "polygon", "path"],
+  arrow: ["path", "line", "polyline"],
+  center: ["text", "tspan"],
+  muted: ["text", "tspan"],
+};
 
 export const DEFAULT_SVG_TAGS = new Set([
   "svg", "title", "desc", "g", "defs", "use",

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="394" viewBox="0 0 420 394" role="img" aria-labelledby="title desc">
+  <title id="title">回复源码 · 手冲配方</title>
+  <desc id="desc">Markdown 说明粉水比，DIL 状态计算水量，JSX 风格组件把结果显示出来。</desc>
+  <style>
+    text{font:15px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;fill:#20232a}
+    .head{fill:#575c66;font-size:14px;letter-spacing:1px}
+    .label{font:700 13px Consolas,monospace;letter-spacing:1px}
+    .code{font:16px Consolas,"Liberation Mono",monospace}
+    .paper{fill:#fff;stroke:#d4d7de}
+    .blue{fill:#2161c6}.orange{fill:#ae4813}.purple{fill:#7146ca}
+    @media(prefers-color-scheme:dark){
+      .paper{fill:#191d25;stroke:#3d444e}text{fill:#edf1f6}.head{fill:#bec8d5}
+      .blue{fill:#88bcff}.orange{fill:#ffad77}.purple{fill:#bf9bff}
+    }
+  </style>
+  <defs>
+    <clipPath id="corner"><rect width="400" height="101" rx="19"/></clipPath>
+    <filter id="shade" x="-6%" y="-15%" width="112%" height="140%">
+      <feDropShadow dy="4" stdDeviation="4" flood-color="#17243e" flood-opacity=".06"/>
+    </filter>
+  </defs>
+  <text class="head" x="11" y="26">回复源码</text>
+  <text class="head" x="408" y="26" text-anchor="end">03 个片段</text>
+  <g transform="translate(10 46)">
+    <rect class="paper" width="400" height="101" rx="19" filter="url(#shade)"/>
+    <rect class="blue" width="5" height="101" clip-path="url(#corner)"/>
+    <text class="label blue" x="24" y="33">MARKDOWN</text>
+    <text x="24" y="70" style="font-size:17px">手冲配方 · 每克咖啡粉用 15 克水。</text>
+  </g>
+  <g transform="translate(10 163)">
+    <rect class="paper" width="400" height="101" rx="19" filter="url(#shade)"/>
+    <rect class="orange" width="5" height="101" clip-path="url(#corner)"/>
+    <text class="label orange" x="24" y="30">DIL STATE</text>
+    <text class="code" x="24" y="57">DIL.useState(<tspan class="orange">20</tspan>)</text>
+    <text class="code" x="24" y="81">const water = grams * <tspan class="orange">15</tspan></text>
+  </g>
+  <g transform="translate(10 280)">
+    <rect class="paper" width="400" height="101" rx="19" filter="url(#shade)"/>
+    <rect class="purple" width="5" height="101" clip-path="url(#corner)"/>
+    <text class="label purple" x="24" y="30">JSX</text>
+    <text class="code" x="24" y="57">&lt;<tspan class="purple">slider</tspan> value={grams} /&gt;</text>
+    <text class="code" x="24" y="81">&lt;<tspan class="purple">metric</tspan> value={water + " g"} /&gt;</text>
+  </g>
+</svg>

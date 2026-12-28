@@ -10,6 +10,30 @@ async function main() {
   const catalogMod = await import(modUrl("web/dil/catalog.js"));
   const exprMod = await import(modUrl("web/dil/expr.js"));
   const parserMod = await import(modUrl("web/dil/parser.js"));
+  {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async url => new Response(require("node:fs").readFileSync(url));
+    const {splitMessageBlocks} = await import(modUrl("web/render/protocol.js"))
+      .finally(() => { globalThis.fetch = originalFetch; });
+    for (const src of ["<box>ok</box></box>", "{#if true}ok{/if}\n{/if}",
+                       "<svg><g></g></g>{#if true}<rect/>{/if}{/if}</svg>"]) {
+      const message = src + "\n\n正文";
+      let cache = null;
+      for (let n = 1; n <= message.length; n++) {
+        const part = message.slice(0,n);
+        const result = splitMessageBlocks(part,true,cache);
+        assert.deepEqual(result.blocks, splitMessageBlocks(part,true).blocks);
+        cache = result.cache;
+      }
+      const [block, prose] = splitMessageBlocks(message,false).blocks;
+      assert.equal(block.source,src);
+      assert.equal(prose.source.trim(),"正文");
+      const {diagnostics} = parserMod.parseDil(block.source);
+      assert.ok(diagnostics.length && diagnostics.every(d=>d.severity==="warning"));
+    }
+    assert.ok(parserMod.parseDil("<box><row></box></row>").diagnostics.some(d=>d.severity==="error"));
+    assert.equal(splitMessageBlocks("{/if}",false).blocks[0].kind,"prose");
+  }
 
   // 1. Catalog 4-layer schema verification
   const catalog = await catalogMod.loadDilCatalog();

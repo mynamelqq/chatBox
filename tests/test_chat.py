@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import httpx
+from cryptography.fernet import Fernet
 
 
 class ChatTests(unittest.IsolatedAsyncioTestCase):
@@ -23,6 +24,18 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         db.start()
         self.addCleanup(db.stop)
         path = Path(__file__).resolve().parents[1] / "server.py"
+        key_path = path.parent / "data" / "chat.key"
+        read_bytes = Path.read_bytes
+        master_key = Fernet.generate_key()
+
+        def read_test_key(file):
+            if file == key_path:
+                return master_key
+            return read_bytes(file)
+
+        key_file = patch.object(Path, "read_bytes", read_test_key)
+        key_file.start()
+        self.addCleanup(key_file.stop)
         spec = importlib.util.spec_from_file_location("test_app", path)
         self.app = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, ANTHROPIC_API_KEY="cloud-test", VLLM_API_KEY="", ANTHROPIC_MAX_TOKENS="32768",
@@ -73,13 +86,14 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         dil_catalog = s.load_dil_catalog()
         self.assertIn(s.SVG_DESIGN, prompt)
         self.assertIn(s.SVG_STYLE, prompt)
-        for mode, limit in {"compact": 3600, "full": 6000, "specialized": 4500}.items():
+        for mode, limit in {"compact": 4200, "full": 6000, "specialized": 4500}.items():
+            self.assertTrue(s.CHAT_CONTRACTS[mode].startswith("你是 Intelligent UI Assistant。"))
             self.assertTrue(s.CHAT_CONTRACTS[mode].startswith(s.RESPONSE_GUIDE))
             self.assertIn(s.build_visual_contract(dil_catalog, mode), s.CHAT_CONTRACTS[mode])
             self.assertIn(s.DIL_SVG_GUIDE, s.CHAT_CONTRACTS[mode])
             self.assertNotIn("面试", s.CHAT_CONTRACTS[mode])
-            self.assertLess(len(enabled[mode]), limit)
-            self.assertLess(len(s.CHAT_CONTRACTS[mode]), limit)
+            self.assertLessEqual(len(enabled[mode]), limit)
+            self.assertLessEqual(len(s.CHAT_CONTRACTS[mode]), limit)
             if mode == "full":
                 self.assertIn("Props schema:", s.CHAT_CONTRACTS[mode])
         for value in [*catalog["fences"].values(), *catalog["html"]["attributes"].values(),
@@ -563,6 +577,72 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(s.runtime_settings["local_enabled"])
         self.assertEqual(s.runtime_settings["thinking_level"], "high")
         self.assertEqual(s.runtime_settings["api_key"], "second-key")
+
+    async def test_migrate_plaintext_profile_keys_and_keep_active_profile(self):
+        s = self.app
+        with s.db_connection() as db:
+            db.execute("UPDATE api_profiles SET api_key = 'old-default-key' WHERE id = 'default'")
+            db.execute(
+                "INSERT INTO api_profiles VALUES (?, ?, ?, ?, ?, ?)",
+                ("work", "工作", "legacy-work-key", "work-model", "https://example.invalid", "openai"),
+            )
+            db.execute("INSERT INTO settings VALUES ('api_key', 'legacy-copy')")
+            db.execute("UPDATE settings SET value = 'work' WHERE key = 'active_profile_id'")
+
+        s.initialize_database()
+        self.assertEqual(s.runtime_settings["api_key"], "legacy-work-key")
+        self.assertEqual([(p.id, p.name, p.active) for p in await s.list_profiles()],
+                         [("default", "默认分组", False), ("work", "工作", True)])
+        await self.send("use migrated key")
+        self.assertEqual(self.requests[-1].headers["Authorization"], "Bearer legacy-work-key")
+
+        def stored_keys():
+            with s.db_connection() as db:
+                self.assertIsNone(db.execute(
+                    "SELECT value FROM settings WHERE key IN ('api_key', 'profile_key_cleanup_pending')"
+                ).fetchone())
+                return dict(db.execute("SELECT id, api_key FROM api_profiles"))
+
+        migrated = stored_keys()
+        self.assertTrue(all(isinstance(token, bytes) for token in migrated.values()))
+        s.initialize_database()
+        self.assertEqual(stored_keys(), migrated)
+        await s.activate_profile("default")
+        self.assertEqual(s.runtime_settings["api_key"], "old-default-key")
+        await s.update_settings(s.SettingsUpdate(model="edited", base_url="https://example.invalid",
+                                                provider_format="openai", api_key="updated-key"))
+        created = await s.create_profile(s.ProfileCreate(
+            name="new", model="new", api_key="new-key", base_url="https://example.invalid",
+        ))
+        self.assertTrue(all(isinstance(token, bytes) for token in stored_keys().values()))
+        s.initialize_database()
+        self.assertEqual(s.runtime_settings["api_key"], "updated-key")
+        await s.activate_profile(created.id)
+        self.assertEqual(s.runtime_settings["api_key"], "new-key")
+
+    async def test_migrate_settings_only_key_into_default_profile(self):
+        s = self.app
+        with s.db_connection() as db:
+            db.execute("DELETE FROM api_profiles")
+            db.execute("INSERT INTO settings VALUES ('api_key', 'settings-only-key')")
+        s.initialize_database()
+        self.assertEqual(s.runtime_settings["api_key"], "settings-only-key")
+        with s.db_connection() as db:
+            self.assertIsNone(db.execute("SELECT value FROM settings WHERE key = 'api_key'").fetchone())
+            self.assertIsInstance(db.execute("SELECT api_key FROM api_profiles").fetchone()[0], bytes)
+
+    async def test_missing_or_wrong_master_key_preserves_existing_ciphertext(self):
+        s = self.app
+        with s.db_connection() as db:
+            original = db.execute("SELECT api_key FROM api_profiles").fetchone()[0]
+        with patch.object(Path, "read_bytes", side_effect=FileNotFoundError):
+            with self.assertRaisesRegex(RuntimeError, "请恢复原密钥文件"):
+                s.initialize_database()
+        with patch.object(Path, "read_bytes", return_value=Fernet.generate_key()):
+            with self.assertRaisesRegex(RuntimeError, "无法解密分组 API Key"):
+                s.initialize_database()
+        with s.db_connection() as db:
+            self.assertEqual(db.execute("SELECT api_key FROM api_profiles").fetchone()[0], original)
 
     async def test_delete_profile_by_id(self):
         s = self.app

@@ -496,12 +496,20 @@ export function parseDil(source, {
           i = dir.end;
           continue;
         }
-        if (dir.kind === "end-if") {
-          if (frame.kind === "if") {
+        if (dir.kind === "end-if" || dir.kind === "end-each") {
+          const kind = dir.kind.slice(4);
+          if (frame.kind === kind) {
             frame.node.end = dir.end;
             stack.pop();
           } else {
-            diagnostics.push({ phase: "parse", severity: "error", code: "UNMATCHED_END_IF", message: "多余的 {/if}", start: i, end: dir.end });
+            // A matching ancestor means crossed nesting, not a redundant close.
+            const crossed = stack.some(parent => parent.kind === kind);
+            diagnostics.push({
+              phase: "parse", severity: crossed ? "error" : "warning",
+              code: kind === "if" ? "UNMATCHED_END_IF" : "UNMATCHED_END_EACH",
+              message: crossed ? `闭合顺序错误 {/${kind}}` : `已忽略多余的 {/${kind}}`,
+              start: i, end: dir.end,
+            });
           }
           i = dir.end;
           continue;
@@ -521,16 +529,6 @@ export function parseDil(source, {
           };
           if (pushNode(node)) {
             pushFrame({ kind: "each", node, children, inSvg: frame.inSvg });
-          }
-          i = dir.end;
-          continue;
-        }
-        if (dir.kind === "end-each") {
-          if (frame.kind === "each") {
-            frame.node.end = dir.end;
-            stack.pop();
-          } else {
-            diagnostics.push({ phase: "parse", severity: "error", code: "UNMATCHED_END_EACH", message: "多余的 {/each}", start: i, end: dir.end });
           }
           i = dir.end;
           continue;
@@ -603,12 +601,12 @@ export function parseDil(source, {
             }
             const matched = stack.pop();
             matched.node.end = close.end;
-          } else if (!streaming) {
+          } else {
             diagnostics.push({
               phase: "parse",
-              severity: "error",
+              severity: "warning",
               code: "UNMATCHED_CLOSE_TAG",
-              message: `多余的闭合标签 </${close.tag}>`,
+              message: `已忽略多余的闭合标签 </${close.tag}>`,
               start: i,
               end: close.end,
             });
@@ -896,6 +894,15 @@ export function consumeTopLevelDilConstruct(text, pos, streaming, allowedTags = 
   return { status: "invalid" };
 }
 
+// Keep an exact repeated terminator in the preceding DIL region. A lone
+// closing token in Markdown is never sufficient to start a region.
+export function repeatedCloseEnd(text, end, probe) {
+  if (!text.startsWith("</", probe) && !text.startsWith("{/", probe)) return end;
+  const close = text[probe] === "<" ? parseClosingTag(text, probe) : parseDirective(text, probe);
+  if (close.status !== "ok" || (!close.tag && !["end-if","end-each"].includes(close.kind))) return end;
+  return text.endsWith(text.slice(probe, close.end), end) ? close.end : end;
+}
+
 export function splitDilRegions(text, streaming = false, {
   baseOffset = 0,
   allowedTags = DEFAULT_DIL_TAGS,
@@ -944,6 +951,8 @@ export function splitDilRegions(text, streaming = false, {
           let probe = dilEnd;
           while (probe < text.length && /\s/.test(text[probe])) probe++;
           if (probe >= text.length) break;
+          const repeated = repeatedCloseEnd(text, dilEnd, probe);
+          if (repeated > dilEnd) { dilEnd = repeated; continue; }
           if ((text[probe] === "<" || text[probe] === "{") && isLineStart(text, probe)) {
             const next = consumeTopLevelDilConstruct(text, probe, streaming, allowedTags, svgTags);
             if (next.status !== "invalid") {

@@ -152,6 +152,84 @@ export function renderBlockMarkdown(source) {
   }
 }
 
+// Infer only consistent numeric columns. Markdown alignment always takes priority.
+const quantity = /^[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(%|‰|ms|s|min|h|[KMGT]?i?B|[kmc]?m|kg|g|元|秒|毫秒|次|人)?$/u;
+function formatTables(root) {
+  for (const table of root.querySelectorAll(".table-scroll > table")) {
+    const headers = table.tHead?.rows[0]?.cells;
+    const rows = table.tBodies[0]?.rows;
+    if (!headers || !rows?.length) continue;
+    if (rows.length > 12) table.parentElement.classList.add("table-long");
+    for (const header of headers) {
+      if (header.style.textAlign) continue;
+      const cells = [];
+      let unit;
+      for (const row of rows) {
+        const cell = row.cells[header.cellIndex];
+        if (!cell || cell.style.textAlign || cell.querySelector("code, a, .katex")) break;
+        const match = quantity.exec(cell.textContent.trim());
+        if (!match || (cells.length && unit !== match[1])) break;
+        unit = match[1];
+        cells.push(cell);
+      }
+      if (cells.length >= 2 && cells.length === rows.length) {
+        header.classList.add("table-number");
+        for (const cell of cells) cell.classList.add("table-number");
+      }
+    }
+    const actions = document.createElement("div");
+    actions.className = "table-actions";
+    for (const label of ["复制表格", "展开表格"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-label", label);
+      actions.append(button);
+    }
+    table.parentElement.after(actions);
+  }
+}
+
+function handleTableAction(event) {
+  const button = event.target.closest(".table-actions > button");
+  if (!button) return;
+  const scroll = button.parentElement.previousElementSibling;
+  const table = scroll?.querySelector("table");
+  if (!table) return;
+  if (button === button.parentElement.firstChild) {
+    copyTable(table, button);
+    return;
+  }
+  const dialog = document.createElement("dialog");
+  dialog.className = "table-dialog";
+  dialog.setAttribute("aria-label", "展开表格");
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "关闭";
+  close.onclick = () => dialog.close();
+  const view = document.createElement("div");
+  view.className = "message-content";
+  view.append(scroll.cloneNode(true));
+  dialog.append(close, view);
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+async function copyTable(table, button) {
+  const tsv = Array.from(table.rows, row => Array.from(row.cells, cell => {
+    const value = cell.innerText.replace(/[\r\n\t]+/g, " ").trim();
+    // Keep model-supplied formulas as text when pasted into a spreadsheet.
+    return /^[=+@-]/.test(value) && !quantity.test(value) ? "'" + value : value;
+  }).join("\t")).join("\n");
+  try {
+    await navigator.clipboard.writeText(tsv);
+    button.dataset.status = "已复制";
+  } catch {
+    button.dataset.status = "复制失败";
+  }
+  setTimeout(() => delete button.dataset.status, 1800);
+}
+
 export function renderProse(node, source, resize, streaming = false) {
   if (!md) { node.textContent = source; return; }
   if (!window.katex && !node.waitingForMath &&
@@ -169,6 +247,8 @@ export function renderProse(node, source, resize, streaming = false) {
   try {
     const temp = document.createElement("div");
     temp.innerHTML = md.render(source);
+    formatTables(temp);
+    node.addEventListener("click", handleTableAction);
     formatSections(temp);
     for (const li of temp.querySelectorAll("li")) {
       const text = (li.querySelector(":scope > p:first-child") || li).firstChild;

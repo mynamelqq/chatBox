@@ -307,7 +307,8 @@ function findCursorTarget(blockEl) {
   let node = blockEl;
   while (node) {
     const children = Array.from(node.children).filter(
-      (el) => !el.classList.contains("stream-cursor") && !el.classList.contains("stream-token"),
+      (el) => !el.classList.contains("stream-cursor") && !el.classList.contains("stream-token") &&
+        !el.classList.contains("table-actions"),
     );
     const lastEl = children.at(-1);
     if (!lastEl) return node;

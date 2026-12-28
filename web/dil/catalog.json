@@ -19,7 +19,7 @@
         "props": ["id", "key", "colSpan", "rowSpan"]
       },
       "card": {
-        "props": ["id", "key", "padding", "gap", "tone", "interactive"]
+        "props": ["id", "key", "padding", "gap", "tone", "border", "radius", "background", "variant", "interactive"]
       },
       "carousel": {
         "props": ["id", "key", "gap", "itemWidth"]
@@ -54,7 +54,7 @@
         "props": ["key", "color", "title", "icon"]
       },
       "metric": {
-        "props": ["key", "label", "value", "delta", "color"]
+        "props": ["key", "label", "value", "delta", "color", "variant"]
       },
       "progress": {
         "props": ["key", "value", "max", "color", "variant", "label"]
@@ -69,6 +69,9 @@
       },
       "checkbox": {
         "props": ["key", "label", "checked", "onChange", "lineThrough", "disabled"]
+      },
+      "switch": {
+        "props": ["key", "label", "description", "checked", "onChange", "color", "size", "disabled"]
       },
       "button": {
         "props": ["key", "onClick", "action", "actionParams", "color", "variant", "size", "block", "disabled"]
@@ -107,6 +110,12 @@
       }
     }
   },
+  "svgShorthands": {
+    "tone": ["rect", "circle", "ellipse", "polygon", "path"],
+    "arrow": ["path", "line", "polyline"],
+    "center": ["text", "tspan"],
+    "muted": ["text", "tspan"]
+  },
   "svgTags": [
     "svg", "title", "desc", "g", "defs", "use",
     "rect", "circle", "ellipse", "path", "line", "polygon", "polyline",
@@ -116,11 +125,14 @@
   "enums": {
     "radius": ["none", "sm", "md", "lg", "xl", "2xl", "full"],
     "size": ["xs", "sm", "md", "lg", "xl", "2xl"],
-    "color": ["primary", "secondary", "muted", "neutral", "info", "success", "warning", "danger"],
+    "color": ["primary", "secondary", "muted", "neutral", "info", "success", "warning", "danger", "purple", "teal"],
     "align": ["start", "center", "end", "stretch", "baseline", "left", "right"],
     "justify": ["start", "center", "end", "between", "around", "evenly"],
     "weight": ["normal", "medium", "semibold", "bold"],
     "variant": ["solid", "soft", "outline", "ghost"],
+    "cardVariant": ["flat", "soft"],
+    "metricVariant": ["soft"],
+    "spacing": ["xs", "sm", "md", "lg", "xl"],
     "aspect": ["16/9", "4/3", "3/2", "1/1", "auto"],
     "svgTheme": ["clean", "editorial", "ocean", "forest", "warm", "mono"],
     "imageType": ["web", "stock"],

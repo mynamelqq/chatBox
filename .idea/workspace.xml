@@ -4,217 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="42e29ee4-cd67-4eb9-a064-74ca08ed7d93" name="更改" comment="">
-      <change afterPath="$PROJECT_DIR$/compact-prompt.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/relationship-integrity-audit.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/README.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/answers.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/compare.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/coverage-metrics.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/coverage.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/coverage.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/default-behavior-local.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/default-redis-local.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/default-redis-local.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/defaults-metrics.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/defaults.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/defaults.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-1152-arrows.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-1152-compare.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-1152-effort.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-1152-local-high.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-1152-local.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-A1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-B1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-adaptive-local.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-adaptive.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-local-results.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-local.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-localA1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-localB1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-original.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/dil-reference.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/editorial-compare.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/editorial-redis-local.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/facts-metrics.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/facts.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/facts.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/facts16-results.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/facts16.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-A1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-A2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-A3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-B1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-B2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-B3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-C1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-C2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-C3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-D1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-D2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-D3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-F1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-F2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-F3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-plan.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry-results.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/geometry.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/media-1160-xi-low.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/metrics.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/native-results.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/native.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/native.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-A1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-A2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-A3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-B1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-B2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-B3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-C1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-C2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-C3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-D1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-D2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-D3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0-results.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p0.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p123-H1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p123-H2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p123-H3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p123-M1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p123-M2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p123-M3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p123-results.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/p123.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-A1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-A2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-A3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-B1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-B2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-B3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-C1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-C2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-C3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-comparison.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-comparison.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-results.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocol-rubric.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/protocols.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round1.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round10.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round11.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round12.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round13.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round14.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round15.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round16.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round17.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round18.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round19.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round2.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round20.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round21.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round3.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round4.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round5.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round6.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round7.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round8.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/round9.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/rounds.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/rounds.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/views-metrics.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/views.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/docs/svg-round/views.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/pelican_bicycle.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/dil_ab.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/dil_live.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/dil_replay.cjs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/dil_widths.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/relationship_integrity.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/relationship_probe.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/svg_adaptive.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/svg_experiment.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/svg_fact_graph.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/svg_geometry_run.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/svg_p0.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/svg_rounds.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_dil.cjs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_dil_p0.cjs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_dil_p1.cjs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_dil_server.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_svg_experiment.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/visual_variants.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/app-frame/kit.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil-showcase.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/actions.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/catalog.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/catalog.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/components.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/expr.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/graph.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/labels.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/parser.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/renderer.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/resources.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/runtime.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/telemetry.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/dil/theme.css" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/html/sandbox.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/render/stream.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/svg/clip.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/svg/diagram.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/svg/layout.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/svg/parse.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/svg/route.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/svg/structure.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/web/svg/views.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/AGENTS.md" beforeDir="false" afterPath="$PROJECT_DIR$/AGENTS.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/rendering-principles.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/rendering-principles.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/visual-rendering.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/visual-rendering.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/image_search.py" beforeDir="false" afterPath="$PROJECT_DIR$/image_search.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/package.py" beforeDir="false" afterPath="$PROJECT_DIR$/package.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/server.py" beforeDir="false" afterPath="$PROJECT_DIR$/server.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/chat_fixture.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/chat_fixture.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_app_scroll.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_app_scroll.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_chat.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_chat.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_composition.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_composition.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_layout.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_layout.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_p0.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_p0.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_p1.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_p1.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_stream_preview.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_stream_preview.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_svg.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_svg.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_visual.cjs" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_visual.cjs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/app-frame/bridge.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/app-frame/bridge.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/app-frame/frame.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/app-frame/frame.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/app-frame/validate.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/app-frame/validate.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/app.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/app.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/html/controls.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/html/controls.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/html/parse.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/html/parse.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/html/render.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/html/render.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/html/styles.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/html/styles.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/html/theme.css" beforeDir="false" afterPath="$PROJECT_DIR$/web/html/theme.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/html/validate.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/html/validate.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/web/index.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/render/catalog.json" beforeDir="false" afterPath="$PROJECT_DIR$/web/render/catalog.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/render/chart.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/render/chart.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/render/image.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/render/image.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/render/markdown.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/render/markdown.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/render/protocol.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/render/protocol.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/render/registry.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/render/registry.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/style.css" beforeDir="false" afterPath="$PROJECT_DIR$/web/style.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/svg/protocol.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/svg/protocol.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/svg/render.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/svg/render.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/svg/theme.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/svg/theme.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/svg/validate.js" beforeDir="false" afterPath="$PROJECT_DIR$/web/svg/validate.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/web/vendor/icons.json" beforeDir="false" afterPath="$PROJECT_DIR$/web/vendor/icons.json" afterDir="false" />
-    </list>
+    <list default="true" id="42e29ee4-cd67-4eb9-a064-74ca08ed7d93" name="更改" comment="" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -238,17 +28,17 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "Python.s.executor": "Run",
-    "Python.server.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "git-widget-placeholder": "dil__intelligent__ui",
-    "ignore.virus.scanning.warn.message": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.s.executor&quot;: &quot;Run&quot;,
+    &quot;Python.server.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;dil__intelligent__ui&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager" selected="Python.server">
     <configuration name="s" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="chatBox" />

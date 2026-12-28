@@ -63,8 +63,8 @@ import {createResourceScheduler} from './dil/resources.js'
 import {createActionRegistry} from './dil/actions.js'
 const samples = []
 let group
-function demo(title,source,media=''){
-  samples.push({group,title,source:source.trim(),media})
+function demo(title,source,media='',id=''){
+  samples.push({group,title,source:source.trim(),media,id})
 }
 group='布局'
 demo('横排、弹性留白与分隔线',`
@@ -370,7 +370,7 @@ demo('屋顶光伏 · 调整时间和天气，观察供电缺口',`
     <progress label="当前用电自给率" value={Math.min(100,kw/load*100)}/>
     <caption>模拟日照从 6 时到 18 时按正弦变化，峰值 5 kW。负载恒定，未计储能。</caption>
   </col>
-</grid>`)
+</grid>`,'','solar')
 
 demo('城际列车 · 选站、计价与行程单',`
 {@body const stops = ["北港","青屿","平川","南岭","海湾"]}
@@ -535,7 +535,7 @@ demo('手冲配方 · 换算水量、分段注水与操作清单',`
     {#if used===water}<callout color="success" title="注水完成">四段水量均已记录。</callout>
     {:else}<caption>勾选对应步骤记录水量。更改配方会按新比例重算已勾选的步骤。</caption>{/if}
   </card>
-</grid>`)
+</grid>`,'','coffee')
 
 demo('二分查找 · 选择目标，逐步缩小搜索区间',`
 {@body const values = [3,7,12,16,23,29,31,44,52,60,72,85,96]}
@@ -586,7 +586,7 @@ demo('二分查找 · 选择目标，逐步缩小搜索区间',`
   {#each steps.slice(1,n+1) as r,i}
     <text>{"第 "+(i+1)+" 次 · 索引 "+r.mid+"，值为 "+values[r.mid]}</text>
   {/each}
-</accordion-item></accordion>`)
+</accordion-item></accordion>`,'','binary-search')
 group='技术问答'
 demo('Redis 对象结构 · robj 的 16 字节怎样分配？',`
 {@body const [field,setField] = DIL.useState("位域")}
@@ -811,10 +811,78 @@ demo('Redis 数据类型 · 搜索、筛选与排序',`
 {/each}
 {#if rows.length===0}<callout title="没有匹配项">试试清空筛选或搜索 HSET。</callout>{/if}
 <caption>{"显示 "+rows.length+" / "+data.length+" 条记录。列出 Redis 7.2 的常见编码，具体取决于版本、配置与数据内容。"}</caption>`)
+const adapted='布局适配'
+group=adapted
+demo('默认设计语言 · 四张柔色子卡',`
+<card radius="xl" padding={4} gap={4}>
+  <row justify="between" align="center">
+    <title size="xl">默认设计语言</title>
+    <badge color="success">推荐默认</badge>
+  </row>
+  <grid columns={2} gap={2}>
+    <card tone="neutral" border={false} radius="lg">
+      <title size="2xl">Aa</title>
+      <text color="neutral">简洁排版</text>
+      <title>清晰的信息层级</title>
+    </card>
+    {#each [["info","layers","模块化","卡片与分组布局"],["success","mouse-pointer-click","交互优先","即时反馈"],["purple","panel-top","适度装饰","克制的视觉效果"]] as item}
+      <card tone={item[0]} border={false} radius="lg">
+        <icon name={item[1]} size="xl" color={item[0]}/>
+        <text color={item[0]}>{item[2]}</text>
+        <title color={item[0]}>{item[3]}</title>
+      </card>
+    {/each}
+  </grid>
+</card>`)
+demo('发布控制台 · 语义色随发布阶段联动',`
+{@body const [stage,setStage] = DIL.useState("灰度验证")}
+{@body const config = stage==="灰度验证"?["teal",25,"观察一小部分流量"]:stage==="全量上线"?["purple",100,"新版本已覆盖全部流量"]:["warning",0,"流量切回稳定版本"]}
+<card>
+  <row justify="between" align="center">
+    <row><icon name="sparkles" size="xl" color={config[0]}/><title size="xl">发布控制台</title></row>
+    <badge color={config[0]} variant="outline">{stage}</badge>
+  </row>
+  <segmented-control options={["灰度验证","全量上线","回滚"]} value={stage} onChange={setStage}/>
+  <grid minWidth={205}>
+    <metric variant="soft" color={config[0]} label="新版本流量" value={config[1]+"%"}/>
+    <metric variant="soft" color="teal" label="稳定版本流量" value={(100-config[1])+"%"}/>
+  </grid>
+  <progress label="新版本覆盖率" value={config[1]} color={config[0]}/>
+  <callout color={config[0]} title={stage}><text>{config[2]}</text></callout>
+</card>`)
+demo('设计交付 · 跨列摘要与配对面板',`
+<card>
+  <row justify="between" align="center">
+    <title size="xl">移动端交付</title>
+    <badge color="teal">可验收</badge>
+  </row>
+  <grid columns={2} gap={3}>
+    <grid-item colSpan={2}>
+      <box border background="teal" radius="lg" padding={4}>
+        <row><icon name="circle-check" size="xl" color="teal"/><title color="teal">核心流程已通过</title></row>
+        <text color="teal">搜索、选择与提交均可使用键盘操作。</text>
+      </box>
+    </grid-item>
+    <grid-item>
+      <card tone="purple" variant="soft">
+        <icon name="panel-top" size="xl" color="purple"/>
+        <title color="purple">界面验收</title>
+        <progress label="已核对" value={8} max={10} color="purple"/>
+      </card>
+    </grid-item>
+    <grid-item>
+      <card tone="teal" variant="soft">
+        <icon name="mouse-pointer-click" size="xl" color="teal"/>
+        <title color="teal">交互验收</title>
+        <progress label="已核对" value={10} max={10} color="teal"/>
+      </card>
+    </grid-item>
+  </grid>
+</card>`)
 const motion='动态效果'
 group=motion
 // Each sample expands to standalone DIL, including the playback controls.
-function animate(title, duration, source, loop=true) {
+function animate(title, duration, source, loop=true, id='') {
   demo(title,`{@body const clock = DIL.useTimeline({duration:${duration},loop:${loop},autoplay:true})}
 {@body const t = clock.time/1000}
 ${source.trim()}
@@ -824,7 +892,7 @@ ${source.trim()}
   <button size="sm" variant="ghost" onClick={()=>clock.reset()}>重置</button>
   <spacer/>
   <button size="sm" variant="soft" onClick={()=>clock.seek(0.5)}>跳到中点</button>
-</row>`)
+</row>`,'',id)
 }
 animate('思考中 · 相位差、流光、呼吸和波形',12000,`
 <grid columns={2} gap={3}>
@@ -889,7 +957,7 @@ animate('机械传动 · 曲柄滑块如何把旋转变成往复运动？',4000,
   <text x="120" y="223" text-anchor="middle">{Math.floor(clock.progress*360)+"°"}</text>
 </svg>
 <slider label="曲柄半径" min={24} max={72} value={radius} onChange={setRadius} showValue unit=" mm"/>
-<caption>连杆长度固定为 230 mm。拖动半径改变行程，滑块位置由连杆长度约束实时计算。</caption>`)
+<caption>连杆长度固定为 230 mm。拖动半径改变行程，滑块位置由连杆长度约束实时计算。</caption>`,true,'crank')
 
 animate('通信时序 · TCP 三次握手的发送与到达',9000,`
 {@body const labels = ["SYN · seq 100","SYN + ACK · ack 101","ACK · ack 301"]}
@@ -1002,6 +1070,94 @@ animate('冒泡排序 · 连续比较与交换',16000,`
   <text x="265" y="228" text-anchor="middle">{pos===15?"排序完成":(pos+1)+" / 15 · 比较 "+before[pair]+" 和 "+before[pair+1]+(before[pair]>before[pair+1]?"，交换":"，保持顺序")}</text>
 </svg>
 <caption>每秒一次比较。先计算各步结果，再按时间在相邻位置间插值。</caption>`)
+const visual='图文解读'
+group=visual
+demo('空气透视 · 为什么远山更淡？',`
+<svg viewBox="0 0 760 300">
+  <defs>
+    <linearGradient id="sky" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e98972"/><stop offset="48%" stop-color="#ffda9d"/>
+      <stop offset="71%" stop-color="#ffe9c2"/><stop offset="100%" stop-color="#8fbab8"/>
+    </linearGradient>
+  </defs>
+  <rect width="760" height="300" rx="9" fill="url(#sky)"/>
+  <circle cx="502" cy="105" r="57" fill="#ffefc6" opacity="0.22"/>
+  <circle cx="502" cy="105" r="45" fill="#fff5cf"/>
+  <g fill="#fff0ca" opacity="0.6">
+    <path d="M257 74Q295 69 311 70Q345 59 374 71L420 74Z"/>
+    <path d="M542 60Q566 57 584 55Q602 46 625 55L697 60Z"/>
+    <path d="M387 111L456 107L491 111Z"/>
+  </g>
+  <path fill="#db9787" d="M0 116L68 74L101 89L133 76L192 107L235 105L267 127L303 111L334 122L382 99L410 103L459 139L486 128L517 137L566 107L590 115L646 80L677 100L760 59V190H0Z"/>
+  <path fill="#af7f83" d="M0 122L70 104L122 112L202 85L240 96L302 138L335 133L412 162L453 148L485 155L520 145L560 150L597 122L640 102L692 118L760 74V193H0Z"/>
+  <path fill="#656984" d="M0 88L82 118L136 112L205 141L245 133L326 157L370 169L406 179H0ZM760 88L690 135L635 129L578 164L543 162L483 180H760Z"/>
+  <path fill="#39536b" d="M0 112L72 136L118 132L175 150L232 177L315 189H0ZM760 110L720 123L670 156L622 166L578 188H760Z"/>
+  <path fill="#1d4054" d="M0 159L122 178L211 199L245 201L0 205ZM760 142L686 185L636 194L544 196L760 204Z"/>
+  {#each DIL.range(14) as i}
+    <rect x={502-12-i*2+8*Math.sin(i*2)} y={190+i*6} width={24+i*3} height="2" rx="1" fill="#fff7d4" opacity={1-i/17}/>
+  {/each}
+  <g fill="none" stroke="#a37565" stroke-width="1" opacity="0.55">
+    <path d="M251 212h117m16 0h45m-56 16h74m164-13h73m-126 23h73m-342 26h117"/>
+  </g>
+  <g transform="translate(395 216)">
+    <path d="M-28 0H29L21 6H-17Z" fill="#202f42"/>
+    <path d="M1 -43V-3H-22Z" fill="#fff9de"/><path d="M4 -33L21 -3H4Z" fill="#e28157"/>
+    <path d="M2 -45V0" stroke="#243d50" stroke-width="1.5"/>
+  </g>
+  <g stroke="#553e4d" stroke-width="1.8" fill="none">
+    <path d="M319 51q6 -1 10 4q3 -6 11 -7M353 35q5 0 8 4q2 -4 8 -5M354 65q4 0 7 3q3 -4 7 -4"/>
+  </g>
+  <path fill="#102d40" d="M0 188Q100 209 174 252T407 300H9Q0 300 0 291ZM760 184L694 216L657 247L548 285L457 300H751Q760 300 760 291Z"/>
+  {#each [108,158,126,87,91,48,65,38,42,31,19,17,25,34,56,47,89,72,105,136,93] as h,i}
+    <path transform={"translate("+(i<11?17+i*23:535+(i-11)*23)+" "+(i<11?222+i*7:300-(i-11)*9)+") scale("+h/100+")"} fill="#102d40" d="M0 -100L-9 -68L-4 -71L-15 -46L-8 -49L-20 -19L-2 -24V8H2V-24L21 -19L9 -50L15 -46L4 -71L9 -68Z"/>
+  {/each}
+</svg>
+<grid columns={3}>
+  <row><badge color="neutral">近景</badge><text>松树的轮廓清晰可辨</text></row>
+  <row><badge color="info">中景</badge><text>山脊靠明暗区分层次</text></row>
+  <row><badge color="warning">远景</badge><text>山色逐渐接近天空</text></row>
+</grid>`,'','distance')
+
+demo('叶脉图鉴 · 三种不同的分枝方式',`
+<svg viewBox="0 0 720 292">
+  <rect width="720" height="292" rx="10" fill="#f5f2e7"/>
+  <path d="M240 22V270M480 22V270" stroke="#dddacd"/>
+  <g transform="translate(120 198) rotate(12)">
+    <path d="M0 0Q-99 -45 0 -169Q99 -45 0 0" fill="#34795b"/>
+    <path d="M0 0Q99 -45 0 -169Z" fill="#619558"/>
+    <g stroke="#d6df91" fill="none">
+      <path d="M0 23V-159" stroke-width="2.6"/>
+      {#each [23,31,34,34,31,26,20,12] as w,i}
+        <path d={"M0 "+(-9-i*16)+"q"+w*0.8+" -12 "+w+" -32M0 "+(-9-i*16)+"q"+(-w*0.8)+" -12 "+(-w)+" -32"}/>
+      {/each}
+    </g>
+  </g>
+  <g transform="translate(360 180)">
+    <path fill="#c65832" d="M0 0L-60 13L-51 -8L-91 -38L-67 -42L-89 -94L-48 -77L-42 -100L-22 -76L-23 -119L-12 -113L0 -158L12 -113L23 -119L22 -76L42 -100L48 -77L89 -94L67 -42L91 -38L51 -8L60 13Z"/>
+    <path fill="#df7934" d="M0 0V-158L12 -113L23 -119L22 -76L42 -100L48 -77L89 -94L67 -42L91 -38L51 -8L60 13Z"/>
+    <path d="M-8 42Q0 16 0 0V-143M-78 -83L0 0L78 -83M-77 -35L0 0L77 -35M-49 8L0 0L49 8M-39 -42L-41 -82M39 -42L41 -82M0 -70L-16 -98M0 -70L16 -98" stroke="#ffc273" stroke-width="2" fill="none"/>
+  </g>
+  <g transform="translate(587 211) rotate(10)">
+    <path d="M0 0Q-68 -85 0 -188Q68 -85 0 0" fill="#628041"/>
+    {#each [-56,-42,-28,-14,0,14,28,42,56] as x}
+      <path d={"M0 0Q"+x+" -85 0 -188"} stroke="#c9d980" stroke-width="1.6" fill="none"/>
+    {/each}
+  </g>
+  <g text-anchor="middle" font-size="19" fill="#263f32">
+    <text x="120" y="256">羽状脉</text><text x="360" y="256">掌状脉</text><text x="600" y="256">平行脉</text>
+  </g>
+</svg>`,'','leaves')
+
+demo('客流热力图 · 哪个时段最安静？',`
+<grid minWidth={210} gap="md">
+  <metric label="抽样时段合计" value="1,260 人次"/>
+  <metric label="最高 · 周五 16 时" value="120 人次" color="info"/>
+  <metric label="最低 · 周二 10 时" value="12 人次" color="teal"/>
+</grid>
+<Chart type="heatmap" height={245} labels={["周一","周二","周三","周四","周五"]}
+  series={[{name:"10 时",data:[21,12,23,30,40]},{name:"12 时",data:[60,45,57,72,85]},{name:"14 时",data:[82,62,78,90,114]},{name:"16 时",data:[58,53,68,90,120]}]}/>
+<caption>模拟入馆数据 · 每天抽样四个小时，颜色越深表示人次越多。</caption>`,'','visits')
+
 const main=document.querySelector('main')
 const search=document.querySelector('input')
 const nav=document.querySelector('nav')
@@ -1013,7 +1169,8 @@ const tech='技术问答'
 const techIds=['memory','tree','bubble','handshake','hash','reno','table']
 const techLinks=['内存布局','B+ 树','冒泡排序','三次握手','哈希表','拥塞窗口','编码表']
 const selected=location.hash.slice(1)
-let active=selected==='motion'?motion:selected==='tech'||techIds.includes(selected)?tech:selected==='combined'?combo:'全部'
+const linkedSample=samples.find(s=>s.id && s.id===selected)
+let active=linkedSample?.group || (selected==='layout'?adapted:selected==='motion'?motion:selected==='tech'||techIds.includes(selected)?tech:selected==='combined'?combo:'全部')
 function add(parent,tag,text='',className=''){
   const node=document.createElement(tag)
   node.className=className
@@ -1021,11 +1178,11 @@ function add(parent,tag,text='',className=''){
   parent.append(node)
   return node
 }
-for(const category of ['全部',combo,tech,motion,...groups.filter(g=>![combo,tech,motion].includes(g))]){
+for(const category of ['全部',adapted,combo,tech,motion,...groups.filter(g=>![adapted,combo,tech,motion].includes(g))]){
   const btn=add(nav,'button',category)
   btn.onclick=()=>{
     active=category
-    history.replaceState(null,'',category===motion?'#motion':category===combo?'#combined':category===tech?'#tech':location.pathname+location.search)
+    history.replaceState(null,'',category===adapted?'#layout':category===motion?'#motion':category===combo?'#combined':category===tech?'#tech':location.pathname+location.search)
     search.value=''
     filter()
     window.scrollTo(0,0)
@@ -1036,7 +1193,7 @@ for(const category of groups){
   const heading=add(section,'h2',category)
   add(heading,'small')
   const examples=add(section,'div','','examples')
-  if([combo,tech,motion].includes(category))examples.classList.add('combinations')
+  if([combo,tech,motion,adapted,visual].includes(category))examples.classList.add('combinations')
   let links
   if(category===tech){
     const note=add(section,'p','下方的树图、时序图、分步演示和数据表均由所列 DIL 标签组合实现。')
@@ -1049,6 +1206,7 @@ for(const category of groups){
   for(const sample of samples.filter(s=>s.group===category)){
     const {source,title,media}=sample
     const article=sample.article=add(examples,'article')
+    if(sample.id)article.id=sample.id
     if(links){
       const index=links.children.length
       article.id=techIds[index]
@@ -1068,6 +1226,17 @@ for(const category of groups){
     for(const token of ['{@body','{#if','{#each'])if(source.includes(token)) tokens.add(token+' …}')
     for(const token of tokens)add(tags,'code',token)
     const preview=add(article,'div','','preview')
+    if(category===adapted){
+      const narrow=add(intro,'button','窄屏预览')
+      narrow.style.marginTop='10px'
+      narrow.setAttribute('aria-pressed','false')
+      narrow.onclick=()=>{
+        const enabled=narrow.getAttribute('aria-pressed')!=='true'
+        narrow.setAttribute('aria-pressed',String(enabled))
+        preview.style.maxWidth=enabled?'360px':''
+        narrow.textContent=enabled?'恢复默认宽度':'窄屏预览'
+      }
+    }
     function mount(){
       const block=createDilBlock()
       preview.replaceChildren(block.element)
@@ -1128,7 +1297,7 @@ search.oninput=()=>{active='全部';history.replaceState(null,'',location.pathna
 main.addEventListener('toggle',syncExpand,true)
 document.querySelector('#count').textContent=groups.length+' 类 · '+samples.length+' 个独立示例 · 11 种图表 · 数据均为演示数据'
 filter()
-if(techIds.includes(selected)){
+if(linkedSample || techIds.includes(selected)){
   const target=document.getElementById(selected)
   const observer=new ResizeObserver(()=>target.scrollIntoView())
   observer.observe(main)

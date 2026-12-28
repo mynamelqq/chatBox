@@ -1,5 +1,5 @@
 import { catalog } from "./catalog.js";
-import { advancePastMath, consumeTopLevelDilConstruct, parseDil } from "../dil/parser.js";
+import { advancePastMath, consumeTopLevelDilConstruct, parseDil, repeatedCloseEnd } from "../dil/parser.js";
 
 function decode(fence, source, phase) {
   const kind = Object.entries(catalog.fences).find(([, name]) => name === fence.info)?.[0];
@@ -174,6 +174,8 @@ export function splitMarkdown(markdown, streaming) {
             let probe = dilEnd;
             while (probe < len && /\s/.test(markdown[probe])) probe++;
             if (probe >= len) break;
+            const repeated = repeatedCloseEnd(markdown, dilEnd, probe);
+            if (repeated > dilEnd) { dilEnd = repeated; continue; }
             // Must be at line start (ignoring indentation)
             let lineCheck = probe - 1;
             while (lineCheck >= 0 && probe - lineCheck <= 3 && markdown[lineCheck] === " ") lineCheck--;

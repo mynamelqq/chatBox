@@ -40,7 +40,15 @@ function fitLeftGutterLabels(svg) {
     if (el.closest("defs,marker") || el.childElementCount || el.hasAttribute("rotate") || hasTransformInChain(el, svg)) continue;
     if (el.dataset.dilMoved === "note") continue;
     const box = el.getBBox();
-    if (!box.width || !box.height || getComputedStyle(el).visibility !== "visible") continue;
+    const style = getComputedStyle(el);
+    if (!box.width || !box.height || style.visibility !== "visible") continue;
+    // A centered label can overhang its node. Exclude it before grouping
+    // columns so a nearby axis label cannot pull it out of the node.
+    if (style.textAnchor === "middle") {
+      const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+      if (rects.some(r => Math.abs(cx - r.x - r.width / 2) <= 3 &&
+          cy >= r.y && cy <= r.y + r.height)) continue;
+    }
     candidates.push({ el, box });
   }
 
@@ -234,22 +242,46 @@ export function fitNodeLabels(svg) {
   const texts = [...svg.querySelectorAll("text")];
   const shapes = [...svg.querySelectorAll("rect, circle, ellipse, line, path, polygon, polyline")]
     .filter(el => !el.closest("defs, marker"));
-  if (!texts.length || texts.length > 80 || shapes.length > 200) return;
+  if (texts.length > 80 || shapes.length > 200) return ["图元数量超过布局检查范围"];
   const scale = svg.getScreenCTM()?.a;
   if (!(scale > 0)) return;
   const bounds = shapes.map(el => ({ el, box: el.getBoundingClientRect() }));
+  const frames = bounds.filter(({el,box}) => el.localName === "rect" &&
+    box.width && box.height && !hasTransformInChain(el, svg))
+    .sort((a,b) => a.box.width*a.box.height - b.box.width*b.box.height);
   const inside = (a, b, gap) => a.left >= b.left + gap && a.right <= b.right - gap &&
     a.top >= b.top + gap && a.bottom <= b.bottom - gap;
   const overlaps = (a, b) => a.left < b.right + 1 && b.left < a.right + 1 &&
     a.top < b.bottom + 1 && b.top < a.bottom + 1;
   const labels = texts.map(el => ({ el, box: el.getBoundingClientRect(), original: parseFloat(getComputedStyle(el).fontSize) }));
   const sizes = labels.filter(l => l.box.width && l.original > 0).map(l => l.original).sort((a,b) => a-b);
-  const body = sizes[Math.floor((sizes.length - 1) / 2)] || 17;
+  const body = sizes[Math.floor((sizes.length - 1) / 2)] || 16;
   for (const label of labels) {
     const { el, box } = label;
-    if (!box.width || el.childElementCount || el.dataset.dilMoved ||
+    if (!box.width || el.dataset.dilMoved ||
         el.closest("defs, marker, [transform]:not([data-dil-nudge]), [rotate], [textLength]")) continue;
-    const size = parseFloat(getComputedStyle(el).fontSize);
+    const style = getComputedStyle(el);
+    const size = parseFloat(style.fontSize);
+    const anchor = style.textAnchor;
+    const x = anchor === "middle" ? (box.left+box.right)/2 :
+      (anchor === "end") !== (style.direction === "rtl") ? box.right : box.left;
+    const y = (box.top+box.bottom)/2;
+    const frame = frames.find(({box:r}) => x > r.left && x < r.right &&
+      y >= r.top && y <= r.bottom)?.box;
+    label.frame = frame;
+    if (frame && !inside(box, frame, 0) && (anchor !== "middle" || el.childElementCount)) {
+      // Scale about the actual anchor. Explicit tspan offsets may not scale,
+      // so verify the resulting browser bounds again below.
+      const ratio = Math.min(1, x > box.left ? (x-frame.left-2)/(x-box.left) : 1,
+        x < box.right ? (frame.right-x-2)/(box.right-x) : 1);
+      const fit = Math.max(11/scale, size*ratio);
+      if (fit < size && fit > 0) {
+        label.size = fit;
+        label.shrinking = true;
+      }
+      continue;
+    }
+    if (el.childElementCount) continue;
     // A multiline node may have just one overflowing row. Match its own
     // frame by horizontal center and vertical containment, not mid-height.
     const centered = bounds.filter(shape => shape.el.localName === "rect" &&
@@ -263,7 +295,7 @@ export function fitNodeLabels(svg) {
       if (frame.height >= size * scale * 2.65 &&
           !labels.some(other => other !== label && overlaps(frame, other.box)) &&
           wrapNodeLabel(el, frame, scale)) continue;
-      label.size = size * (frame.width - Math.min(10, 10 * scale)) / box.width;
+      label.size = Math.min(size, Math.max(11/scale, size * (frame.width - Math.min(10, 10 * scale)) / box.width));
       label.shrinking = true;
       continue;
     }
@@ -298,4 +330,35 @@ export function fitNodeLabels(svg) {
     }
     for (const label of pending) label.box = label.el.getBoundingClientRect();
   }
+  const issues = new Set();
+  const rows = [];
+  for (const {el,frame} of labels) {
+    if (el.closest("defs,marker") || el.dataset.dilMoved) continue;
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    if (!inside(box, canvas, -1)) issues.add("文字超出画布");
+    if (frame && !inside(box, frame, -1)) issues.add("文字超出节点");
+    if (!frame) continue;
+    const spans = [...el.querySelectorAll("tspan")].filter(t => !t.childElementCount);
+    for (const line of spans.length ? spans : [el]) {
+      const b = line.getBoundingClientRect();
+      if (rows.some(row => row.frame === frame && overlaps(row.b,b) &&
+          Math.min(row.b.bottom,b.bottom)-Math.max(row.b.top,b.top) > 1 &&
+          Math.min(row.b.right,b.right)-Math.max(row.b.left,b.left) > 1)) issues.add("节点内文字重叠");
+      rows.push({frame,b});
+    }
+  }
+  // A group is not a clipping region. Report likely protrusions without
+  // moving geometry or disconnecting arrows from their endpoints.
+  for (const {el,box} of bounds) {
+    if (!["rect","circle","ellipse","polygon"].includes(el.localName) ||
+        !box.width || !box.height || hasTransformInChain(el,svg)) continue;
+    if (!inside(box,canvas,-1)) issues.add("图元超出画布");
+    const host = frames.find(({el:r,box:b}) => r.parentNode === el.parentNode &&
+      b.width > box.width && b.height > box.height &&
+      Math.min(box.right,b.right)-Math.max(box.left,b.left) >= box.width*.75 &&
+      Math.min(box.bottom,b.bottom)-Math.max(box.top,b.top) >= box.height*.75);
+    if (host && !inside(box,host.box,-1)) issues.add("图元可能超出容器");
+  }
+  return [...issues];
 }

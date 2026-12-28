@@ -1,5 +1,5 @@
 import { messageText, splitMessageBlocks } from "./render/protocol.js";
-import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-73";
+import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-74";
 import { readData } from "./render/normalize.js";
 import { renderProse } from "./render/markdown.js";
 // Use the same module URLs as the DIL renderer, especially its capability store.

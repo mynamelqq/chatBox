@@ -139,16 +139,17 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(prompt.endswith(shared[-1]))
                 for guide in shared:
                     self.assertEqual(prompt.count(guide), 1)
-                for step in ("1.理解问题", "2.确定方向", "3.先给结论", "4.逐层展开",
-                             "5.提供依据", "6.分析边界", "7.总结提炼"):
+                for step in ("读者背景", "核心结论", "运作原理", "适用边界"):
                     self.assertIn(step, prompt)
+            self.assertTrue(fallback[mode].startswith("你是 Intelligent UI Assistant。"))
             self.assertNotIn("DIL 2.0", fallback[mode])
         for prompt in [*server.REPAIR_PROMPTS.values(), *repairs.values()]:
             for guide in shared:
                 self.assertNotIn(guide, prompt)
 
     def test_media_selection_precedes_dil_and_respects_fallback(self):
-        decisions = (server.MEDIA_GUIDE, server.SVG_CHOICE_GUIDE, server.INTERACTION_CHOICE)
+        decisions = (server.MEDIA_GUIDE, server.VISUAL_COMPOSITION_GUIDE,
+                     server.SVG_CHOICE_GUIDE, server.INTERACTION_CHOICE)
         for prompt in server.CHAT_CONTRACTS.values():
             policy, syntax = prompt.split("DIL 2.0", 1)
             for guide in decisions:
@@ -203,27 +204,33 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual("extra-test-prop" in prompt, mode == "full")
             self.assertEqual("常用属性：" in prompt, mode != "full")
             if mode == "compact":
-                for hint in ("<metric label value delta>", "<slider label min max step unit showValue>",
+                for hint in ("<metric label value delta color variant>", "<slider label min max step unit showValue>",
+                             "<grid-item colSpan rowSpan>", "<callout title icon color>", "4/8/12/16/24px",
                              "<carousel itemWidth>", "<checkbox label checked lineThrough>",
+                             "<switch label checked>",
                              "布局展示组件（组织信息）", "<accordion> 仅放附录"):
                     self.assertIn(hint, prompt)
                 self.assertNotIn("细节进 <accordion>", prompt)
                 self.assertNotIn("<accordion-item title defaultOpen>", prompt)
             for tag in catalog["components"]["controls"]:
-                self.assertIn(f"<{tag}>", prompt)
+                self.assertRegex(prompt, rf"<{tag}[ >]")
             for syntax in ("DIL.useState(", "onChange={", "onClick={", "{#if ", "{#each ",
                            "<text>{expr}</text>", "Markdown 是静态的", "共享状态",
                            "驱动图形形变", "可选 unit/xTitle/yTitle/stacked/height",
                            "scatter 为 [x,y]", "sankey 为 [起,终,量]", "gauge 为 [0-100]",
-                           "candlestick 为 [开,收,低,高]", "<icon name=", "sliders-horizontal"):
+                           "candlestick 为 [开,收,低,高]", "<icon name=", "完整 Lucide 图标库"):
                 self.assertIn(syntax, prompt)
 
     def test_clean_svg_contract_presets_and_markers(self):
+        for prompt in (*server.CHAT_CONTRACTS.values(), server.REPAIR_PROMPTS["dil"]):
+            for syntax in ('tone="blue"', '加 arrow', '加 center', '加 muted', '{:else if ', 'H/V'):
+                self.assertIn(syntax, prompt)
         for contract in server.CHAT_CONTRACTS.values():
             self.assertEqual(contract.count(server.DIL_SVG_GUIDE), 1)
             for syntax in ('theme="clean|editorial|ocean|forest|warm|mono"', "url(#dil-arrow)",
                            "#dil-arrow-blue|green|amber|muted|solid", "var(--svg-line)",
-                           "var(--ink)", "var(--surface-subtle)", "不随底色变色", "图中文字简洁明了",
+                           "var(--ink)", "var(--surface-subtle)", "不随底色变色",
+                           "图内只保留识别对象所必需的标签。原理解释、条件、结论放在 Markdown 正文或 caption。",
                            'dominant-baseline="central"', "<g>", "目标边界"):
                 self.assertIn(syntax, contract)
             self.assertNotIn("禁纯白填充", contract)

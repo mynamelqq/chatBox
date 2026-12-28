@@ -82,8 +82,100 @@ async function main() {
   const { createTransactionalDilController, evaluateAstToVNodes } = await import(modUrl("web/dil/renderer.js"));
 
   {
+    const {fitNodeLabels,fitFigureLabels} = await import(modUrl("web/dil/labels.js"));
+    const previous = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = el => ({fontSize:"16px", textAnchor:el.anchor,visibility:"visible"});
+    const box = (left,top,width,height) => ({left,top,width,height,right:left+width,bottom:top+height});
+    const rect = (...args) => ({localName:"rect",closest:()=>null,getBoundingClientRect:()=>box(...args)});
+    const shapes = [rect(20,10,100,60)];
+    const labels = [];
+    const svg = {...rect(0,0,180,100),getScreenCTM:()=>({a:1}),
+      querySelectorAll:q=>q==="text"?labels:shapes};
+    try {
+      // A centered second row can overhang the box on both sides. A true
+      // gutter label may even share its left edge in a different row.
+      const row = (anchor,y,width) => ({anchor,style:{},dataset:{},closest:()=>null,
+        hasAttribute:()=>false,getBBox:()=>({x:21,y,width,height:16})});
+      const title = row("middle",40,126), side = row("start",110,40);
+      const frames = [24,48].map((x,i)=>({closest:()=>null,
+        getBBox:()=>({x,y:28+i*70,width:120,height:56})}));
+      const figure = {children:[],viewBox:{baseVal:{width:560,height:250}},
+        getAttribute:()=> "0 0 560 250",setAttribute(){},
+        querySelectorAll:q=>q==="text"?[title,side]:q==="rect"?frames:[]};
+      fitFigureLabels(figure,{querySelector:()=>null});
+      assert.equal(title.dataset.dilMoved,undefined);
+      assert.equal(side.dataset.dilMoved,"left-gutter");
+      for (const anchor of ["start","end"]) {
+        const text = {anchor,style:{},dataset:{},closest:()=>null,querySelectorAll:()=>[],
+          getBoundingClientRect() {
+            const w = 104*(parseFloat(this.style.fontSize)||16)/16;
+            return box(anchor==="start"?30:110-w,20,w,16);
+          }};
+        labels[0] = text;
+        assert.deepEqual(fitNodeLabels(svg), []);
+        assert.ok(parseFloat(text.style.fontSize) < 16);
+      }
+      labels[0].childElementCount = 2;
+      labels[0].querySelectorAll = () => [rect(30,20,70,16),rect(30,30,70,16)];
+      labels[0].getBoundingClientRect = () => box(30,20,80,54);
+      shapes.push(rect(95,30,30,20));
+      const issues = fitNodeLabels(svg);
+      assert.ok(issues.includes("文字超出节点"));
+      assert.ok(issues.includes("节点内文字重叠"));
+      assert.ok(issues.includes("图元可能超出容器"));
+    } finally { globalThis.getComputedStyle = previous; }
+  }
+
+  {
     const { parseDil } = await import(modUrl("web/dil/parser.js"));
     const runtime = createDilRuntime();
+    const {loadDilCatalog, SVG_SHORTHANDS} = await import(modUrl("web/dil/catalog.js"));
+    assert.deepEqual((await loadDilCatalog()).svgShorthands, SVG_SHORTHANDS);
+    const drawNodes = source => {
+      const ast = parseDil(`<svg>${source}</svg>`);
+      assert.deepEqual(ast.diagnostics, []);
+      return evaluateAstToVNodes(ast.children,runtime).vnodes[0].children;
+    };
+    const brief = drawNodes('<rect tone="blue"/><text center muted>ok</text><path d="M2 3H8" arrow/>');
+    const verbose = drawNodes('<rect fill="var(--svg-blue-fill)" stroke="var(--svg-blue-stroke)"/>' +
+      '<text text-anchor="middle" dominant-baseline="central" fill="var(--muted)">ok</text>' +
+      '<path d="M2 3H8" marker-end="url(#dil-arrow)"/>');
+    assert.deepEqual(brief,verbose);
+    const overrides = drawNodes('<rect fill="red" tone="green"/><text center textAnchor="end" muted fill="blue"/>' +
+      '<line arrow markerEnd="url(#custom)"/><rect tone="url(#bad)"/><path arrow={false}/>');
+    assert.deepEqual(overrides.map(n=>({...n.props})), [
+      {fill:"red",stroke:"var(--svg-green-stroke)"},
+      {textAnchor:"end",fill:"blue","dominant-baseline":"central"},
+      {markerEnd:"url(#custom)"},{},{}
+    ]);
+    const loop = drawNodes('{#each [0,1,2] as i}{#if i===0}<circle tone="rose"/>' +
+      '{:else if i===1}<text center muted={i===1}>middle</text>{:else}<line arrow/>{/if}{/each}');
+    assert.deepEqual(loop.map(n=>n.tag),["circle","text","line"]);
+    assert.equal(loop[1].props.fill,"var(--muted)");
+    const host = createMockNode("root");
+    const scene = createTransactionalDilController({
+      runtime, blockId:"short", mountContainer:host, adapter:createMockAdapter(),
+    });
+    const toggle = '{@body const [active,setActive]=DIL.useState(false)}' +
+      '<button onClick={()=>setActive(!active)}>toggle</button><svg>' +
+      '<rect tone={active?"green":"blue"}/><path d="M1 1H9" arrow={active}/>' +
+      '<text center muted={!active}>state</text></svg>';
+    scene.update(toggle,{streaming:true});
+    const button = findNode(host,n=>n.kind==="button");
+    const rect = findNode(host,n=>n.kind==="rect");
+    const pathNode = findNode(host,n=>n.kind==="path");
+    const label = findNode(host,n=>n.kind==="text");
+    assert.equal(label.props.fill,"var(--muted)");
+    button.props.onClick();
+    scene.update(toggle);
+    assert.equal(findNode(host,n=>n.kind==="rect"),rect);
+    assert.equal(rect.props.fill,"var(--svg-green-fill)");
+    assert.equal(pathNode.props["marker-end"],"url(#dil-arrow)");
+    assert.equal(label.props.fill,undefined);
+    button.props.onClick();
+    assert.equal(pathNode.props["marker-end"],undefined);
+    assert.equal(rect.props.fill,"var(--svg-blue-fill)");
+    scene.destroy();
     const draw = (d, attrs = "", extra = "", maxNodes = 100) => {
       const src = `<svg><g><path d="${d}" markerEnd="url(#dil-arrow)" ${attrs}/></g>${extra}</svg>`;
       const {vnodes, producedNodes} = evaluateAstToVNodes(parseDil(src).children, runtime,
@@ -104,6 +196,23 @@ async function main() {
     assert.equal(draw(links, 'id="route"').length, 1);
     assert.equal(draw(links, "", '<defs><marker id="dil-arrow"/></defs>').length, 1);
     assert.equal(draw(links, "", "", 3).length, 1);
+    const branches = ["M60 40 C80 40 90 15 110 15", "M60 50 H110", "M60 60 C80 60 90 95 110 95"];
+    const fan = (extra = "", lines = branches) => {
+      const src = `<svg><defs><marker id="dil-arrow" orient="auto"/></defs><g>
+        <rect x="0" y="20" width="60" height="60"/>
+        ${[0,40,80].map(y => `<rect x="120" y="${y}" width="60" height="30"/>`).join("")}
+        ${extra}
+        ${lines.map(d => `<path d="${d}" stroke="gray" fill="none" marker-end="url(#dil-arrow)"/>`).join("")}
+      </g></svg>`;
+      return evaluateAstToVNodes(parseDil(src).children, runtime).vnodes[0].children
+        .find(n => n.tag === "g").children.filter(n => n.tag === "path").map(n => n.props);
+    };
+    const routed = fan();
+    assert.deepEqual(routed.filter(p => p["marker-end"]).map(p => p.d),
+      ["M90 15 H110", "M90 55 H110", "M90 95 H110"]);
+    assert.equal(routed.find(p => !p["marker-end"]).d, "M60 50 H90 M90 15 V95");
+    assert.deepEqual(fan('<rect x="75" y="30" width="20" height="15"/>').map(p => p.d), branches);
+    assert.deepEqual(fan("", branches.slice(0, 1)).map(p => p.d), branches.slice(0, 1));
     runtime.destroy();
   }
 
@@ -285,6 +394,17 @@ async function main() {
     assert.equal(commits.at(-1), true);
     assert.equal(button.childNodes[0].text, "6");
     assert.equal(findNode(mountContainer, n => n.kind === "button"), button);
+    const redundant = source.replace("</scope></scope>", "{/if}{/each}</text></scope></scope>");
+    for (const streaming of [true, false]) {
+      const result = ctrl.update(redundant, {streaming});
+      assert.ok(result.committed);
+      assert.deepEqual(result.diagnostics.map(d => [d.severity, redundant.slice(d.start,d.end)]),
+        [["warning","{/if}"],["warning","{/each}"],["warning","</text>"]]);
+      assert.equal(findNode(mountContainer, n => n.kind === "button"), button);
+      assert.equal(button.childNodes[0].text, "6");
+      assert.equal(diagnostics.at(-1), null);
+    }
+    assert.ok(ctrl.update("{#if true}<box>{/if}</box>{/if}", {streaming:true}).aborted);
     const invalid = '{@body const [temp,setTemp] = DIL.useState(1)}' +
       '<scope id="broken">{@body const [fail,setFail] = DIL.useState(missing())}</scope>';
     assert.ok(ctrl.update(invalid, { streaming: true }).aborted);

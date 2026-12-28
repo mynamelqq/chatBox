@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="636" viewBox="0 0 760 636" role="img" aria-labelledby="title desc">
+  <title id="title">ChatGPT</title>
+  <desc id="desc">把探索 DIL 时的六次提问整理在同一页，仅显示提问，省略回答。</desc>
+  <style>
+    text{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:19px;fill:#162c43}
+    .small{font-size:15px;fill:#667482}
+    .heading{font-size:20px;fill:#171717;font-weight:600}
+    .bubble{fill:#e7f3ff}
+    .line{stroke:#dce4ec;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+  <rect x="1" y="1" width="758" height="634" rx="23" fill="#fcfcfd" stroke="#dce4ec"/>
+  <text class="heading" x="29" y="40">ChatGPT</text>
+  <path d="M127 31l5 5 5-5" class="line" style="stroke:#667482;stroke-width:2"/>
+  <path d="M1 62H759" class="line"/>
+  <defs>
+    <g id="omitted" fill="#aab4bf">
+      <circle cx="45" r="2.4"/><circle cx="55" r="2.4"/><circle cx="65" r="2.4"/>
+    </g>
+  </defs>
+  <g transform="translate(0 84)">
+    <rect class="bubble" x="579" width="142" height="49" rx="24.5"/>
+    <text x="599" y="32">什么是 DIL？</text>
+    <use href="#omitted" y="62"/>
+  </g>
+  <g transform="translate(0 162)">
+    <rect class="bubble" x="295" width="426" height="49" rx="24.5"/>
+    <text x="315" y="32">那你写 HTML 做可视化的时候，也用 DIL 吗？</text>
+    <use href="#omitted" y="62"/>
+  </g>
+  <g transform="translate(0 240)">
+    <rect class="bubble" x="542" width="179" height="49" rx="24.5"/>
+    <text x="562" y="32">DIL 有哪些组件？</text>
+    <use href="#omitted" y="62"/>
+  </g>
+  <g transform="translate(0 318)">
+    <rect class="bubble" x="438" width="283" height="49" rx="24.5"/>
+    <text x="458" y="32">这张图片的 DIL 是什么样的？</text>
+    <use href="#omitted" y="62"/>
+  </g>
+  <g transform="translate(0 396)">
+    <rect class="bubble" x="293" width="428" height="49" rx="24.5"/>
+    <text x="313" y="32">比如搜索图片返回结果时，布局也用这个吗？</text>
+    <use href="#omitted" y="62"/>
+  </g>
+  <g transform="translate(0 474)">
+    <rect class="bubble" x="472" width="249" height="49" rx="24.5"/>
+    <text x="492" y="32">那绘制一个交互组件呢？</text>
+    <use href="#omitted" y="62"/>
+  </g>
+  <rect x="32" y="561" width="696" height="55" rx="27.5" fill="#fff" stroke="#dce4ec"/>
+  <path d="M53 588h18m-9-9v18" class="line" style="stroke:#282828;stroke-width:2"/>
+  <text x="91" y="595" style="fill:#87929e;font-size:18px">询问 ChatGPT</text>
+  <circle cx="699" cy="589" r="19" fill="#2d68c8"/>
+  <path d="M690 586v6m5-11v16m5-19v22m5-17v12m5-9v6" class="line" style="stroke:white;stroke-width:2.6"/>
+</svg>

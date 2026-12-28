@@ -19,10 +19,39 @@ import { fitFigureLabels, fitNodeLabels } from "./labels.js?v=dil-8";
 
 // ---- Shared CSSStyleSheet Cache (Zero-copy across all DIL blocks) ----
 let themeSheetPromise = null;
-let iconSheetPromise = null;
+let iconDataPromise = null;
+let iconDataMap = null;
+let iconSheet = null;
+const injectedIcons = new Set();
+
+const ICON_SVG_HEAD = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+const ICON_ALIASES = {
+  "check-circle": "circle-check",
+  "alert-circle": "circle-alert",
+  "alert-triangle": "triangle-alert",
+  "help-circle": "circle-help",
+  "x-circle": "circle-x",
+  "plus-circle": "circle-plus",
+  "minus-circle": "circle-minus",
+  "play-circle": "circle-play",
+  "pause-circle": "circle-pause",
+  "bar-chart": "chart-column",
+  "bar-chart-2": "chart-no-axes-column",
+  "bar-chart-3": "chart-column",
+  "line-chart": "chart-line",
+  "pie-chart": "chart-pie",
+  "edit": "square-pen",
+  "edit-2": "pen",
+  "edit-3": "pen-line",
+  "trash": "trash-2",
+  "home": "house",
+  "sliders": "sliders-horizontal",
+  "more-horizontal": "ellipsis",
+  "more-vertical": "ellipsis-vertical",
+};
 
 function loadThemeSheet() {
-  return (themeSheetPromise ??= fetch(new URL("./theme.css?v=dil-17", import.meta.url))
+  return (themeSheetPromise ??= fetch(new URL("./theme.css?v=dil-22", import.meta.url))
     .then(res => {
       if (!res.ok) throw new Error("无法加载 DIL 样式表");
       return res.text();
@@ -38,19 +67,33 @@ function loadThemeSheet() {
     }));
 }
 
-function loadIconSheet() {
-  return (iconSheetPromise ??= (legacyAppCatalog?.libs?.lucide ? dependency("lucide") : Promise.resolve({}))
-    .then(icons => {
-      const sheet = new CSSStyleSheet();
-      for (const [name, svg] of Object.entries(icons || {})) {
-        sheet.insertRule(`.dil-icon[data-name="${name}"]{--icon:url("data:image/svg+xml,${encodeURIComponent(svg)}")}`);
-      }
-      return sheet;
-    })
-    .catch(() => {
-      iconSheetPromise = null;
-      return null;
-    }));
+function loadIconData() {
+  return (iconDataPromise ??= fetch(new URL("../vendor/lucide-icons.json", import.meta.url))
+    .then(res => (res.ok ? res.json() : null))
+    .catch(() => null)
+    .then(full => full || (legacyAppCatalog?.libs?.lucide ? dependency("lucide").catch(() => ({})) : {}))
+    .then(map => (iconDataMap = map || {})));
+}
+
+function ensureIconRule(rawName) {
+  if (!rawName || !iconDataMap || !iconSheet) return;
+  const key = String(rawName).trim();
+  if (!key || injectedIcons.has(key) || !/^[a-z0-9-]+$/i.test(key)) return;
+  const norm = key.toLowerCase();
+  const resolved = Object.hasOwn(iconDataMap, norm) ? norm : ICON_ALIASES[norm];
+  const entry = resolved ? iconDataMap[resolved] : null;
+  if (!entry) return;
+  const svg = entry.trimStart().startsWith("<svg") || entry.trimStart().startsWith("<!--")
+    ? entry
+    : `${ICON_SVG_HEAD}${entry}</svg>`;
+  iconSheet.insertRule(`.dil-icon[data-name="${key}"]{--icon:url("data:image/svg+xml,${encodeURIComponent(svg)}")}`);
+  injectedIcons.add(key);
+}
+
+async function loadIconSheet() {
+  await loadIconData();
+  if (!iconSheet) iconSheet = new CSSStyleSheet();
+  return iconSheet;
 }
 
 // ---- Safe Design Token Helpers ----
@@ -63,18 +106,45 @@ const COLOR_TOKEN_MAP = {
   muted: "var(--dil-muted)",
   neutral: "var(--dil-neutral-ink)",
   info: "var(--dil-info-ink)",
+  blue: "var(--dil-info-ink)",
   success: "var(--dil-success-ink)",
+  green: "var(--dil-success-ink)",
   warning: "var(--dil-warning-ink)",
+  amber: "var(--dil-warning-ink)",
   danger: "var(--dil-danger-ink)",
+  rose: "var(--dil-danger-ink)",
+  purple: "var(--dil-purple-ink)",
+  teal: "var(--dil-teal-ink)",
 };
 const BG_TOKEN_MAP = {
   surface: "var(--dil-surface)",
   "surface-secondary": "var(--dil-surface-secondary)",
   subtle: "var(--dil-surface-subtle)",
+  neutral: "var(--dil-neutral-soft)",
   info: "var(--dil-info-soft)",
+  blue: "var(--dil-info-soft)",
   success: "var(--dil-success-soft)",
+  green: "var(--dil-success-soft)",
   warning: "var(--dil-warning-soft)",
+  amber: "var(--dil-warning-soft)",
   danger: "var(--dil-danger-soft)",
+  rose: "var(--dil-danger-soft)",
+  purple: "var(--dil-purple-soft)",
+  teal: "var(--dil-teal-soft)",
+};
+const TONE_ALIASES = {
+  neutral: "neutral",
+  subtle: "neutral",
+  info: "info",
+  blue: "info",
+  success: "success",
+  green: "success",
+  warning: "warning",
+  amber: "warning",
+  danger: "danger",
+  rose: "danger",
+  purple: "purple",
+  teal: "teal",
 };
 const SAFE_COLOR_RE = /^(?:transparent|currentColor|#[\da-f]{3,4}|#[\da-f]{6}(?:[\da-f]{2})?|rgba?\([\d.,%\s]+\)|hsla?\([\d.,%\s]+\))$/i;
 const SAFE_LEN_RE = /^\d+(?:\.\d+)?(?:px|%|rem|em)$/;
@@ -86,10 +156,32 @@ function safeColor(value, tokenMap = COLOR_TOKEN_MAP) {
   return SAFE_COLOR_RE.test(v) ? v : "";
 }
 
-function spacePx(val) {
+function safeRadius(val) {
+  if (val === true) return RADIUS_MAP.lg;
+  if (val === false) return "0px";
+  if (typeof val === "string") {
+    const v = val.trim();
+    if (Object.hasOwn(RADIUS_MAP, v)) return RADIUS_MAP[v];
+    const px = /^(\d+(?:\.\d+)?)px$/.exec(v);
+    if (px) return `${Math.min(48, Math.round(Number(px[1])))}px`;
+  }
   const n = Number(val);
-  if (!Number.isFinite(n) || n < 0 || n > 12) return "";
-  return `${Math.round(n * 4)}px`;
+  if (Number.isFinite(n) && n >= 0 && n <= 48) return `${Math.round(n)}px`;
+  return "";
+}
+
+const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
+function spacePx(val) {
+  if (typeof val === "string") {
+    if (Object.hasOwn(spacing, val)) return `${spacing[val]}px`;
+    const px = /^(\d+(?:\.\d+)?)px$/.exec(val.trim());
+    if (px) return `${Math.min(32, Math.round(Number(px[1])))}px`;
+  }
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0 || n > 36) return "";
+  // Small integers (0..6) follow the 4px spacing scale (e.g. padding={3} -> 12px);
+  // larger numbers (7..36) are treated as direct px values (e.g. padding={12} -> 12px).
+  return `${Math.min(32, Math.round(n <= 6 ? n * 4 : n))}px`;
 }
 
 function safeLength(val) {
@@ -127,7 +219,7 @@ let svgSequence = 0;
 // Presentation attributes survive cloning for measurement and zoom. Author attributes win.
 const svgDefaults = {
   fill: "currentColor",
-  "font-size": "17",
+  "font-size": "16",
   "stroke-width": "1.6",
   "stroke-linecap": "round",
   "stroke-linejoin": "round",
@@ -159,7 +251,15 @@ function observeFigure(viewport, svg, resize) {
         resize?.();
       }
       if (svg.__complete) {
-        fitNodeLabels(svg);
+        const issues = fitNodeLabels(svg) ?? [];
+        const summary = issues.join("；");
+        if (summary !== (svg.dataset.layoutWarning || "")) {
+          if (summary) svg.dataset.layoutWarning = summary;
+          else delete svg.dataset.layoutWarning;
+          svg.dispatchEvent(new CustomEvent("svg-layout-diagnostic", {
+            bubbles: true, composed: true, detail: { issues },
+          }));
+        }
         // Ignore our own temporary text measurements and generated line breaks.
         mutations.takeRecords();
       }
@@ -169,6 +269,7 @@ function observeFigure(viewport, svg, resize) {
     if (viewport.clientWidth !== width) schedule();
   });
   observer.observe(viewport);
+  document.fonts?.addEventListener("loadingdone", schedule);
   const mutations = new MutationObserver(records => {
     if (records.some(r => {
       // Keyframed geometry uses a stable viewBox. Re-fitting labels here would
@@ -183,6 +284,7 @@ function observeFigure(viewport, svg, resize) {
   svg.__fit = schedule;
   return () => {
     observer.disconnect();
+    document.fonts?.removeEventListener("loadingdone", schedule);
     mutations.disconnect();
     cancelAnimationFrame(frame);
   };
@@ -321,6 +423,67 @@ function balanceClippedRectLabels(svg) {
   }
 }
 
+// Promote faint borderless `--svg-*-fill` bars overlaid on neutral tracks (e.g. horizontal
+// progress/bar charts without overlaid labels) to their matching `--svg-*-stroke` solid tone.
+const OVERLAY_TRACK_FILLS = new Set([
+  "var(--surface-subtle)",
+  "var(--surface)",
+  "var(--surface-secondary)",
+  "var(--svg-neutral-fill)",
+]);
+
+function clarifyOverlayBars(svg) {
+  const rectList = [];
+  for (const r of svg.querySelectorAll("rect")) {
+    if (r.closest("defs,marker") || r.hasAttribute("transform")) continue;
+    if (r.dataset.dilBarTone === "1") {
+      r.style.removeProperty("fill");
+      delete r.dataset.dilBarTone;
+    }
+    const x = Number(r.getAttribute("x") ?? 0);
+    const y = Number(r.getAttribute("y") ?? 0);
+    const w = Number(r.getAttribute("width"));
+    const h = Number(r.getAttribute("height"));
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !(w > 0) || !(h > 0)) continue;
+    const fill = (r.getAttribute("fill") || r.closest("[fill]")?.getAttribute("fill") || "").trim();
+    const strokeAttr = (r.getAttribute("stroke") || r.closest("[stroke]")?.getAttribute("stroke") || "").trim();
+    const hasStroke = Boolean(strokeAttr && strokeAttr !== "none" && strokeAttr !== "transparent");
+    rectList.push({ el: r, x, y, w, h, fill, hasStroke });
+  }
+  if (rectList.length < 2) return;
+
+  const textPoints = [];
+  for (const t of svg.querySelectorAll("text")) {
+    if (t.closest("defs,marker")) continue;
+    const tx = Number(t.getAttribute("x"));
+    const ty = Number(t.getAttribute("y"));
+    if (Number.isFinite(tx) && Number.isFinite(ty)) textPoints.push([tx, ty]);
+  }
+
+  for (let i = 1; i < rectList.length; i++) {
+    const bar = rectList[i];
+    if (bar.hasStroke) continue;
+    const m = /^var\(--svg-(blue|teal|green|amber|orange|purple|rose|neutral)-fill\)$/.exec(bar.fill);
+    if (!m) continue;
+    // Never darken boxes that carry interior text labels.
+    const hasInteriorText = textPoints.some(([tx, ty]) =>
+      tx > bar.x + 2 && tx < bar.x + bar.w - 2 && ty > bar.y + 2 && ty < bar.y + bar.h - 2
+    );
+    if (hasInteriorText) continue;
+    const sitsOnTrack = rectList.slice(0, i).some(tr => {
+      if (!OVERLAY_TRACK_FILLS.has(tr.fill)) return false;
+      const horiz = Math.abs(bar.y - tr.y) <= 3 && Math.abs(bar.h - tr.h) <= 4 &&
+        bar.x >= tr.x - 1 && bar.x + bar.w <= tr.x + tr.w + 2 && bar.w <= tr.w;
+      const vert = Math.abs(bar.x - tr.x) <= 3 && Math.abs(bar.w - tr.w) <= 4 &&
+        bar.y >= tr.y - 1 && bar.y + bar.h <= tr.y + tr.h + 2 && bar.h <= tr.h;
+      return horiz || vert;
+    });
+    if (!sitsOnTrack) continue;
+    bar.el.style.fill = `var(--svg-${m[1]}-stroke)`;
+    bar.el.dataset.dilBarTone = "1";
+  }
+}
+
 function openSvgLightbox(wrapEl, svgEl) {
   const clone = svgEl.cloneNode(true);
   clone.style.maxWidth = "none";
@@ -358,8 +521,9 @@ export function createDomAdapter({ runtime, resize }) {
       const col = safeColor(props.border.color, COLOR_TOKEN_MAP) || "var(--dil-edge)";
       el.style.border = `${sz}px solid ${col}`;
     }
-    if (props.radius && Object.hasOwn(RADIUS_MAP, String(props.radius))) {
-      el.style.borderRadius = RADIUS_MAP[String(props.radius)];
+    if (props.radius !== undefined) {
+      const r = safeRadius(props.radius);
+      if (r) el.style.borderRadius = r;
     }
     if (props.padding !== undefined) {
       const p = spacePx(props.padding);
@@ -380,6 +544,9 @@ export function createDomAdapter({ runtime, resize }) {
     }
     if (props.justify && Object.hasOwn(JUSTIFY_MAP, props.justify)) {
       el.style.justifyContent = JUSTIFY_MAP[props.justify];
+      if (["between", "around", "evenly", "end"].includes(props.justify) && props.width === undefined) {
+        el.style.width = "100%";
+      }
     }
     const w = safeLength(props.width);
     if (w) el.style.width = w;
@@ -423,8 +590,9 @@ export function createDomAdapter({ runtime, resize }) {
 
     const aspectMap = { "16/9": "16 / 9", "4/3": "4 / 3", "3/2": "3 / 2", "1/1": "1 / 1", auto: "auto" };
     el.__frame.style.setProperty("--dil-aspect", aspectMap[props.aspect] || "4 / 3");
-    if (props.radius && Object.hasOwn(RADIUS_MAP, String(props.radius))) {
-      el.__frame.style.setProperty("--dil-img-radius", RADIUS_MAP[String(props.radius)]);
+    if (props.radius !== undefined) {
+      const r = safeRadius(props.radius);
+      if (r) el.__frame.style.setProperty("--dil-img-radius", r);
     }
     if (props.fit === "contain" || props.fit === "cover") {
       el.__frame.style.setProperty("--dil-img-fit", props.fit);
@@ -724,6 +892,7 @@ export function createDomAdapter({ runtime, resize }) {
     }
     wrap.__svg.prepend(wrap.__builtins);
     healMissingSvgMarkers(wrap.__svg, wrap.__prefix);
+    clarifyOverlayBars(wrap.__svg);
     balanceClippedRectLabels(wrap.__svg);
     if (wrap.__svg.__complete !== !vnode.implicitClose) {
       wrap.__svg.__complete = !vnode.implicitClose;
@@ -940,9 +1109,7 @@ export function createDomAdapter({ runtime, resize }) {
       case "card": {
         const el = document.createElement("section");
         el.className = "dil-card";
-        applyBoxStyles(el, { ...props, border: false });
-        patchChildren(el, vnode.children);
-        return el;
+        return update(el, vnode, patchChildren);
       }
       case "row":
       case "col": {
@@ -1032,6 +1199,10 @@ export function createDomAdapter({ runtime, resize }) {
         el.className = "dil-callout";
         const head = document.createElement("div");
         head.className = "dil-callout-title";
+        const icon = document.createElement("span");
+        icon.className = "dil-icon";
+        icon.setAttribute("aria-hidden", "true");
+        head.append(icon, document.createTextNode(""));
         const body = document.createElement("div");
         el.append(head, body);
         el.__head = head;
@@ -1102,6 +1273,33 @@ export function createDomAdapter({ runtime, resize }) {
         el.append(input, span);
         el.__input = input;
         el.__label = span;
+        return update(el, vnode, patchChildren);
+      }
+      case "switch": {
+        const el = document.createElement("label");
+        el.className = "dil-switch";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.setAttribute("role", "switch");
+        input.className = "dil-switch-input";
+        const track = document.createElement("span");
+        track.className = "dil-switch-track";
+        const thumb = document.createElement("span");
+        thumb.className = "dil-switch-thumb";
+        track.append(thumb);
+        const textWrap = document.createElement("span");
+        textWrap.className = "dil-switch-text";
+        const label = document.createElement("span");
+        label.className = "dil-switch-label";
+        const desc = document.createElement("span");
+        desc.className = "dil-switch-desc";
+        desc.hidden = true;
+        textWrap.append(label, desc);
+        el.append(input, track, textWrap);
+        el.__input = input;
+        el.__label = label;
+        el.__desc = desc;
+        el.__textWrap = textWrap;
         return update(el, vnode, patchChildren);
       }
       case "button": {
@@ -1222,7 +1420,7 @@ export function createDomAdapter({ runtime, resize }) {
 
   function withLocalControl(vnode) {
     const props = vnode.props;
-    const field = vnode.tag === "checkbox" ? "checked" : "value";
+    const field = vnode.tag === "checkbox" || vnode.tag === "switch" ? "checked" : "value";
     if (props[field] !== undefined) return vnode;
     const local = runtime.useWidgetState(vnode.scopeId, vnode.nodeId, undefined);
     return { ...vnode, props: { ...props, [field]: local.value, onChange(value) {
@@ -1251,7 +1449,7 @@ export function createDomAdapter({ runtime, resize }) {
       return el;
     }
 
-    if (["slider", "checkbox", "input", "select", "segmented-control"].includes(vnode.tag)) {
+    if (["slider", "checkbox", "switch", "input", "select", "segmented-control"].includes(vnode.tag)) {
       vnode = withLocalControl(vnode);
     }
     const props = vnode.props || {};
@@ -1260,10 +1458,17 @@ export function createDomAdapter({ runtime, resize }) {
         applyBoxStyles(el, props);
         patchChildren(el, vnode.children);
         return el;
-      case "card":
+      case "card": {
+        const tone = props.tone ? TONE_ALIASES[String(props.tone).trim()] : "";
+        if (tone) el.dataset.tone = tone;
+        else delete el.dataset.tone;
+        el.classList.toggle("is-borderless", props.border === false || props.variant === "flat" || props.variant === "soft");
+        el.classList.toggle("is-default", props.border == null && !tone && !props.background && !props.variant);
+        el.classList.toggle("is-soft", props.variant === "soft" && !tone);
         applyBoxStyles(el, { ...props, border: false });
         patchChildren(el, vnode.children);
         return el;
+      }
       case "row":
       case "col":
         applyBoxStyles(el, props);
@@ -1283,8 +1488,10 @@ export function createDomAdapter({ runtime, resize }) {
           el.style.setProperty("--dil-cols", String(cols));
           el.dataset.collapse = cols >= 3 ? "true" : "false";
         }
-        const g = spacePx(props.gap);
-        if (g) el.style.gap = g;
+        el.style.gap = spacePx(props.gap);
+        if (["start", "center", "end", "stretch", "baseline"].includes(props.align)) {
+          el.style.alignItems = props.align;
+        } else el.style.alignItems = "";
         patchChildren(el, vnode.children);
         return el;
       }
@@ -1299,8 +1506,7 @@ export function createDomAdapter({ runtime, resize }) {
       case "carousel": {
         const w = safeLength(props.itemWidth);
         if (w) el.__track.style.setProperty("--dil-carousel-item", w);
-        const g = spacePx(props.gap);
-        if (g) el.__track.style.gap = g;
+        el.__track.style.gap = spacePx(props.gap);
         patchChildren(el.__track, vnode.children);
         return el;
       }
@@ -1328,16 +1534,26 @@ export function createDomAdapter({ runtime, resize }) {
         return el;
       case "icon":
         el.dataset.name = props.name ? String(props.name) : "";
+        ensureIconRule(el.dataset.name);
         el.dataset.size = props.size ? String(props.size) : "sm";
         el.style.color = safeColor(props.color, COLOR_TOKEN_MAP) || "";
         return el;
-      case "callout":
+      case "callout": {
         el.dataset.color = props.color || "info";
-        el.__head.textContent = props.title ? String(props.title) : "";
-        el.__head.hidden = !el.__head.textContent;
+        const icon = el.__head.firstChild;
+        icon.dataset.name = String(props.icon || "").trim();
+        ensureIconRule(icon.dataset.name);
+        icon.hidden = !injectedIcons.has(icon.dataset.name);
+        el.__head.lastChild.data = String(props.title || "");
+        el.__head.hidden = !props.title && icon.hidden;
         patchChildren(el.__body, vnode.children);
         return el;
+      }
       case "metric":
+        if (props.color) el.dataset.color = TONE_ALIASES[String(props.color).trim()] || String(props.color);
+        else delete el.dataset.color;
+        if (props.variant) el.dataset.variant = String(props.variant);
+        else delete el.dataset.variant;
         el.__label.textContent = props.label ? String(props.label) : "";
         el.__value.textContent = props.value !== undefined ? String(props.value) : "—";
         el.__value.style.color = safeColor(props.color, COLOR_TOKEN_MAP) || "";
@@ -1370,6 +1586,27 @@ export function createDomAdapter({ runtime, resize }) {
         const children = vnode.children.length || props.label == null ? vnode.children :
           [{ vtype: "text", key: vnode.nodeId + "/label", text: String(props.label) }];
         patchChildren(el.__label, children);
+        return el;
+      }
+      case "switch": {
+        const checked = Boolean(props.checked);
+        el.__input.checked = checked;
+        el.__input.disabled = Boolean(props.disabled);
+        el.__input.setAttribute("aria-checked", String(checked));
+        el.classList.toggle("is-checked", checked);
+        el.classList.toggle("is-disabled", Boolean(props.disabled));
+        if (props.size) el.dataset.size = String(props.size);
+        else delete el.dataset.size;
+        if (props.color) el.dataset.color = TONE_ALIASES[String(props.color).trim()] || String(props.color);
+        else delete el.dataset.color;
+        el.__input.onchange = () => props.onChange?.(Boolean(el.__input.checked));
+        const children = vnode.children.length || props.label == null ? vnode.children :
+          [{ vtype: "text", key: vnode.nodeId + "/label", text: String(props.label) }];
+        patchChildren(el.__label, children);
+        const descText = props.description ? String(props.description) : "";
+        el.__desc.textContent = descText;
+        el.__desc.hidden = !descText;
+        el.__textWrap.hidden = !children.length && !descText;
         return el;
       }
       case "button": {
@@ -1514,7 +1751,7 @@ export function createDilBlock(resize = () => {}) {
   let destroyed = false;
 
   async function ensureStyles(source) {
-    const needIcons = source.includes("<icon");
+    const needIcons = source.includes("<icon") || (source.includes("<callout") && /\sicon\s*=/.test(source));
     if (sheetsReady && (!needIcons || iconsLoaded)) return;
     const base = await loadThemeSheet();
     const sheets = [base];
@@ -1576,11 +1813,14 @@ export function createDilBlock(resize = () => {}) {
       await ensureStyles(block.source);
       if (destroyed || latestBlock !== block) return;
       const ctrl = ensureController(block);
-      ctrl.update(block.source, {
+      const result = ctrl.update(block.source, {
         phase: block.phase,
         streaming: Boolean(block.streaming || block.phase === "drawing"),
       });
       if (!block.streaming && block.phase !== "drawing") {
+        for (const diag of result.diagnostics ?? []) {
+          if (diag.severity === "warning") console.warn("[DIL]", diag.code, diag.message, block.start, diag.start, diag.end);
+        }
         status.end();
       }
     } catch (err) {

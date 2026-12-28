@@ -8,7 +8,7 @@
 //   6. Reconcile (State lifecycle + Telemetry + 3-level diagnostic reporting)
 
 import { effect } from "../vendor/vue-reactivity.js";
-import { DEFAULT_DIL_TAGS, DEFAULT_SVG_TAGS } from "./catalog.js";
+import { DEFAULT_DIL_TAGS, DEFAULT_SVG_TAGS, SVG_SHORTHANDS } from "./catalog.js";
 import { compileBodyStatement, compileExpression, createEventInvoker, DilDiagnosticError, evaluateAst } from "./expr.js";
 import { parseDil } from "./parser.js";
 import { MAX_MOTION_BINDINGS, observeMotion } from "./animation.js";
@@ -16,6 +16,31 @@ import { MAX_MOTION_BINDINGS, observeMotion } from "./animation.js";
 const movable = new Set(("x y x1 x2 y1 y2 cx cy fx fy r rx ry width height d points transform opacity fill stroke stroke-width stroke-dashoffset fill-opacity stroke-opacity offset stop-color stop-opacity").split(" "));
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+const shapeTones = new Set(["neutral","blue","green","teal","amber","orange","purple","rose"]);
+const enabled = value => value === true || value === "true" || value === "";
+
+// Expand before connector normalization. The adapter still validates and
+// namespaces every attribute, and supplies inherited/default arrow paint.
+function expandSvgShorthands(tag, props) {
+  const {tone, arrow, center, muted} = props;
+  if (tone !== undefined && SVG_SHORTHANDS.tone.includes(tag) && shapeTones.has(tone)) {
+    props.fill ??= `var(--svg-${tone}-fill)`;
+    props.stroke ??= `var(--svg-${tone}-stroke)`;
+  }
+  if (enabled(arrow) && SVG_SHORTHANDS.arrow.includes(tag) && props.markerEnd == null) {
+    props["marker-end"] ??= "url(#dil-arrow)";
+  }
+  if (enabled(center) && SVG_SHORTHANDS.center.includes(tag)) {
+    if (props.textAnchor == null) props["text-anchor"] ??= "middle";
+    if (props.dominantBaseline == null) props["dominant-baseline"] ??= "central";
+  }
+  if (enabled(muted) && SVG_SHORTHANDS.muted.includes(tag)) props.fill ??= "var(--muted)";
+  delete props.tone;
+  delete props.arrow;
+  delete props.center;
+  delete props.muted;
+}
 
 // A diagram can bind its annotations without binding its geometry. Report
 // only the unambiguous case; never infer coordinates from variable names.
@@ -75,6 +100,75 @@ function separateLinks(node) {
     const key = i ? node.key + "/link:" + i : node.key;
     return { ...node, key, nodeId: key, props: { ...p, d: d.trim() } };
   });
+}
+
+// Only infer a shared bus for static, matching arrows between sibling boxes.
+// Preserve each tip's clearance and marker, including locally defined markers.
+const pair = "(" + coord + ")" + sep + "(" + coord + ")";
+const branchPath = new RegExp("^M\\s*" + pair + "\\s*(?:H\\s*(" + coord +
+  ")|L\\s*" + pair + "|C\\s*" + pair + sep + pair + sep + pair + ")$");
+
+function routeBranches({props, children}, budget) {
+  if (budget <= 0 || props["marker-start"] || props.markerStart || props["marker-mid"] || props.markerMid ||
+      props["marker-end"] || props.markerEnd) return 0;
+  let added = 0;
+  for (const child of children) {
+    if (child.tag === "g") added += routeBranches(child, budget - added);
+  }
+  const boxes = [], paths = [], labels = [];
+  for (const node of children) {
+    const p = node.props;
+    if (!node.tag || node.tag === "defs" || node.tag === "title" || node.tag === "desc") continue;
+    if (p.transform || p.transition) return added;
+    if (node.tag === "rect") {
+      const x = +(p.x ?? 0), y = +(p.y ?? 0), w = +p.width, h = +p.height;
+      if (![x,y,w,h].every(Number.isFinite) || w <= 0 || h <= 0) return added;
+      boxes.push({x, right:x+w, y, bottom:y+h, cy:y+h/2, h});
+    } else if (node.tag === "text") labels.push(p);
+    else if (node.tag === "path") paths.push(node);
+    else return added;
+  }
+  if (boxes.length < 3 || paths.length < 2 || paths.length * boxes.length > 65536) return added;
+  const groups = new Map();
+  for (const node of paths) {
+    const p = node.props;
+    if (node.children.length || typeof p.d !== "string" || p.d.length > 512 ||
+        !/^url\(#[^)]+\)$/.test(p["marker-end"] ?? p.markerEnd) || !p.stroke || p.fill !== "none" ||
+        Object.keys(p).some(k => !["d","stroke","stroke-width","strokeWidth","fill","marker-end","markerEnd"].includes(k))) continue;
+    const m = branchPath.exec(p.d.trim());
+    if (!m) continue;
+    const coords = m.slice(1).filter(v => v !== undefined).map(Number);
+    if (!coords.every(Number.isFinite)) continue;
+    const [x,y,a,b,c,d] = coords;
+    const [end,tip] = coords.length === 3 ? [a,y] : coords.slice(-2);
+    // Only straighten cubics with horizontal tangents and no backtracking.
+    if (end-x < 24 || (coords.length === 8 && !(x <= a && a <= c && c <= end && b === y && d === tip))) continue;
+    const from = boxes.filter(r => Math.abs(r.right-x) <= 1 && Math.abs(r.cy-y) < r.h/2);
+    const to = boxes.filter(r => r.x >= end && r.x-end <= 12 && Math.abs(r.cy-tip) <= r.h/4);
+    if (from.length !== 1 || to.length !== 1) continue;
+    if (!groups.has(from[0])) groups.set(from[0], []);
+    groups.get(from[0]).push({node, target:to[0], end});
+  }
+  for (const [source, edges] of groups) {
+    if (added >= budget || edges.length < 2) continue;
+    edges.sort((a,b) => a.target.y - b.target.y);
+    const {node, target} = edges[0], p = node.props;
+    const mid = (source.right + target.x)/2;
+    if (edges.some(({node:n,target:t,end}, i) => t.x !== target.x || end-mid < 10 ||
+        (i && edges[i-1].target.bottom >= t.y) ||
+        ["stroke","stroke-width","strokeWidth","marker-end","markerEnd"].some(k => n.props[k] !== p[k]))) continue;
+    const top = Math.min(source.cy, target.cy), bottom = Math.max(source.cy, edges.at(-1).target.cy);
+    if (boxes.some(r => r.right > source.right && r.x < target.x && r.bottom >= top && r.y <= bottom) ||
+        labels.some(t => +t.x > source.right && +t.x < target.x)) continue;
+    const key = node.key + "/trunk";
+    const trunk = {...p, d:`M${source.right} ${source.cy} H${mid} M${mid} ${top} V${bottom}`};
+    delete trunk["marker-end"];
+    delete trunk.markerEnd;
+    children.splice(children.indexOf(node), 0, {...node, key, nodeId:key, props:trunk});
+    for (const edge of edges) edge.node.props.d = `M${mid} ${edge.target.cy} H${edge.end}`;
+    added++;
+  }
+  return added;
 }
 
 // Evaluate an AST into a lightweight VNode tree with deterministic stable nodeIds.
@@ -296,6 +390,7 @@ export function evaluateAstToVNodes(astChildren, runtime, {
           }
         }
 
+        if (node.isSvg) expandSvgShorthands(node.tag, props);
         const ord = (tagOrdinals.get(node.tag) || 0) + 1;
         tagOrdinals.set(node.tag, ord);
         const nodeId = props.key != null
@@ -312,11 +407,12 @@ export function evaluateAstToVNodes(astChildren, runtime, {
         const childPrefix = node.isSvg ? `${nodeId}/svg:${node.tag}` : nodeId;
         const children = evalNodes(node.children, childScopeId, extras, childPrefix, depth + 1);
 
-        if (["tabs", "accordion-item", "slider", "checkbox", "input", "select", "segmented-control"].includes(node.tag)) {
+        if (["tabs", "accordion-item", "slider", "checkbox", "switch", "input", "select", "segmented-control"].includes(node.tag)) {
           activeWidgetKeys.add(nodeId);
         }
 
-        if (node.tag === "svg") drawings.push({ props, children });
+        const fixed = node.tag === "svg" && !node.implicitClose && fixedDrawing(node);
+        if (node.tag === "svg") drawings.push({ props, children, fixed });
         out.push({
           vtype: "element",
           tag: node.tag,
@@ -326,7 +422,7 @@ export function evaluateAstToVNodes(astChildren, runtime, {
           isSvg: Boolean(node.isSvg),
           motion,
           transitions: node.isSvg && props.transition ? bindings : null,
-          fixedDrawing: node.tag === "svg" && !node.implicitClose && fixedDrawing(node),
+          fixedDrawing: fixed,
           props,
           children,
           implicitClose: Boolean(node.implicitClose),
@@ -357,7 +453,10 @@ export function evaluateAstToVNodes(astChildren, runtime, {
     }
   }
   // Custom markers can shadow a built-in id. Keep their original SVG semantics.
-  for (const drawing of drawings) if (!hasMarkers(drawing.children)) normalize(drawing);
+  for (const drawing of drawings) {
+    if (!hasMarkers(drawing.children)) normalize(drawing);
+    if (drawing.fixed) producedNodes += routeBranches(drawing, limits.maxNodes - producedNodes);
+  }
   return { vnodes, producedNodes, activeWidgetKeys, bindings };
 }
 
@@ -653,7 +752,7 @@ export function createTransactionalDilController({
 function hasInteractiveVNode(vnodes) {
   for (const v of vnodes) {
     if (v.vtype === "element") {
-      if (["slider", "segmented-control", "checkbox", "button", "input", "select", "tabs", "accordion"].includes(v.tag)) {
+      if (["slider", "segmented-control", "checkbox", "switch", "button", "input", "select", "tabs", "accordion"].includes(v.tag)) {
         return true;
       }
       if (v.children?.length && hasInteractiveVNode(v.children)) return true;
