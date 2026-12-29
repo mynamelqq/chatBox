@@ -5,13 +5,14 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT / "dist" / "chatBox-release.zip"
+OUTPUT = ROOT / "dist" / "chatPrism-release.zip"
 FILES = (
     "README.md",
     "docs/architecture.md",
     "docs/svg-rendering.md",
     "docs/gc-references.svg",
     "web/chatprism.svg",
+    "web/favicon.svg",
     "docs/chat/composition.svg",
     "docs/chat/render-flow-mobile.svg",
     "docs/chat/render-flow.svg",
@@ -138,7 +139,7 @@ def main() -> None:
             path = ROOT / name
             if not path.is_file():
                 raise FileNotFoundError(path)
-            archive.write(path, arcname=f"chatBox/{name}")
+            archive.write(path, arcname=f"chatPrism/{name}")
 
     with ZipFile(OUTPUT) as archive:
         bad_member = archive.testzip()

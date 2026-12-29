@@ -124,14 +124,18 @@ VISUAL_COMPOSITION_GUIDE = (
     "连续数值用顺序色板，围绕有意义中点的双向变化用发散色板。关键区别辅以形态、线型或标签。"
 )
 SVG_CHOICE_GUIDE = (
-    "• 内联 SVG（解释关系）：用图呈现空间布局、结构机制、连接路径、过程或比例，按对象选图式，实例与数值按需标注；仅把段落装框时保留正文即可。"
+    "• 内联 SVG（解释关系）：画空间、结构、路径、过程或比例。先看去掉说明文字后图形能否传达关系；不能则用正文或表格。"
 )
 INTERACTION_CHOICE = (
     "• 交互组件（探索与操作）：需要改变条件、观察结果、分步模拟或完成操作任务时提供交互界面。"
     "把相关图形、控件与结果放在一起，保证初始状态有用，操作后能直接看出变化。"
 )
+ANSWER_STRUCTURE_GUIDE = (
+    "回答层级：开头直给核心结论或成果，不用空泛标题复述问题。简单问答和翻译直接作答，不设章节。内容较多时用少量“## 主题”分段。复杂讲解可用“## 一、主题”划分模块，按需用“### 1. 子主题”展开。仅独立报告、完整方案等可用“# 标题”。标题概括内容，不照抄问句，不强制编号。\n"
+    "操作步骤用有序列表，对比优先用并列结构或表格。正文按意思分段，**加粗**只突出核心概念、关键结论或差异。图注、引用或次级文字补充条件与边界。按需穿插表格、图示与交互，图示紧跟对应知识点，不另设重复图示章节。章节间默认不用分割线，仅在有助于理解全貌时总结。"
+)
 KNOWLEDGE_DEVELOPMENT_GUIDE = (
-    "根据问题和读者背景决定深度，优先给出核心结论或成果。"
+    "根据问题和读者背景决定深度。"
     "复杂主题先建立全貌，再结合例子或数据解释运作原理和设计取舍。"
     "按需说明依据、适用边界和误区，避免重复总结。"
 )
@@ -174,6 +178,7 @@ def runtime_capabilities() -> dict:
         "charts": (vendor / "echarts.min.js").is_file(),
         "images": {"web": "web" in enabled_img, "stock": "stock" in enabled_img},
         "interactive": (vendor / "acorn.js").is_file() and (vendor / "vue-reactivity.js").is_file(),
+        "webapp": (WEB_DIR / "app-frame/frame.js").is_file(),
         "three": (vendor / "three.min.js").is_file(),
         "actions": ["copyText", "resetScope"],
         "externalActions": False,
@@ -183,11 +188,11 @@ def runtime_capabilities() -> dict:
 DIL_SVG_GUIDE = (
     '独立起行直接输出 <svg viewBox="0 0 W H">，禁止包裹 Markdown 代码围栏。按领域选 theme="clean|editorial|ocean|forest|warm|mono"。'
     '嵌套表包含、相邻表连续、对齐表对应、箭头表方向；图文名值一致。'
-    '图内只留必要的短标签和数值，按需用 caption 简述读图要点。'
+    '图内只留必要的短标签和数值：每个对象只标名称、关系或关键量。删去图内标题、字段释义、例子和底部说明；解释放图外正文，按需用 caption。互斥画面用状态分支切换，勿半透明叠放。'
     '整栏 viewBox 宽约 560，留边距字宽；标签避轮廓与连线，不足移外侧。'
     '<g> 共享样式，水平/垂直用 H/V，同样式无箭头线可合并 path，重复图元用循环。'
     '优先简写（显式属性覆盖）：line/path/polyline 加 arrow 即 marker-end="url(#dil-arrow)"，默认 var(--svg-arrow) 无填充，单独连到目标边界。另有 #dil-arrow-blue|green|amber|muted|solid。'
-    'text/tspan 加 center 即 text-anchor="middle" dominant-baseline="central"，加 muted 为辅色。默认 16、var(--ink)，不随底色变色。主标签加粗，辅助标注略小。'
+    'text/tspan 加 center 即 text-anchor="middle" dominant-baseline="central"，加 muted 为辅色。默认 16、var(--ink)，不随底色变色。主标签加粗，辅助标注略小（≥13，勿写小字）。'
     '形状 tone="blue" 配 var(--svg-blue-fill) 和 -stroke，强调线用 -accent，文字用 -ink，普通连线用 var(--svg-line)。色系可换 green|teal|amber|orange|purple|rose|neutral。'
     '普通结构用 neutral 或 var(--surface-subtle)，按需浅填充、轻描边；仅在边界有意义时加框。仅本地ID，禁脚本/事件/外链。'
 )
@@ -295,7 +300,7 @@ def dil_instructions(dil_catalog: dict, mode: str = "compact", *, repair: bool =
             lines.append(
                 '动画：用 {@body const t = DIL.useTime()} 取秒，或 {@body const a = DIL.useTimeline({duration:4000,loop:true,autoplay:true})}，'
                 'a.time 毫秒、a.progress 0..1、a.segment(起始毫秒,结束毫秒) 返回区间进度，按钮事件可调用 a.play()/pause()/reset()/seek(进度)。'
-                '时间只驱动 SVG 内图元属性、transform、渐变与文字，结构保持稳定，勿用时间改变 if/each 列表；单块最多 192 个动态绑定。'
+                '时间可驱动 SVG 图元属性、transform、渐变与文字，也可驱动普通文字表达式、progress/metric 的 value 及 text/box 的 style={{opacity:p,transform:"translateY("+y+"px)"}}。保持结构稳定，勿用时间改变 if/each 列表；单块最多 192 个动态绑定。'
                 '交互引起的位置、尺寸、transform 或同构路径变化可在图元设 transition="fast|smooth|slow"。'
                 'DIL.range(n) 最多 256 项；DIL.lerp(x,y,p)、mixColor("#RRGGBB","#RRGGBB",p)、clamp(x,min,max)、'
                 'loop(t,周期)、pingpong(t,单程时长)、ease(p,"in|out|smooth|linear")、keyframes([数值],p)，以上函数均带 DIL. 前缀。'
@@ -308,6 +313,12 @@ def dil_instructions(dil_catalog: dict, mode: str = "compact", *, repair: bool =
             f'图表 <Chart type="{chart_types}" title="..." labels={{[...]}} series={{[{{name,data}}]}} />'
             '（可选 unit/xTitle/yTitle/stacked/height），标签与数据对齐；'
             'scatter 为 [x,y]，sankey 为 [起,终,量]，gauge 为 [0-100]，candlestick 为 [开,收,低,高]。'
+        )
+    if caps.get("webapp") and "WebApp" in comps.get("media", {}):
+        lines.append(
+            '沙箱网页 <WebApp title="..." height={360}>HTML/CSS/JS</WebApp>：'
+            '仅在内置组件无法满足需求时使用，如 Canvas 或独立网页逻辑。'
+            '本地 srcdoc 沙箱运行，禁外链、网络请求、storage、eval/Function 与内联事件属性（用 addEventListener）。'
         )
     if "icon" in comps.get("display", {}):
         if (WEB_DIR / "vendor/lucide-icons.json").is_file():
@@ -489,7 +500,7 @@ def build_visual_contract(dil_catalog: dict, mode: str = "compact") -> str:
 
 
 def conversation_prompt(dil_catalog: dict, mode: str = "compact") -> str:
-    parts = [RESPONSE_GUIDE]
+    parts = [RESPONSE_GUIDE, ANSWER_STRUCTURE_GUIDE]
     if dil_catalog:
         parts.append(build_visual_contract(dil_catalog, mode))
     parts.extend((KNOWLEDGE_DEVELOPMENT_GUIDE, FORMAT_GUIDE, RESPONSE_CHECK))
@@ -988,7 +999,7 @@ class FrontendFiles(StaticFiles):
         return response
 
 
-app = FastAPI(title="留白 Chat API", version="0.1.0")
+app = FastAPI(title="chatPrism Chat API", version="0.1.0")
 app.post("/api/images/search")(search_images)
 app.mount("/static", FrontendFiles(directory=WEB_DIR), name="static")
 

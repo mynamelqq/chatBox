@@ -1,8 +1,8 @@
-# ChatPrism 渲染架构与 DIL 2.0
+# chatPrism 渲染架构与 DIL 2.0
 
 [返回项目首页](../README.md) · [运行项目](../README.md#如何部署) · [查看组件图鉴源码](../web/dil-showcase.html)
 
-ChatPrism 把一条助手回复作为状态共享的边界。服务端提供模型可用的组件说明，浏览器解析同一份回复源码并处理交互。下面沿一次请求追踪信息的流向。
+chatPrism 把一条助手回复作为状态共享的边界。服务端提供模型可用的组件说明，浏览器解析同一份回复源码并处理交互。下面沿一次请求追踪信息的流向。
 
 ```mermaid
 flowchart TD
@@ -39,7 +39,7 @@ DIL 将模型输出视为不可信输入。[表达式解释器](../web/dil/expr.
 
 这也是我从 [OpenAI 的 Intelligent UI 设计](https://openai.com/zh-Hans-CN/index/how-we-built-intelligent-ui/) 中借鉴的思路。原文介绍了 Markdown、JSX 和 JavaScript 的组合，以及服务端编译器、客户端运行时和跨平台原生渲染器如何协作。
 
-ChatPrism 采用了自己的领域特定语言（DSL）和浏览器实现。服务端告诉模型当前能用哪些组件，转发文本并预取资源。浏览器解析 DIL，用受限表达式计算状态，按需更新 DOM。
+chatPrism 采用了自己的领域特定语言（DSL）和浏览器实现。服务端告诉模型当前能用哪些组件，转发文本并预取资源。浏览器解析 DIL，用受限表达式计算状态，按需更新 DOM。
 
 ### 用几行源码连接输入和结果
 

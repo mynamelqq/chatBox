@@ -80,6 +80,14 @@ function scanBalancedBrace(source, start) {
 
 const TAG_NAME_RE = /^[A-Za-z][A-Za-z0-9-]*/;
 const ATTR_NAME_RE = /^[A-Za-z_:][A-Za-z0-9_.:-]*/;
+const RAW_DIL_TAGS = new Set(["WebApp"]);
+
+function findRawCloseTag(source, from, tag) {
+  const re = new RegExp(`</${tag}\\s*>`, "g");
+  re.lastIndex = from;
+  const match = re.exec(source);
+  return match ? { start: match.index, end: match.index + match[0].length } : null;
+}
 
 // Parse an opening JSX tag starting at `source[start] === "<"`.
 // Returns { status: "ok" | "incomplete" | "invalid", tag, attrs, selfClosing, end }.
@@ -634,6 +642,36 @@ export function parseDil(source, {
       }
       if (open.status === "ok") {
         flushText(i);
+        if (!frame.inSvg && RAW_DIL_TAGS.has(open.tag) && !open.selfClosing) {
+          const close = findRawCloseTag(source, open.end, open.tag);
+          const rawEnd = close ? close.start : source.length;
+          const rawText = source.slice(open.end, rawEnd);
+          const children = rawText ? [{ type: "text", value: rawText, raw: true, start: open.end, end: rawEnd }] : [];
+          const node = {
+            type: "element",
+            tag: open.tag,
+            attrs: open.attrs,
+            children,
+            selfClosing: false,
+            implicitClose: !close,
+            isSvg: false,
+            start: i,
+            end: close ? close.end : source.length,
+          };
+          pushNode(node);
+          if (!close && !streaming) {
+            diagnostics.push({
+              phase: "parse",
+              severity: "error",
+              code: "UNCLOSED_BLOCK",
+              message: `未闭合的 <${open.tag}>`,
+              start: i,
+              end: source.length,
+            });
+          }
+          i = close ? close.end : source.length;
+          continue;
+        }
         const isSvg = frame.inSvg || open.tag === "svg";
         const children = [];
         const node = {
@@ -819,6 +857,10 @@ export function consumeTopLevelDilConstruct(text, pos, streaming, allowedTags = 
       return streaming || allowedTags.has(tag) ? { status: "incomplete", end: text.length } : { status: "invalid" };
     }
     if (open.selfClosing) return { status: "ok", end: open.end };
+    if (RAW_DIL_TAGS.has(open.tag)) {
+      const close = findRawCloseTag(text, open.end, open.tag);
+      return close ? { status: "ok", end: close.end } : { status: "incomplete", end: text.length };
+    }
 
     // Track tag nesting until matching closing tag of root `open.tag`
     const stack = [{ tag: open.tag, inSvg: open.tag === "svg" }];
@@ -882,6 +924,12 @@ export function consumeTopLevelDilConstruct(text, pos, streaming, allowedTags = 
         const sub = parseOpeningTag(text, i, active);
         if (sub.status === "incomplete") return { status: "incomplete", end: text.length };
         if (sub.status === "ok") {
+          if (!top.inSvg && RAW_DIL_TAGS.has(sub.tag) && !sub.selfClosing) {
+            const close = findRawCloseTag(text, sub.end, sub.tag);
+            if (!close) return { status: "incomplete", end: text.length };
+            i = close.end;
+            continue;
+          }
           if (!sub.selfClosing) stack.push({ tag: sub.tag, inSvg: top.inSvg || sub.tag === "svg" });
           i = sub.end;
           continue;

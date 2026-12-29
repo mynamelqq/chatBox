@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="426" viewBox="0 0 840 426" role="img" aria-labelledby="title desc">
-  <title id="title">DIL · 同一组组件，五种界面</title>
-  <desc id="desc">布局与组件从左侧依次飞到右侧，滑块展开、曲线逐笔绘出，组装成手冲配方、屋顶光伏、二分查找、城际列车行程单与迭代看板。每组完成后模拟鼠标拖动或点击，展示数据与图形的联动。减少动态效果时显示完整的手冲配方。</desc>
+  <title id="title">DIL · 组件组合与交互 · 八种界面</title>
+  <desc id="desc">布局与组件从左侧依次飞到右侧，滑块展开、曲线逐笔绘出，组装成环湖一日游、手冲配方、消息通知、屋顶光伏、周末共读、二分查找、城际列车行程单与迭代看板。每组完成后模拟鼠标拖动或点击，展示数据与图形的联动。减少动态效果时显示完整的手冲配方。</desc>
   <style>
     text{font:16px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;fill:#1b293f}
     .bg{fill:#f4f6fa}.panel{fill:#fff;stroke:#dce1e9}.rule{stroke:#e2e7ed}
@@ -30,9 +30,9 @@
     /* The flight ends at the centre of the final element. The same blue
        rectangle then changes size while the live geometry appears underneath. */
     @media(prefers-reduced-motion:no-preference){
-      .scene{animation:scene 45s linear var(--phase) infinite both}
+      .scene{animation:scene 72s linear var(--phase) infinite both}
       .step,.shell,.stamp,.shadow,.reveal,.rail,.thumb,.draw,.pen,.wash,.finish,.track,.grow{
-        animation:land 45s linear calc(var(--phase) + var(--at) + var(--lag,0s)) infinite both
+        animation:land 72s linear calc(var(--phase) + var(--at) + var(--lag,0s)) infinite both
       }
       .sel.step{animation-name:pick}
       .flight{animation-name:fly}
@@ -50,51 +50,51 @@
       @supports (offset-path:path("M0 0L1 1")){
         .pen{animation-name:plot;offset-path:path("M8 239Q204 152.333 400 239")}
       }
-      @keyframes scene{0%,19%{opacity:1}20%,100%{opacity:0}}
-      @keyframes pick{0%{opacity:0} 0.2489%,20%{opacity:1}20.1%,100%{opacity:0}}
+      @keyframes scene{0%,11.875%{opacity:1}12.5%,100%{opacity:0}}
+      @keyframes pick{0%{opacity:0} 0.155562%,12.5%{opacity:1}12.5625%,100%{opacity:0}}
       @keyframes fly{
         0%{transform:translate(var(--x),var(--y)) scale(.85);opacity:0}
-        0.2333%{transform:translate(var(--x),var(--y));opacity:1;animation-timing-function:cubic-bezier(.42,0,.17,1)}
-        1.26%,2.3333%{transform:translate(0,0);opacity:1}
-        2.4111%,100%{opacity:0}
+        0.145813%{transform:translate(var(--x),var(--y));opacity:1;animation-timing-function:cubic-bezier(.42,0,.17,1)}
+        0.7875%,1.458312%{transform:translate(0,0);opacity:1}
+        1.506937%,100%{opacity:0}
       }
-      @keyframes trace{0%,1.4%,100%{opacity:0} 0.3889%,0.9333%{opacity:.42}}
-      @keyframes fade{0%,1.1044%{opacity:1}1.4933%,100%{opacity:0}}
+      @keyframes trace{0%,0.875%,100%{opacity:0} 0.243063%,0.583313%{opacity:.42}}
+      @keyframes fade{0%,0.69025%{opacity:1}0.933312%,100%{opacity:0}}
       @keyframes unfold{
-        0%,1.1589%{x:-43px;y:-48px;width:86px;height:94px;rx:14px;opacity:1;animation-timing-function:cubic-bezier(.36,0,.15,1)}
-        2.1156%{x:var(--left);y:var(--top);width:var(--w);height:var(--h);rx:var(--r);opacity:.1}
-        2.3333%,100%{x:var(--left);y:var(--top);width:var(--w);height:var(--h);rx:var(--r);opacity:0}
+        0%,0.724313%{x:-43px;y:-48px;width:86px;height:94px;rx:14px;opacity:1;animation-timing-function:cubic-bezier(.36,0,.15,1)}
+        1.32225%{x:var(--left);y:var(--top);width:var(--w);height:var(--h);rx:var(--r);opacity:.1}
+        1.458312%,100%{x:var(--left);y:var(--top);width:var(--w);height:var(--h);rx:var(--r);opacity:0}
       }
       @keyframes land{
-        0%,1.2444%{opacity:0;transform:scale(.38,.65);animation-timing-function:cubic-bezier(.26,.52,.18,1)}
-        2.1389%,20%{opacity:1;transform:scale(1)}
-        20.1%,100%{opacity:0;transform:scale(1)}
+        0%,0.77775%{opacity:0;transform:scale(.38,.65);animation-timing-function:cubic-bezier(.26,.52,.18,1)}
+        1.336812%,12.5%{opacity:1;transform:scale(1)}
+        12.5625%,100%{opacity:0;transform:scale(1)}
       }
-      @keyframes appear{0%,1.2911%{opacity:0}1.7656%,20%{opacity:1}20.1%,100%{opacity:0}}
+      @keyframes appear{0%,0.806937%{opacity:0}1.1035%,12.5%{opacity:1}12.5625%,100%{opacity:0}}
       @keyframes open{
-        0%,1.3222%{opacity:0;transform:translateX(var(--dx,0px)) scale(.45);animation-timing-function:cubic-bezier(.2,.65,.24,1)}
-        2.2944%,100%{opacity:1;transform:translateX(0) scale(1)}
+        0%,0.826375%{opacity:0;transform:translateX(var(--dx,0px)) scale(.45);animation-timing-function:cubic-bezier(.2,.65,.24,1)}
+        1.434%,100%{opacity:1;transform:translateX(0) scale(1)}
       }
       @keyframes stretch{
-        0%,1.1589%{transform:scaleX(.35);animation-timing-function:cubic-bezier(.36,0,.15,1)}
-        2.1156%,100%{transform:scaleX(1)}
+        0%,0.724313%{transform:scaleX(.35);animation-timing-function:cubic-bezier(.36,0,.15,1)}
+        1.32225%,100%{transform:scaleX(1)}
       }
       @keyframes slide{
-        0%,1.1589%{transform:translateX(var(--shift)) scale(.45);animation-timing-function:cubic-bezier(.36,0,.15,1)}
-        2.1156%,100%{transform:translateX(0) scale(1)}
+        0%,0.724313%{transform:translateX(var(--shift)) scale(.45);animation-timing-function:cubic-bezier(.36,0,.15,1)}
+        1.32225%,100%{transform:translateX(0) scale(1)}
       }
-      @keyframes ink{0%,1.4389%{stroke-dashoffset:1}3.2278%,100%{stroke-dashoffset:0}}
-      @keyframes plot{0%,1.4389%{offset-distance:0%;opacity:0}1.4467%{opacity:1;offset-distance:0%}3.2278%{opacity:1;offset-distance:100%}3.4222%,100%{opacity:0;offset-distance:100%}}
-      @keyframes area{0%,1.4389%{clip-path:inset(0 100% 0 0) fill-box;opacity:0}3.2278%,100%{clip-path:inset(0 0% 0 0) fill-box;opacity:.09}}
-      @keyframes finish{0%,2.7611%{opacity:0}3.2044%,100%{opacity:1}}
-      @keyframes grow{0%,1.7111%{transform:scaleX(0)}2.9556%,100%{transform:scaleX(1)}}
+      @keyframes ink{0%,0.899313%{stroke-dashoffset:1}2.017375%,100%{stroke-dashoffset:0}}
+      @keyframes plot{0%,0.899313%{offset-distance:0%;opacity:0}0.904188%{opacity:1;offset-distance:0%}2.017375%{opacity:1;offset-distance:100%}2.138875%,100%{opacity:0;offset-distance:100%}}
+      @keyframes area{0%,0.899313%{clip-path:inset(0 100% 0 0) fill-box;opacity:0}2.017375%,100%{clip-path:inset(0 0% 0 0) fill-box;opacity:.09}}
+      @keyframes finish{0%,1.725687%{opacity:0}2.00275%,100%{opacity:1}}
+      @keyframes grow{0%,1.069438%{transform:scaleX(0)}1.84725%,100%{transform:scaleX(1)}}
     }
     .pointer,.later,.sample{opacity:0}
     /* Nine seconds per scene. Drag between 6.30 and 7.38 s,
        release, then hold the result before the next assembly. */
     @media(prefers-reduced-motion:no-preference){
       .pointer,.press,.ring,.motion,.extend,.power,.before,.later,.sample,.meter{
-        animation:move 45s linear var(--phase) infinite both
+        animation:move 72s linear var(--phase) infinite both
       }
       .pointer{animation-name:pointer}
       .press{animation-name:press}
@@ -110,33 +110,49 @@
       .later{animation-name:show}
       .sample{animation-name:sample}
       .fare{animation-name:fare}
-      @keyframes fare{0%{opacity:1}1.2%,100%{opacity:0}}
-      @keyframes hide{0%{opacity:0}20%,100%{opacity:1}}
-      @keyframes show{0%{opacity:1}20%,100%{opacity:0}}
-      @keyframes sample{0%{opacity:1} .3%,100%{opacity:0}}
+      @keyframes fare{0%{opacity:1}0.75%,100%{opacity:0}}
+      @keyframes hide{0%{opacity:0}12.5%,100%{opacity:1}}
+      @keyframes show{0%{opacity:1}12.5%,100%{opacity:0}}
+      @keyframes sample{0%{opacity:1} 0.1875%,100%{opacity:0}}
       @keyframes pointer{
-        0%,12%{opacity:0;transform:translate(58px,46px)}
-        12.55%{opacity:1}
-        13.6%,14%{opacity:1;transform:translate(0,0)}
-        16.4%,16.85%{opacity:1;transform:translate(var(--tx),0)}
-        18%,100%{opacity:0;transform:translate(calc(var(--tx) + 21px),28px)}
+        0%,7.5%{opacity:0;transform:translate(58px,46px)}
+        7.84375%{opacity:1}
+        8.5%,8.75%{opacity:1;transform:translate(0,0)}
+        10.25%,10.53125%{opacity:1;transform:translate(var(--tx),0)}
+        11.25%,100%{opacity:0;transform:translate(calc(var(--tx) + 21px),28px)}
       }
       @keyframes ring{
-        0%,13.6%{opacity:0;transform:scale(.55)}
-        13.95%{opacity:1;transform:scale(1)}
-        14.9%,100%{opacity:0;transform:scale(1.85)}
+        0%,8.5%{opacity:0;transform:scale(.55)}
+        8.71875%{opacity:1;transform:scale(1)}
+        9.3125%,100%{opacity:0;transform:scale(1.85)}
       }
       @keyframes press{
-        0%,13.6%,16.8%,100%{transform:scale(1)}
-        14%,16.4%{transform:scale(.83)}
+        0%,8.5%,10.5%,100%{transform:scale(1)}
+        8.75%,10.25%{transform:scale(.83)}
       }
       @keyframes move{
-        0%,14%{transform:translate(0,0)}
-        16.4%,100%{transform:translate(var(--tx),var(--ty,0px))}
+        0%,8.75%{transform:translate(0,0)}
+        10.25%,100%{transform:translate(var(--tx),var(--ty,0px))}
       }
-      @keyframes extend{0%,14%{transform:scaleX(1)}16.4%,100%{transform:scaleX(var(--ratio))}}
-      @keyframes power{0%,14%{transform:scaleY(1)}16.4%,100%{transform:scaleY(1.8)}}
-      @keyframes meter{0%,16.4%{transform:scaleX(1)}17.45%,100%{transform:scaleX(2)}}
+      @keyframes extend{0%,8.75%{transform:scaleX(1)}10.25%,100%{transform:scaleX(var(--ratio))}}
+      @keyframes power{0%,8.75%{transform:scaleY(1)}10.25%,100%{transform:scaleY(1.8)}}
+      @keyframes meter{0%,10.25%{transform:scaleX(1)}10.90625%,100%{transform:scaleX(2)}}
+    }
+    .paper{fill:white}
+    @media(prefers-color-scheme:dark){
+      .paper{fill:#192438}
+      #journey rect.blue{fill:#3269ce}
+      #journey .soft + text{fill:#c1cee1!important}
+    }
+    .expand{clip-path:inset(0 0 100% 0) fill-box}
+    @media(prefers-reduced-motion:no-preference){
+      .pan,.knob,.expand,.lower{animation:pan 72s cubic-bezier(.23,.82,.24,1) var(--phase) infinite both}
+      .knob{animation-name:toggle}
+      .expand{animation-name:expand}.lower{animation-name:lower}
+      @keyframes lower{0%,8.75%{transform:translateY(0)}9.4%,100%{transform:translateY(34px)}}
+      @keyframes pan{0%,8.75%{transform:translateX(0)}9.65%,100%{transform:translateX(-268px)}}
+      @keyframes toggle{0%,8.75%{transform:translateX(0)}9.15%,100%{transform:translateX(25px)}}
+      @keyframes expand{0%,8.75%{clip-path:inset(0 0 100% 0) fill-box}9.4%,100%{clip-path:inset(0) fill-box}}
     }
   </style>
   <defs>
@@ -151,13 +167,15 @@
     <g id="button" class="glyph"><rect x="-16" y="-10" width="31" height="16" rx="6"/><path d="M3-2L6 12L9 7L15 6Z" fill="currentColor"/></g>
     <g id="done"><rect width="19" height="19" rx="5" fill="#13876e"/><path d="M5 9L8 13L15 6" fill="none" stroke="white" stroke-width="2"/></g>
     <g id="todo"><rect width="19" height="19" rx="5" stroke="#aab6c5" fill="none"/></g>
-  </defs>
-  <rect class="bg" width="840" height="426" rx="22"/>
-  <text class="title" x="24" y="40">布局与组件</text>
-  <circle cx="222" cy="34" r="4" fill="#427af3"/><text x="233" y="39" class="hint">已选组件</text>
-  <text class="title" x="365" y="40">界面组装</text>
-  <rect x="365" y="63" width="450" height="335" rx="16" fill="none" stroke="#a1b0c6" stroke-dasharray="5 7"/>
-  <g fill="#c3cedf"><rect x="688" y="31" width="20" height="6" rx="3"/><rect x="715" y="31" width="20" height="6" rx="3"/><rect x="742" y="31" width="20" height="6" rx="3"/><rect x="769" y="31" width="20" height="6" rx="3"/><rect x="796" y="31" width="20" height="6" rx="3"/></g>
+    <g id="steps" class="glyph"><path d="M-12 0H12"/><g fill="currentColor"><circle cx="-13" r="4"/><circle r="4"/><circle cx="13" r="4"/></g></g>
+    <g id="toggle" class="glyph"><rect x="-17" y="-10" width="34" height="20" rx="10"/><circle cx="7" r="5" fill="currentColor"/></g>
+    <g id="radio" class="glyph"><circle cx="-10" cy="-8" r="5"/><circle cx="-10" cy="-8" r="1.5" fill="currentColor"/><circle cx="-10" cy="8" r="5"/><path d="M1-8H15M1 8H15"/></g>
+    <g id="deck" class="glyph"><rect x="-11" y="-13" width="22" height="26" rx="3"/><path d="M-17-9V9M17-9V9"/></g>
+    <g id="tabs" class="glyph"><path d="M-17 1V-10H-3V1H17V12H-17ZM3-6H15"/></g>
+    <g id="fold" class="glyph"><path d="M-16-7H1M8-9L12-5L16-9M-16 7H1M8 5L12 9L16 5"/></g>
+    <clipPath id="vista"><rect width="256" height="145" rx="13"/></clipPath>
+    <clipPath id="railView"><path d="M0 0H408V145H262V190H0Z"/></clipPath>
+    <g id="basic">
   <g class="tile" text-anchor="middle" transform="translate(24 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text></g>
   <g class="tile" text-anchor="middle" transform="translate(120 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#grid" x="43" y="38"/><text x="43" y="82">网格</text></g>
   <g class="tile" text-anchor="middle" transform="translate(216 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text></g>
@@ -167,9 +185,128 @@
   <g class="tile" text-anchor="middle" transform="translate(24 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#check" x="43" y="38"/><text x="43" y="82">复选框</text></g>
   <g class="tile" text-anchor="middle" transform="translate(120 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#svg" x="43" y="38"/><text x="43" y="82">矢量图</text></g>
   <g class="tile" text-anchor="middle" transform="translate(216 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#button" x="43" y="38"/><text x="43" y="82">按钮</text></g>
+    </g>
+    <g id="extras">
+      <g class="tile" text-anchor="middle" transform="translate(24 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text></g>
+      <g class="tile" text-anchor="middle" transform="translate(120 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#steps" x="43" y="38"/><text x="43" y="82">步骤条</text></g>
+      <g class="tile" text-anchor="middle" transform="translate(216 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text></g>
+      <g class="tile" text-anchor="middle" transform="translate(24 178)"><rect class="base" width="86" height="105" rx="13"/><use href="#radio" x="43" y="38"/><text x="43" y="82">单选组</text></g>
+      <g class="tile" text-anchor="middle" transform="translate(120 178)"><rect class="base" width="86" height="105" rx="13"/><use href="#toggle" x="43" y="38"/><text x="43" y="82">开关</text></g>
+      <g class="tile" text-anchor="middle" transform="translate(216 178)"><rect class="base" width="86" height="105" rx="13"/><use href="#button" x="43" y="38"/><text x="43" y="82">按钮</text></g>
+      <g class="tile" text-anchor="middle" transform="translate(24 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#tabs" x="43" y="38"/><text x="43" y="82">标签页</text></g>
+      <g class="tile" text-anchor="middle" transform="translate(120 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#fold" x="43" y="38"/><text x="43" y="82">折叠面板</text></g>
+      <g class="tile" text-anchor="middle" transform="translate(216 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#deck" x="43" y="38"/><text x="43" y="82">轮播</text></g>
+    </g>
+  </defs>
+  <rect class="bg" width="840" height="426" rx="22"/>
+  <text class="title" x="24" y="40">布局与组件</text>
+  <circle cx="222" cy="34" r="4" fill="#427af3"/><text x="233" y="39" class="hint">已选组件</text>
+  <text class="title" x="365" y="40">界面组装</text>
+  <rect x="365" y="63" width="450" height="335" rx="16" fill="none" stroke="#a1b0c6" stroke-dasharray="5 7"/>
+  <g fill="#c3cedf"><rect x="663" y="31" width="13" height="6" rx="3"/><rect x="683" y="31" width="13" height="6" rx="3"/><rect x="703" y="31" width="13" height="6" rx="3"/><rect x="723" y="31" width="13" height="6" rx="3"/><rect x="743" y="31" width="13" height="6" rx="3"/><rect x="763" y="31" width="13" height="6" rx="3"/><rect x="783" y="31" width="13" height="6" rx="3"/><rect x="803" y="31" width="13" height="6" rx="3"/></g>
+  <!-- 环湖一日游 -->
+  <g id="journey" class="scene" style="--phase:-72s">
+    <rect x="663" y="31" width="13" height="6" rx="3" fill="#427af3"/>
+    <use href="#extras"/>
+    <g style="--at:0.00s">
+      <g class="tile" text-anchor="middle" transform="translate(216 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="panel" x="-22" y="-21" width="452" height="337" rx="17"/>
+        </g>
+      </g>
+      <g transform="translate(590 230.5)">
+        <path class="route step" d="M-331 -116.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-116.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-226px;--top:-168.5px;--w:452px;--h:337px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:0.88s">
+      <g class="tile" text-anchor="middle" transform="translate(24 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <text x="0" y="25" class="title">环湖一日游</text><rect x="314" y="1" width="94" height="30" rx="15" class="sky"/><text x="333" y="22" class="blue hint bold">周六出发</text>
+        </g>
+      </g>
+      <g transform="translate(590 100)">
+        <path class="route step" d="M-523 14L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:14px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-17px;--w:408px;--h:34px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#row" y="-15"/><text y="27" text-anchor="middle">横排</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:1.76s">
+      <g class="tile" text-anchor="middle" transform="translate(120 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#steps" x="43" y="38"/><text x="43" y="82">步骤条</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <g style="--when:6.30s"><g class="before"><rect x="14" y="64" width="362" height="3" rx="10" class="soft"/><rect x="14" y="64" width="1" height="3" rx="10" class="blue"/><g transform="translate(0 0)"><rect x="0" y="51" width="29" height="29" rx="15" class="blue"/><text x="10" y="71" style="fill:#fff">1</text><rect x="30" y="51" width="74" height="29" rx="0" class="paper"/><text x="36" y="71" class="bold blue">松林步道</text></g><g transform="translate(152 0)"><rect x="0" y="51" width="29" height="29" rx="15" class="soft"/><text x="10" y="71" style="fill:#8192af">2</text><rect x="30" y="51" width="74" height="29" rx="0" class="paper"/><text x="36" y="71" class="sub">湖畔码头</text></g><g transform="translate(304 0)"><rect x="0" y="51" width="29" height="29" rx="15" class="soft"/><text x="10" y="71" style="fill:#8192af">3</text><rect x="30" y="51" width="74" height="29" rx="0" class="paper"/><text x="36" y="71" class="sub">山顶日落</text></g></g><g class="later"><rect x="14" y="64" width="362" height="3" rx="10" class="soft"/><rect x="14" y="64" width="180" height="3" rx="10" class="blue"/><g transform="translate(0 0)"><rect x="0" y="51" width="29" height="29" rx="15" class="blue"/><text x="10" y="71" style="fill:#fff">1</text><rect x="30" y="51" width="74" height="29" rx="0" class="paper"/><text x="36" y="71" class="sub">松林步道</text></g><g transform="translate(152 0)"><rect x="0" y="51" width="29" height="29" rx="15" class="blue"/><text x="10" y="71" style="fill:#fff">2</text><rect x="30" y="51" width="74" height="29" rx="0" class="paper"/><text x="36" y="71" class="bold blue">湖畔码头</text></g><g transform="translate(304 0)"><rect x="0" y="51" width="29" height="29" rx="15" class="soft"/><text x="10" y="71" style="fill:#8192af">3</text><rect x="30" y="51" width="74" height="29" rx="0" class="paper"/><text x="36" y="71" class="sub">山顶日落</text></g></g></g>
+        </g>
+      </g>
+      <g transform="translate(590 148.5)">
+        <path class="route step" d="M-427 -34.5L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:-34.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-14.5px;--w:408px;--h:29px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#steps" y="-15"/><text y="27" text-anchor="middle">步骤条</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:2.64s">
+      <g class="tile" text-anchor="middle" transform="translate(216 294)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#deck" x="43" y="38"/><text x="43" y="82">轮播</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <g transform="translate(0 99)" clip-path="url(#railView)"><g class="pan"><g transform="translate(0 0)"><g clip-path="url(#vista)">
+<rect width="256" height="145" fill="#c9e8d9"/><circle cx="177" cy="42" r="24" fill="#fff5cc"/>
+<path fill="#7fbeaa" d="M0 13L97 78L154 54L256 94V145H0Z"/><path fill="#3f9984" d="M0 108Q150 89 256 31V145H0Z"/><path fill="#f6e0b4" d="M75 145Q217 97 145 96Q109 91 180 81Q131 90 152 91Q245 96 152 145Z"/><path fill="#165955" transform="translate(0 145) scale(1)" d="M-32 0L-14-34H-24L-8-64H-15L0-102L15-64H8L24-34H14L32 0Z"/><path fill="#165955" transform="translate(34 145) scale(1.25)" d="M-32 0L-14-34H-24L-8-64H-15L0-102L15-64H8L24-34H14L32 0Z"/><path fill="#165955" transform="translate(65 145) scale(0.74)" d="M-32 0L-14-34H-24L-8-64H-15L0-102L15-64H8L24-34H14L32 0Z"/><path fill="#165955" transform="translate(217 145) scale(0.64)" d="M-32 0L-14-34H-24L-8-64H-15L0-102L15-64H8L24-34H14L32 0Z"/><path fill="#165955" transform="translate(249 145) scale(0.92)" d="M-32 0L-14-34H-24L-8-64H-15L0-102L15-64H8L24-34H14L32 0Z"/></g><text x="3" y="172" class="bold blue">09:00</text><text x="74" y="172" class="bold">松林步道</text></g>
+<g transform="translate(268 0)"><g clip-path="url(#vista)">
+<rect width="256" height="145" fill="#c6e4ff"/><circle cx="65" cy="42" r="24" fill="#fffdf1"/>
+<path fill="#74aacc" d="M0 57L55 78L166 24L256 74V145H0Z"/><path fill="#37648d" d="M123 88L256 48V94Z"/><path fill="#328eb4" d="M0 85H256V145H0Z"/><path stroke="#a4e3ec" stroke-width="3" d="M42 97H82M17 109H65M59 124H98M191 101H224"/><path fill="white" d="M149 54V108H119ZM154 68L173 108H154Z"/><path fill="#183963" d="M113 112H180L170 121H122Z"/></g><text x="3" y="172" class="bold blue">13:30</text><text x="74" y="172" class="bold">湖畔码头</text></g>
+<g transform="translate(536 0)"><g clip-path="url(#vista)">
+<rect width="256" height="145" fill="#ffd8ac"/><circle cx="152" cy="42" r="24" fill="#ff8663"/>
+<path fill="#d78369" d="M0 68L96 29L196 91L256 46V145H0Z"/><path fill="#985971" d="M0 111L110 74L167 100L256 58V145H0Z"/><path fill="#433855" d="M0 82L154 129L256 96V145H0Z"/></g><text x="3" y="172" class="bold blue">17:45</text><text x="74" y="172" class="bold">山顶日落</text></g></g></g>
+        </g>
+      </g>
+      <g transform="translate(590 272)">
+        <path class="route step" d="M-331 74L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:74px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-90px;--w:408px;--h:180px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#deck" y="-15"/><text y="27" text-anchor="middle">轮播</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:3.52s">
+      <g class="tile" text-anchor="middle" transform="translate(216 178)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#button" x="43" y="38"/><text x="43" y="82">按钮</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect x="265" y="248" width="143" height="47" rx="0" class="paper"/><g style="--when:6.30s"><g class="before"><text x="286" y="279" class="sub bold">01 / 03</text></g><g class="later"><text x="286" y="279" class="sub bold">02 / 03</text></g></g><rect x="362" y="253" width="42" height="42" rx="21" class="blue"/><path stroke="white" fill="none" stroke-width="2.5" d="M379 267L386 274L379 281"/>
+        </g>
+      </g>
+      <g transform="translate(726 357)">
+        <path class="route step" d="M-467 -127L0 0"/>
+        <g class="flight step" style="--x:-467px;--y:-127px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-68px;--top:-20px;--w:136px;--h:40px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#button" y="-15"/><text y="27" text-anchor="middle">按钮</text></g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(769 356)" style="--tx:0px">
+      <g class="pointer">
+        <circle class="ring" r="13" fill="#589aff" fill-opacity=".22" stroke="#3779ed" stroke-width="1.5"/>
+        <path class="press" d="M0 0L2 24L8 18L13 28L18 25L13 16L22 16Z" fill="#15233b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
   <!-- 手冲配方 -->
-  <g class="scene first" style="--phase:-45s">
-    <rect x="688" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+  <g class="scene first" style="--phase:-63s">
+    <rect x="683" y="31" width="13" height="6" rx="3" fill="#427af3"/>
+    <use href="#basic"/>
     <g style="--at:0.00s">
       <g class="tile" transform="translate(216 62)" text-anchor="middle">
         <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
@@ -353,9 +490,101 @@
       </g>
     </g>
   </g>
+  <!-- 消息通知 -->
+  <g class="scene" style="--phase:-54s">
+    <rect x="703" y="31" width="13" height="6" rx="3" fill="#427af3"/>
+    <use href="#extras"/>
+    <g style="--at:0.00s">
+      <g class="tile" text-anchor="middle" transform="translate(216 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="panel" x="-22" y="-21" width="452" height="337" rx="17"/>
+        </g>
+      </g>
+      <g transform="translate(590 230.5)">
+        <path class="route step" d="M-331 -116.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-116.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-226px;--top:-168.5px;--w:452px;--h:337px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:0.88s">
+      <g class="tile" text-anchor="middle" transform="translate(24 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <text x="0" y="25" class="title">消息通知</text><rect x="314" y="1" width="94" height="30" rx="15" class="sky"/><text x="333" y="22" class="blue hint bold">工作空间</text>
+        </g>
+      </g>
+      <g transform="translate(590 100)">
+        <path class="route step" d="M-523 14L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:14px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-17px;--w:408px;--h:34px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#row" y="-15"/><text y="27" text-anchor="middle">横排</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:1.76s">
+      <g class="tile" text-anchor="middle" transform="translate(24 178)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#radio" x="43" y="38"/><text x="43" y="82">单选组</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <text x="0" y="67" class="bold">接收范围</text><g transform="translate(0 84)"><rect x="0" y="0" width="128" height="47" rx="10" class="soft"/><circle cx="21" cy="24" r="8" fill="none" stroke="#94a3ba" stroke-width="2"/><text x="40" y="29" class="">全部消息</text></g><g transform="translate(140 84)"><rect x="0" y="0" width="128" height="47" rx="10" class="sky"/><circle cx="21" cy="24" r="8" fill="none" stroke="#427af3" stroke-width="2"/><circle cx="21" cy="24" r="4.5" fill="#427af3"/><text x="40" y="29" class="blue bold">提到我</text></g><g transform="translate(280 84)"><rect x="0" y="0" width="128" height="47" rx="10" class="soft"/><circle cx="21" cy="24" r="8" fill="none" stroke="#94a3ba" stroke-width="2"/><text x="40" y="29" class="">仅私信</text></g>
+        </g>
+      </g>
+      <g transform="translate(590 179.5)">
+        <path class="route step" d="M-523 50.5L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:50.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-44.5px;--w:408px;--h:89px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#radio" y="-15"/><text y="27" text-anchor="middle">单选组</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:2.64s">
+      <g class="tile" text-anchor="middle" transform="translate(120 178)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#toggle" x="43" y="38"/><text x="43" y="82">开关</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <path class="rule" d="M0 155H408"/><text x="0" y="188" class="bold">邮件摘要</text><text x="0" y="215" class="hint">每天上午 9 点汇总未读消息</text><g style="--when:6.30s"><g class="before"><rect x="351" y="178" width="57" height="32" rx="16" fill="#9daec3"/></g><g class="later"><rect x="351" y="178" width="57" height="32" rx="16" fill="#0d997c"/></g></g><g class="knob"><circle cx="367" cy="194" r="12" fill="white"/></g>
+        </g>
+      </g>
+      <g transform="translate(590 276.5)">
+        <path class="route step" d="M-427 -46.5L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:-46.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-31.5px;--w:408px;--h:63px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#toggle" y="-15"/><text y="27" text-anchor="middle">开关</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:3.52s">
+      <g class="tile" text-anchor="middle" transform="translate(216 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <g style="--when:6.30s"><g class="before"><rect x="0" y="242" width="408" height="53" rx="10" class="soft"/><text x="49" y="275" class="sub">仅推送提到我的消息</text></g><g class="later"><rect x="0" y="242" width="408" height="53" rx="10" class="teal"/><text x="49" y="275" class="mint bold">提到我时推送 · 明早 9:00 发送摘要</text></g></g><path fill="none" stroke="#7293af" stroke-width="2" d="M16 261H37V277H16ZM16 262L26 270L37 262"/>
+        </g>
+      </g>
+      <g transform="translate(590 351.5)">
+        <path class="route step" d="M-331 -237.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-237.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-26.5px;--w:408px;--h:53px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(767 281)" style="--tx:0px">
+      <g class="pointer">
+        <circle class="ring" r="13" fill="#589aff" fill-opacity=".22" stroke="#3779ed" stroke-width="1.5"/>
+        <path class="press" d="M0 0L2 24L8 18L13 28L18 25L13 16L22 16Z" fill="#15233b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
   <!-- 屋顶光伏 -->
-  <g class="scene" style="--phase:-36s">
-    <rect x="715" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+  <g class="scene" style="--phase:-45s">
+    <rect x="723" y="31" width="13" height="6" rx="3" fill="#427af3"/>
+    <use href="#basic"/>
     <g style="--at:0.00s">
       <g class="tile" transform="translate(216 62)" text-anchor="middle">
         <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
@@ -511,9 +740,101 @@
       </g>
     </g>
   </g>
+  <!-- 周末共读 -->
+  <g class="scene" style="--phase:-36s">
+    <rect x="743" y="31" width="13" height="6" rx="3" fill="#427af3"/>
+    <use href="#extras"/>
+    <g style="--at:0.00s">
+      <g class="tile" text-anchor="middle" transform="translate(216 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="panel" x="-22" y="-21" width="452" height="337" rx="17"/>
+        </g>
+      </g>
+      <g transform="translate(590 230.5)">
+        <path class="route step" d="M-331 -116.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-116.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-226px;--top:-168.5px;--w:452px;--h:337px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:0.88s">
+      <g class="tile" text-anchor="middle" transform="translate(24 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <text x="0" y="25" class="title">周末共读</text><rect x="314" y="1" width="94" height="30" rx="15" class="sky"/><text x="333" y="22" class="blue hint bold">本月书单</text>
+        </g>
+      </g>
+      <g transform="translate(590 100)">
+        <path class="route step" d="M-523 14L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:14px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-17px;--w:408px;--h:34px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#row" y="-15"/><text y="27" text-anchor="middle">横排</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:1.76s">
+      <g class="tile" text-anchor="middle" transform="translate(24 294)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#tabs" x="43" y="38"/><text x="43" y="82">标签页</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect x="0" y="46" width="408" height="40" rx="10" class="soft"/><rect x="4" y="50" width="130" height="32" rx="7" class="panel"/><text x="45" y="72" class="blue bold">在读</text><text x="184" y="72" class="sub">想读</text><text x="319" y="72" class="sub">读完</text>
+        </g>
+      </g>
+      <g transform="translate(590 149)">
+        <path class="route step" d="M-523 197L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:197px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-20px;--w:408px;--h:40px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#tabs" y="-15"/><text y="27" text-anchor="middle">标签页</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:2.64s">
+      <g class="tile" text-anchor="middle" transform="translate(216 62)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect x="0" y="99" width="408" height="92" rx="10" class="sky"/><rect x="13" y="108" width="55" height="74" rx="4" fill="#19487e"/><circle cx="44" cy="129" r="11" fill="#ffe3ac"/><path fill="#3b9cbc" d="M13 137Q50 158 68 132V178H13Z"/><path fill="#146480" d="M13 141Q40 138 68 164V178H13Z"/><path stroke="#a6dfef" d="M20 110V179"/><text x="85" y="130" class="bold">海底两万里</text><text x="85" y="156" class="hint">本月进度 · 12 / 20 章</text><text x="348" y="153" class="bold blue">60%</text><rect x="85" y="168" width="304" height="6" rx="3" fill="#89a6d5" opacity=".4"/><rect x="85" y="168" width="182" height="6" rx="3" class="blue grow"/>
+        </g>
+      </g>
+      <g transform="translate(590 228)">
+        <path class="route step" d="M-331 -114L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-114px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-46px;--w:408px;--h:92px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:3.52s">
+      <g class="tile" text-anchor="middle" transform="translate(120 294)"><g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#fold" x="43" y="38"/><text x="43" y="82">折叠面板</text><circle class="pin" cx="74" cy="12" r="3.5"/></g></g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <text x="3" y="221" class="bold">下次共读</text><g style="--when:6.30s"><g class="before"><path stroke="#8493ac" fill="none" stroke-width="2" d="M379 212l7 7 7-7"/></g><g class="later"><path stroke="#8493ac" fill="none" stroke-width="2" d="M379 219l7-7 7 7"/></g></g><g class="lower"><path class="rule" d="M0 239H408"/><text x="3" y="262" class="bold">讨论提纲</text><path stroke="#8493ac" fill="none" stroke-width="2" d="M379 253l7 7 7-7"/></g><g class="expand"><rect x="0" y="231" width="408" height="35" rx="10" class="teal"/><text x="14" y="254" class="mint bold">周六 14:00</text><text x="127" y="254" class="mint">图书馆二楼 · 海洋阅览室</text></g>
+        </g>
+      </g>
+      <g transform="translate(590 331)">
+        <path class="route step" d="M-427 15L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:15px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-44px;--w:408px;--h:88px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#fold" y="-15"/><text y="27" text-anchor="middle">折叠面板</text></g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(772 298)" style="--tx:0px">
+      <g class="pointer">
+        <circle class="ring" r="13" fill="#589aff" fill-opacity=".22" stroke="#3779ed" stroke-width="1.5"/>
+        <path class="press" d="M0 0L2 24L8 18L13 28L18 25L13 16L22 16Z" fill="#15233b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
   <!-- 二分查找 -->
   <g class="scene" style="--phase:-27s">
-    <rect x="742" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+    <rect x="763" y="31" width="13" height="6" rx="3" fill="#427af3"/>
+    <use href="#basic"/>
     <g style="--at:0.00s">
       <g class="tile" transform="translate(216 62)" text-anchor="middle">
         <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
@@ -625,7 +946,8 @@
   </g>
   <!-- 城际列车 -->
   <g class="scene" style="--phase:-18s">
-    <rect x="769" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+    <rect x="783" y="31" width="13" height="6" rx="3" fill="#427af3"/>
+    <use href="#basic"/>
     <g style="--at:0.00s">
       <g class="tile" transform="translate(216 62)" text-anchor="middle">
         <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
@@ -753,7 +1075,8 @@
   </g>
   <!-- 迭代看板 -->
   <g class="scene" style="--phase:-9s">
-    <rect x="796" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+    <rect x="803" y="31" width="13" height="6" rx="3" fill="#427af3"/>
+    <use href="#basic"/>
     <g style="--at:0.00s">
       <g class="tile" transform="translate(216 62)" text-anchor="middle">
         <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>

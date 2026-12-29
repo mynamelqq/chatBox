@@ -228,7 +228,7 @@ const SAFE_SVG_THEME_VAR = /^var\(--(?:surface|surface-subtle|surface-secondary|
 export function isSafeSvgAttr(tag, name, rawValue) {
   const allowed = elements.get(tag);
   if (!allowed) return false;
-  if (rawValue === null || rawValue === undefined) return false;
+  if (!["string", "number", "boolean"].includes(typeof rawValue)) return false;
   const value = String(rawValue).trim();
   if (!value || value.length > 4096) return false;
   if (/^on/i.test(name) || name === "style") return false;

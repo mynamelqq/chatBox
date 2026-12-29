@@ -9,6 +9,7 @@ import { createLoadingState } from "../render/loading.js";
 import { isSafeSvgAttr, isSafeSvgElement } from "../svg/validate.js";
 import { darkSurface, displayWidth } from "../svg/theme.js";
 import { dependency } from "../app-frame/dependencies.js";
+import { createAppFrame } from "../app-frame/frame.js?v=19";
 import { DEFAULT_DIL_TAGS, DEFAULT_SVG_TAGS } from "./catalog.js";
 import { BUILTIN_SVG_MARKERS, createTransactionalDilController, SVG_NS } from "./renderer.js";
 import { createDilRuntime } from "./runtime.js";
@@ -51,7 +52,7 @@ const ICON_ALIASES = {
 };
 
 function loadThemeSheet() {
-  return (themeSheetPromise ??= fetch(new URL("./theme.css?v=dil-33", import.meta.url))
+  return (themeSheetPromise ??= fetch(new URL("./theme.css?v=dil-34", import.meta.url))
     .then(res => {
       if (!res.ok) throw new Error("无法加载 DIL 样式表");
       return res.text();
@@ -351,6 +352,43 @@ function healMissingSvgMarkers(svg, prefix) {
   }
 }
 
+// Match labels in paint order, comparing only coordinates in the same SVG space.
+function tintRectLabels(svg) {
+  const boxes = [];
+  const space = el => el.parentElement.closest("svg,[transform]");
+  for (const el of svg.querySelectorAll("rect,text")) {
+    if (el.closest("defs,marker")) continue;
+    if (el.__autoInk) {
+      el.style.removeProperty("fill");
+      el.__autoInk = false;
+    }
+    if (el.hasAttribute("transform") && !el.dataset.dilNudge) continue;
+    const x = Number(el.getAttribute("x")), y = Number(el.getAttribute("y"));
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const fill = el.closest("[fill]")?.getAttribute("fill");
+    if (el.localName === "rect") {
+      const w = Number(el.getAttribute("width")), h = Number(el.getAttribute("height"));
+      if (w > 0 && h > 0 && fill !== "none" && fill !== "transparent") {
+        const tone = /^var\(--svg-(blue|green|teal|amber|orange|purple|rose|neutral)-(?:fill|soft)\)$/.exec(fill)?.[1];
+        boxes.push({x, y, w, h, tone, space:space(el)});
+      }
+      continue;
+    }
+    const muted = fill === "var(--muted)";
+    if ((!muted && (el.hasAttribute("fill") || fill !== "currentColor")) || !el.hasAttribute("x") || !el.hasAttribute("y")) continue;
+    const frame = space(el);
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i];
+      if (b.space !== frame || x < b.x || x > b.x+b.w || y < b.y || y > b.y+b.h) continue;
+      if (b.tone && (!muted || b.tone === "neutral")) {
+        el.style.fill = `var(--svg-${b.tone}-ink)`;
+        el.__autoInk = true;
+      }
+      break;
+    }
+  }
+}
+
 // Re-center text stacks inside small node <rect> boxes when a label clips or grazes
 // the top/bottom border even though the box is tall enough to hold the stack cleanly.
 function balanceClippedRectLabels(svg) {
@@ -533,7 +571,9 @@ export function createDomAdapter({ runtime, resize }) {
       if (g) el.style.gap = g;
     }
     if (props.background) {
-      const bg = safeColor(props.background, BG_TOKEN_MAP);
+      const bg = safeColor(props.background, BG_TOKEN_MAP) ||
+        (typeof props.background === "string" && /^var\(--(?:svg-(?:blue|green|teal|amber|orange|purple|rose|neutral)-(?:accent|ink|fill|stroke)|surface-subtle)\)$/.test(props.background)
+          ? props.background : "");
       if (bg) el.style.background = bg;
     }
     if (props.direction === "row") el.style.flexDirection = "row";
@@ -740,6 +780,25 @@ export function createDomAdapter({ runtime, resize }) {
     el.__stage.textContent = message;
   }
 
+  function syncWebApp(el, vnode) {
+    const props = vnode.props || {};
+    const titleText = props.title ? String(props.title).trim() : "";
+    if (el.__title.textContent !== titleText) el.__title.textContent = titleText;
+    el.__title.hidden = !titleText;
+    const h = Number(props.height);
+    if (Number.isFinite(h) && h >= 160 && h <= 900) {
+      el.style.setProperty("--dil-webapp-min-height", `${Math.round(h)}px`);
+    } else {
+      el.style.removeProperty("--dil-webapp-min-height");
+    }
+    const rawHtml = (vnode.children || []).map(c => c.text ?? "").join("").trim();
+    el.__app.update({
+      source: rawHtml,
+      phase: vnode.implicitClose ? "drawing" : "final",
+      allowApp: true,
+    });
+  }
+
   function syncChart(el, vnode) {
     const props = vnode.props;
     if (!runtime.capabilities?.charts) {
@@ -877,6 +936,34 @@ export function createDomAdapter({ runtime, resize }) {
     }
   }
 
+  // Preserve free-standing footer prose outside the drawing. Never extract
+  // animated, structured, centered or individually positioned inline labels.
+  function syncFigureNotes(wrap, vnode) {
+    const svg = wrap.__svg, notes = wrap.__notes;
+    const lines = [];
+    for (const label of svg.querySelectorAll("[data-dil-note]")) {
+      label.style.removeProperty("display");
+      delete label.dataset.dilNote;
+    }
+    const [left,top,width,height] = (svg.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
+    if (!vnode.implicitClose && width > 0 && height > 0 && svg.querySelector("rect,path,line,circle")) {
+      for (let t = svg.lastElementChild; t?.localName === "text"; t = t.previousElementSibling) {
+        const x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y"));
+        const line = t.textContent.trim();
+        if (!t.hasAttribute("x") || x > left + width * .12 || y < top + height * .6 ||
+            t.hasAttribute("transform") || t.hasAttribute("text-anchor") || t.children.length ||
+            t.__motionAttrs || t.firstChild?.__motionAttrs || t.hasAttribute("id") ||
+            line.length < 16 || !/[，。；：,;:]/.test(line)) break;
+        if (t.__autoInk && t.getAttribute("fill") !== "var(--muted)") break;
+        lines.unshift(line);
+        t.style.display = "none";
+        t.dataset.dilNote = "1";
+      }
+    }
+    notes.hidden = !lines.length;
+    notes.lastElementChild.textContent = lines.join("\n");
+  }
+
   function syncSvgWrapper(wrap, vnode, patchChildren) {
     const theme = SVG_THEMES.has(vnode.props?.theme) ? vnode.props.theme : "clean";
     wrap.dataset.theme = theme;
@@ -898,6 +985,8 @@ export function createDomAdapter({ runtime, resize }) {
     healMissingSvgMarkers(wrap.__svg, wrap.__prefix);
     clarifyOverlayBars(wrap.__svg);
     balanceClippedRectLabels(wrap.__svg);
+    tintRectLabels(wrap.__svg);
+    syncFigureNotes(wrap, vnode);
     if (wrap.__svg.__complete !== !vnode.implicitClose) {
       wrap.__svg.__complete = !vnode.implicitClose;
       wrap.__svg.__fit();
@@ -1312,7 +1401,13 @@ export function createDomAdapter({ runtime, resize }) {
         const viewport = document.createElement("div");
         viewport.className = "dil-svg-viewport";
         viewport.append(svg);
-        wrap.append(viewport, zoom, caption);
+        const notes = document.createElement("details");
+        notes.className = "dil-svg-explanation";
+        const summary = document.createElement("summary");
+        summary.textContent = "图示说明";
+        notes.append(summary, document.createElement("div"));
+        wrap.__notes = notes;
+        wrap.append(viewport, zoom, caption, notes);
         wrap.__dilDispose = observeFigure(viewport, svg, resize);
         wrap.__svg = svg;
         wrap.__caption = caption;
@@ -1650,6 +1745,20 @@ export function createDomAdapter({ runtime, resize }) {
         syncChart(el, vnode);
         return el;
       }
+      case "WebApp": {
+        const el = document.createElement("div");
+        el.className = "dil-webapp";
+        const title = document.createElement("div");
+        title.className = "dil-webapp-title";
+        title.hidden = true;
+        const app = createAppFrame(resize);
+        el.append(title, app.element);
+        el.__title = title;
+        el.__app = app;
+        el.__dilDispose = () => app.destroy();
+        syncWebApp(el, vnode);
+        return el;
+      }
       default: {
         const el = document.createElement("div");
         patchChildren(el, vnode.children);
@@ -1796,6 +1905,7 @@ export function createDomAdapter({ runtime, resize }) {
         const max = Math.max(0.0001, Number(props.max) || 100);
         const val = Math.max(0, Math.min(max, Number(props.value) || 0));
         const pct = Math.round((val / max) * 100);
+        el.__bar.style.transition = vnode.motion?.length ? "none" : "";
         el.dataset.color = props.color || "info";
         el.__head.textContent = props.label ? `${props.label} · ${pct}%` : "";
         el.__head.hidden = !props.label;
@@ -1938,13 +2048,59 @@ export function createDomAdapter({ runtime, resize }) {
       case "Chart":
         syncChart(el, vnode);
         return el;
+      case "WebApp":
+        syncWebApp(el, vnode);
+        return el;
       default:
         patchChildren(el, vnode.children);
         return el;
     }
   }
 
+  // Only presentation properties, never arbitrary CSS or resource URLs.
+  function paintStyle(el, style, preset) {
+    const s = style && typeof style === "object" ? style : {};
+    const size = v => typeof v === "string" && /^(?:\d{1,3}(?:\.\d+)?)(?:px|%)$/.test(v) ? v : "";
+    const transform = typeof s.transform === "string" && /^translate[XY]\(-?\d{1,3}(?:\.\d+)?px\)$/.test(s.transform)
+      ? s.transform : "";
+    const gradient = typeof s.background === "string" && s.background.length < 256 &&
+      /^linear-gradient\(\d{1,3}deg(?:,\s*var\(--(?:surface|svg)-[a-z-]+\)\s+\d{1,3}%){2,5}\)$/.test(s.background)
+      ? s.background : "";
+    const ms = ({fast:120,smooth:250,slow:450})[preset];
+    el.style.transition = typeof ms === "number" && !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "opacity " + ms + "ms, transform " + ms + "ms" : "";
+    el.style.opacity = Number.isFinite(s.opacity) ? String(Math.max(0, Math.min(1, s.opacity))) : "";
+    el.style.transform = transform;
+    el.style.width = size(s.width) || el.__baseWidth;
+    el.style.height = size(s.height) || el.__baseHeight;
+    el.style.backgroundImage = gradient;
+    el.__dilStyled = Boolean(style);
+  }
+
   function bindMotion(dom,vnode) {
+    if (!vnode.isSvg) {
+      const props = vnode.props;
+      const styled = ["text","caption","title","box","row","col","card"].includes(vnode.tag);
+      if (styled) {
+        dom.__baseWidth = dom.style.width;
+        dom.__baseHeight = dom.style.height;
+        paintStyle(dom, props.style, props.transition);
+      }
+      for (const binding of vnode.motion || []) {
+        if (vnode.vtype === "markdown") {
+          binding.write = value => renderMarkdownInto(dom, value);
+        } else if (styled) {
+          binding.write = value => paintStyle(dom, value, props.transition);
+        } else if (vnode.tag === "progress" || vnode.tag === "metric") {
+          binding.write = value => {
+            if (Object.is(props[binding.name], value)) return;
+            props[binding.name] = value;
+            update(dom, vnode);
+          };
+        }
+      }
+      return;
+    }
     const el=dom.__svg || dom;
     el.__motionAttrs=null;
     if (!vnode.motion?.length) return;

@@ -6,15 +6,19 @@
     <meta http-equiv="Content-Security-Policy" content="frame-src 'none'; object-src 'none'; base-uri 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="description" content="一个简洁、专注内容的多轮 AI 对话界面。" />
-    <title>留白 · AI 对话</title>
-    <link rel="stylesheet" href="/static/style.css?v=visual-49" />
+    <title>chatPrism · AI 对话</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+    <link rel="stylesheet" href="/static/style.css?v=visual-52" />
     <script defer src="/static/vendor/markdown-it.min.js"></script>
     <script type="module" src="/static/app.js?v=visual-84"></script>
   </head>
   <body>
     <main class="app-shell home">
       <aside id="history" class="sidebar" aria-label="历史对话">
-        <div class="brand" aria-label="留白对话"><span class="brand-mark" aria-hidden="true"></span><span>留白</span></div>
+        <div class="brand" aria-label="chatPrism 对话">
+          <img class="brand-mark" src="/static/favicon.svg" width="24" height="24" alt="" />
+          <span>chatPrism</span>
+        </div>
         <button id="reset-button" class="new-chat-button" type="button">＋ 新对话</button>
         <div class="history-heading"><span>历史对话</span></div>
         <nav id="session-list" class="session-list" aria-label="历史对话"></nav>

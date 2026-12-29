@@ -1,5 +1,5 @@
 /* ————————————————————————————————
-   留白 · 现代主义社论风
+   chatPrism · 现代主义社论风
    中性白 / 墨色 / 信号红 · 锐利几何 · 网格
 ———————————————————————————————— */
 
@@ -17,7 +17,7 @@
   --green: #237958;
   --reading-accent: #0d0d0d;
   --reading-tint: #ededef;
-  --text-body: 15px;
+  --text-body: 16px;
   --text-ui: 13px;
   --text-small: 12px;
   --chat-width: 768px;
@@ -104,23 +104,7 @@ button { color: inherit; }
 }
 
 .brand-mark {
-  position: relative;
-  width: 12px;
-  height: 12px;
-  background: var(--ink);
   flex: none;
-}
-
-.brand-mark::after {
-  content: "";
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--red);
-  border: 1.5px solid var(--paper-2);
 }
 
 
@@ -471,12 +455,13 @@ button { color: inherit; }
 
 .message-assistant .message-content {
   --md-accent: var(--ink);
-  --md-paragraph-gap: 16px;
-  --md-section-gap: 30px;
-  --md-block-gap: 18px;
+  --md-paragraph-gap: 20px;
+  --md-section-gap: 38px;
+  --md-block-gap: 24px;
   color: var(--ink);
   white-space: normal;
-  line-height: 1.78;
+  line-height: 1.85;
+  letter-spacing: 0.01em;
 }
 
 .message-user .message-content {
@@ -540,31 +525,31 @@ button { color: inherit; }
   text-wrap: balance;
 }
 .message-content :is(h1,h2,h3,h4,h5,h6):first-child { margin-top: 0; }
-.message-content h1 { font-size: 20px; line-height: 1.35; margin-bottom: 12px; }
-.message-content h2 { font-size: 17.5px; margin-top: var(--md-section-gap); margin-bottom: 12px; }
-.message-content h3 { font-size: 15.5px; margin-top: 24px; margin-bottom: 10px; line-height: 1.45; }
-.message-content h4 { font-size: 15px; margin-top: 18px; margin-bottom: 8px; font-weight: 600; line-height: 1.5; }
-.message-content h5 { font-size: 14.5px; margin-top: 16px; margin-bottom: 6px; font-weight: 600; }
-.message-content h6 { font-size: 14px; margin-top: 14px; margin-bottom: 6px; font-weight: 600; color: var(--ink-soft); }
+.message-content h1 { font-size: 21px; line-height: 1.4; margin-bottom: 16px; }
+.message-content h2 { font-size: 19px; margin-top: var(--md-section-gap); margin-bottom: 14px; }
+.message-content h3 { font-size: 17px; margin-top: 28px; margin-bottom: 12px; line-height: 1.45; }
+.message-content h4 { font-size: 15.5px; margin-top: 22px; margin-bottom: 10px; font-weight: 600; line-height: 1.5; }
+.message-content h5 { font-size: 15px; margin-top: 18px; margin-bottom: 8px; font-weight: 600; }
+.message-content h6 { font-size: 14.5px; margin-top: 16px; margin-bottom: 8px; font-weight: 600; color: var(--ink-soft); }
 .message-content :is(h1,h2,h3,h4,h5,h6) strong { color: inherit; font-weight: inherit; }
-.message-content :is(h1,h2,h3) + :is(h2,h3,h4) { margin-top: 12px; }
-.message-content hr + :is(h1,h2,h3,h4) { margin-top: 18px; }
+.message-content :is(h1,h2,h3) + :is(h2,h3,h4) { margin-top: 14px; }
+.message-content hr + :is(h1,h2,h3,h4) { margin-top: 22px; }
 .message-content > * + div > :is(h1,h2):first-child { margin-top: var(--md-section-gap); }
-.message-content > * + div > h3:first-child { margin-top: 24px; }
-.message-content > * + div > :is(h4,h5,h6):first-child { margin-top: 18px; }
+.message-content > * + div > h3:first-child { margin-top: 28px; }
+.message-content > * + div > :is(h4,h5,h6):first-child { margin-top: 22px; }
 .message-content strong { font-weight: 700; color: var(--ink); }
 .message-content s { color: var(--muted); }
 .message-content p { margin: 0 0 var(--md-paragraph-gap); text-wrap: pretty; }
-.message-content p:has(+ :is(ul,ol)) { margin-bottom: 10px; }
-.message-content li > p { margin-bottom: 6px; }
+.message-content p:has(+ :is(ul,ol)) { margin-bottom: 12px; }
+.message-content li > p { margin-bottom: 8px; }
 .message-content li > p:last-child { margin-bottom: 0; }
 .message-content p:last-child { margin-bottom: 0; }
-.message-content :is(ul,ol) { margin: 8px 0 var(--md-paragraph-gap); padding-inline-start: 1.5em; }
+.message-content :is(ul,ol) { margin: 10px 0 var(--md-paragraph-gap); padding-inline-start: 1.55em; }
 .message-content :is(ul,ol):last-child { margin-bottom: 0; }
-.message-content li { line-height: 1.78; }
-.message-content li + li { margin-top: 10px; }
-.message-content li > :is(ul,ol) { margin: 6px 0; }
-.message-content li li + li { margin-top: 5px; }
+.message-content li { line-height: 1.85; }
+.message-content li + li { margin-top: 12px; }
+.message-content li > :is(ul,ol) { margin: 8px 0; }
+.message-content li li + li { margin-top: 6px; }
 .message-content li::marker { color: #171717; font-variant-numeric: tabular-nums; }
 .message-content .task-item { list-style: none; }
 .message-content .task-item input {
@@ -602,15 +587,15 @@ button { color: inherit; }
 .message-content a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 .message-content blockquote {
-  margin: 12px 0;
-  padding: 2px 0 2px 14px;
+  margin: 20px 0;
+  padding: 4px 0 4px 16px;
   border-inline-start: 3px solid #d4d4d8;
   color: #4b5563;
 }
 .message-content blockquote > :last-child { margin-bottom: 0; }
-.message-content blockquote blockquote { margin: 6px 0; padding-block: 0; }
+.message-content blockquote blockquote { margin: 8px 0; padding-block: 0; }
 
-.message-content hr { margin: 24px 0; border: 0; border-top: 1px solid #ebebee; }
+.message-content hr { margin: 30px 0; border: 0; border-top: 1px solid #ebebee; }
 
 .message-content code {
   border-radius: 6px;
@@ -748,7 +733,7 @@ button { color: inherit; }
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  margin: 4px 0 14px;
+  margin: 6px 0 18px;
 }
 .is-streaming .table-actions { display: none; }
 .table-actions button, .table-dialog > button {
@@ -779,9 +764,9 @@ button { color: inherit; }
   background: var(--paper);
   box-shadow: inset 0 -1px #e5e5e5;
 }
-.message-content table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.65; font-variant-numeric: tabular-nums; }
+.message-content table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.75; font-variant-numeric: tabular-nums; }
 .message-content :is(th,td) {
-  min-width: 4.5em; padding: 11px 24px 11px 0; vertical-align: top; text-align: start;
+  min-width: 4.5em; padding: 13px 24px 13px 0; vertical-align: top; text-align: start;
   white-space: normal; overflow-wrap: break-word;
 }
 .message-content :is(th,td):last-child { padding-right: 0; }

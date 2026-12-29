@@ -33,7 +33,10 @@ const enabled = value => value === true || value === "true" || value === "";
 // namespaces every attribute, and supplies inherited/default arrow paint.
 function expandSvgShorthands(tag, props) {
   const {tone, arrow, center, muted} = props;
-  if (tone !== undefined && SVG_SHORTHANDS.tone.includes(tag) && shapeTones.has(tone)) {
+  // Never pass the style object to the SVG DOM. Only normalize numeric opacity.
+  if (Number.isFinite(props.style?.opacity)) props.opacity ??= Math.max(0, Math.min(1, props.style.opacity));
+  delete props.style;
+  if (tag !== "g" && SVG_SHORTHANDS.tone.includes(tag) && shapeTones.has(tone)) {
     props.fill ??= `var(--svg-${tone}-fill)`;
     props.stroke ??= `var(--svg-${tone}-stroke)`;
   }
@@ -41,6 +44,13 @@ function expandSvgShorthands(tag, props) {
     const marker = enabled(arrow) ? BUILTIN_SVG_MARKERS[0]
       : typeof arrow === "string" && BUILTIN_SVG_MARKERS.find(m => m.id === `dil-arrow-${arrow}`);
     if (marker) props["marker-end"] = `url(#${marker.id})`;
+  }
+  if (SVG_SHORTHANDS.size.includes(tag) && props.size != null) {
+    const size = props.size;
+    if (props.fontSize == null && (typeof size === "number" || typeof size === "string")) {
+      props["font-size"] ??= size;
+    }
+    delete props.size;
   }
   if (enabled(center) && SVG_SHORTHANDS.center.includes(tag)) {
     if (props.textAnchor == null) props["text-anchor"] ??= "middle";
@@ -225,7 +235,7 @@ export function evaluateAstToVNodes(astChildren, runtime, {
     return "\x60" + content + "\x60";
   }
 
-  function evalNodes(nodes, currScopeId, extras, prefix, depth) {
+  function evalNodes(nodes, currScopeId, extras, prefix, depth, groupTone) {
     if (depth > limits.maxDepth) {
       throw new DilDiagnosticError("runtime", "MAX_DEPTH_EXCEEDED", `渲染嵌套深度超过安全上限 (${limits.maxDepth})`);
     }
@@ -240,36 +250,48 @@ export function evaluateAstToVNodes(astChildren, runtime, {
         continue;
       }
 
+      if (node.type === "text" && node.raw) {
+        out.push({ vtype: "text", key: `${prefix}/raw:${i}`, text: node.value, raw: true });
+        i++;
+        continue;
+      }
+
       // Coalesce contiguous text + inline {expr} nodes (outside SVG) so inline Markdown
       // like `**{count} 对**` evaluates cleanly to `**3 对**` before Markdown formatting!
       if (["text","expr","inlineCode"].includes(node.type) && !prefix.includes("/svg:")) {
         let combined = "";
         let hasExpr = false;
+        const parts = [], clocks = new Set();
         const startIdx = i;
         while (i < nodes.length && ["text","expr","inlineCode"].includes(nodes[i].type)) {
           const cur = nodes[i];
           if (cur.type === "inlineCode") {
-            combined += inlineCode(cur.value, nextFrameStack(currScopeId, extras));
+            const code = inlineCode(cur.value, nextFrameStack(currScopeId, extras));
+            parts.push(code);
+            combined += code;
           } else if (cur.type === "text") {
+            parts.push(cur.value);
             combined += cur.value;
           } else {
             hasExpr = true;
             const compiled = compileExpression(cur.code);
-            const val = evaluateAst(compiled.ast, nextFrameStack(currScopeId, extras), {
-              limits,
-              allowSideEffects: false,
-            });
-            combined += val === null || val === undefined ? "" : String(val);
+            const frames = nextFrameStack(currScopeId, extras);
+            const read = () => String(evaluateAst(compiled.ast, frames, {limits, allowSideEffects:false}) ?? "");
+            const sample = runtime.captureMotion(read);
+            for (const clock of sample.clocks) clocks.add(clock);
+            parts.push(sample.clocks.size ? read : sample.value);
+            combined += sample.value;
           }
           i++;
         }
-        if (combined.trim() || (hasExpr && combined !== "")) {
+        if (clocks.size || combined.trim() || (hasExpr && combined !== "")) {
           producedNodes += 1;
           if (producedNodes > limits.maxNodes) {
             throw new DilDiagnosticError("runtime", "MAX_NODES_EXCEEDED", "渲染节点总数超过安全上限");
           }
           out.push({
             vtype: "markdown",
+            motion: clocks.size ? [bind(() => parts.map(p => typeof p === "function" ? p() : p).join(""), clocks, null)] : null,
             key: `${prefix}/md:${startIdx}`,
             text: combined,
             scopeId: currScopeId,
@@ -328,12 +350,12 @@ export function evaluateAstToVNodes(astChildren, runtime, {
           });
           if (truthy) {
             matched = true;
-            out.push(...evalNodes(branch.children, currScopeId, extras, `${prefix}/if${ord}:b${b}`, depth + 1));
+            out.push(...evalNodes(branch.children, currScopeId, extras, `${prefix}/if${ord}:b${b}`, depth + 1, groupTone));
             break;
           }
         }
         if (!matched && node.elseChildren) {
-          out.push(...evalNodes(node.elseChildren, currScopeId, extras, `${prefix}/if${ord}:else`, depth + 1));
+          out.push(...evalNodes(node.elseChildren, currScopeId, extras, `${prefix}/if${ord}:else`, depth + 1, groupTone));
         }
         i++;
         continue;
@@ -364,7 +386,7 @@ export function evaluateAstToVNodes(astChildren, runtime, {
               if (kv !== null && kv !== undefined) itemKey = kv;
             }
             const segment = siblingKey(tagOrdinals, "each" + ord, itemKey);
-            out.push(...evalNodes(node.children, currScopeId, itemExtras, prefix + "/" + segment, depth + 1));
+            out.push(...evalNodes(node.children, currScopeId, itemExtras, prefix + "/" + segment, depth + 1, groupTone));
           }
         }
         i++;
@@ -388,7 +410,11 @@ export function evaluateAstToVNodes(astChildren, runtime, {
           } else if (attr.kind === "expr") {
             const compiled = compileExpression(attr.value);
             const read = () => evaluateAst(compiled.ast, frames, { limits, allowSideEffects: false });
-            const sample = node.isSvg && movable.has(attr.name) ? runtime.captureMotion(read) : null;
+            const animated = node.isSvg ? movable.has(attr.name) :
+              (attr.name === "style" && ["text","caption","title","box","row","col","card"].includes(node.tag)) ||
+              (node.tag === "progress" && ["value","max","label"].includes(attr.name)) ||
+              (node.tag === "metric" && ["value","delta","label"].includes(attr.name));
+            const sample = animated ? runtime.captureMotion(read) : null;
             if (sample?.clocks.size) motion.push(bind(read,sample.clocks,attr.name));
             const val = sample ? sample.value : read();
             if (attr.name === "onClick" || attr.name === "onChange") {
@@ -401,7 +427,12 @@ export function evaluateAstToVNodes(astChildren, runtime, {
           }
         }
 
-        if (node.isSvg) expandSvgShorthands(node.tag, props);
+        const childTone = node.isSvg && node.tag === "g"
+          ? (props.tone ?? (props.fill == null && props.stroke == null ? groupTone : undefined)) : undefined;
+        if (node.isSvg) {
+          if (groupTone && props.fill == null && props.stroke == null) props.tone ??= groupTone;
+          expandSvgShorthands(node.tag, props);
+        }
         const ord = (tagOrdinals.get(node.tag) || 0) + 1;
         tagOrdinals.set(node.tag, ord);
         const nodeId = props.key != null
@@ -416,7 +447,7 @@ export function evaluateAstToVNodes(astChildren, runtime, {
         }
 
         const childPrefix = node.isSvg ? `${nodeId}/svg:${node.tag}` : nodeId;
-        const children = evalNodes(node.children, childScopeId, extras, childPrefix, depth + 1);
+        const children = evalNodes(node.children, childScopeId, extras, childPrefix, depth + 1, childTone);
 
         if (["tabs", "accordion-item", "slider", "checkbox", "switch", "input", "select", "segmented-control", "radio-group"].includes(node.tag)) {
           activeWidgetKeys.add(nodeId);
@@ -451,7 +482,72 @@ export function evaluateAstToVNodes(astChildren, runtime, {
   function hasMarkers(nodes) {
     return nodes.some(n => n.tag === "marker" || (n.children && hasMarkers(n.children)));
   }
+  // Faded alternative diagrams still obscure the active one. Only resolve
+  // untransformed sibling layers with conflicting labels at identical anchors.
+  function separateAlternatives(children) {
+    const labels = new Map();
+    for (const layer of children) {
+      if (layer.tag !== "g" || layer.props.transform || layer.motion?.length ||
+          layer.props.opacity == null || !layer.props.transition) continue;
+      const alpha = Number(layer.props.opacity);
+      if (!(alpha > 0 && alpha <= 1)) continue;
+      for (const label of layer.children) {
+        if (label.tag !== "text" || label.props.transform || label.motion?.length) continue;
+        const {x,y} = label.props;
+        if (x == null || y == null || label.children.length !== 1) continue;
+        const text = label.children[0].text?.trim();
+        if (!text || label.children[0].motion?.length) continue;
+        const key = JSON.stringify([x,y]);
+        const prior = labels.get(key);
+        if (prior && prior.text !== text && prior.layer !== layer &&
+            Math.max(alpha, prior.alpha) === 1 && Math.min(alpha, prior.alpha) < 1) {
+          (alpha < 1 ? layer : prior.layer).props.opacity = 0;
+        }
+        if (!prior || prior.alpha < alpha) labels.set(key, {layer,alpha,text});
+      }
+    }
+  }
+  // Snap nearly centered static labels to cells only when an entire row
+  // matches a set of full-height vertical dividers, one label per cell.
+  function alignCellLabels(children) {
+    const coordinate = value => typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
+    const rows = new Map();
+    for (const node of children) {
+      if (node.tag !== "g" || node.props.transform || node.props["text-anchor"] !== "middle") continue;
+      const labels = node.children.filter(c => c.tag === "text");
+      if (labels.length < 2 || labels.some(c => c.props.transform || c.motion?.length ||
+          c.props.textAnchor || c.props["text-anchor"] || c.props.y !== labels[0].props.y)) continue;
+      rows.set(coordinate(labels[0].props.y), labels);
+    }
+    if (!rows.size) return;
+    const cells = new Map();
+    for (const node of children) {
+      if (node.props?.transform || node.motion?.length) continue;
+      if (node.tag === "rect") {
+        const {x=0,y=0,width,height} = node.props;
+        const mid = coordinate(y) + coordinate(height)/2;
+        if (rows.has(mid)) cells.set(mid, {left:coordinate(x),right:coordinate(x) + coordinate(width),top:coordinate(y)});
+      }
+    }
+    for (const node of children) {
+      if (node.tag !== "path" || node.props.transform || node.motion?.length || typeof node.props.d !== "string") continue;
+      const d = node.props.d;
+      const cuts = [...d.matchAll(/M\s*([-\d.]+)[ ,]+([-\d.]+)\s*V\s*([-\d.]+)/g)];
+      if (!cuts.length || cuts.map(m=>m[0]).join("").replace(/\s/g,"") !== d.replace(/\s/g,"")) continue;
+      const mid = (+cuts[0][2] + +cuts[0][3])/2;
+      const box = cells.get(mid), labels = rows.get(mid);
+      if (!box || cuts.length + 1 !== labels.length ||
+          cuts.some(m => +m[2] !== box.top || +m[3] !== 2*mid-box.top)) continue;
+      const edges = [box.left, ...cuts.map(m=>+m[1]), box.right];
+      const centers = labels.map((_,i)=>(edges[i]+edges[i+1])/2);
+      if (labels.every((label,i)=>Math.abs(coordinate(label.props.x)-centers[i]) < (edges[i+1]-edges[i])*0.15)) {
+        labels.forEach((label,i)=>{ label.props.x = centers[i]; });
+      }
+    }
+  }
   function normalize({ props, children }) {
+    alignCellLabels(children);
+    separateAlternatives(children);
     if (props["marker-start"] || props.markerStart || props["marker-mid"] || props.markerMid) return;
     for (let i = children.length - 1; i >= 0; i--) {
       const child = children[i];
@@ -542,7 +638,7 @@ export function patchVNodeList(container, nextVNodes, adapter, telemetry = null)
       dom.__dilKey = vnode.key;
       dom.__dilType = vnode.vtype === "element" ? vnode.tag : vnode.vtype;
     }
-    if (vnode.isSvg) adapter.bindMotion?.(dom,vnode);
+    if (vnode.isSvg || vnode.motion?.length || vnode.props?.style || dom.__dilStyled) adapter.bindMotion?.(dom,vnode);
     nextDomNodes.push(dom);
   }
 
@@ -763,7 +859,7 @@ export function createTransactionalDilController({
 function hasInteractiveVNode(vnodes) {
   for (const v of vnodes) {
     if (v.vtype === "element") {
-      if (["slider", "segmented-control", "radio-group", "checkbox", "switch", "button", "input", "select", "tabs", "accordion"].includes(v.tag)) {
+      if (["slider", "segmented-control", "radio-group", "checkbox", "switch", "button", "input", "select", "tabs", "accordion", "WebApp"].includes(v.tag)) {
         return true;
       }
       if (v.children?.length && hasInteractiveVNode(v.children)) return true;

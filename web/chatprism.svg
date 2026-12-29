@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
-  <title id="title">ChatPrism</title>
+  <title id="title">chatPrism</title>
   <defs>
     <linearGradient id="glass" x1="0" y1="0" x2=".72" y2="1">
       <stop stop-color="#35ecfc"/><stop offset=".48" stop-color="#437bff"/><stop offset="1" stop-color="#4827c5"/>

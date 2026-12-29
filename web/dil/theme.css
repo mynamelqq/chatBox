@@ -1,4 +1,4 @@
-/* DIL 2.0 Shared Shadow DOM Design System (Airy Light Aesthetic matching chatBox) */
+/* DIL 2.0 Shared Shadow DOM Design System (Airy Light Aesthetic matching chatPrism) */
 :host {
   display: block;
   container-type: inline-size;
@@ -61,7 +61,7 @@
   --svg-neutral-fill: #edf0f4;
   --svg-neutral-stroke: #bbc3ce;
   --svg-neutral-accent: #64748b;
-  --svg-neutral-ink: #48576a;
+  --svg-neutral-ink: #000;
   --svg-blue-soft: #f0f5fc;
   --svg-blue-fill: #ddeafe;
   --svg-blue-stroke: #8dafdf;
@@ -1303,7 +1303,9 @@
 .dil-svg-viewport > svg text[fill="var(--muted)"]:not([font-weight]) {
   font-weight: 500;
 }
-.dil-svg-notes, .dil-svg-caption {
+.dil-svg-explanation summary { cursor: pointer; }
+.dil-svg-explanation > div { white-space: pre-line; overflow-wrap: anywhere; padding-top: 4px; }
+.dil-svg-explanation, .dil-svg-notes, .dil-svg-caption {
   padding: 8px 0 0;
   font-size: 13px;
   font-weight: 500;
@@ -1438,6 +1440,63 @@
   width: 100%;
   height: var(--dil-chart-height, 260px);
   min-height: 180px;
+}
+
+/* ---- Sandboxed Local WebApp (srcdoc iframe) ---- */
+.dil-webapp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--dil-edge);
+  background: var(--dil-white);
+}
+.dil-webapp-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dil-ink);
+}
+.dil-webapp .app-card {
+  position: relative;
+  margin: 0;
+  min-width: 0;
+  background: var(--dil-white);
+}
+.dil-webapp .app-card iframe {
+  display: block;
+  width: 100%;
+  min-height: var(--dil-webapp-min-height, 180px);
+  height: var(--dil-webapp-min-height, 180px);
+  border: 0;
+  background: var(--dil-white);
+}
+.dil-webapp .app-card iframe[data-staging] {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+}
+.dil-webapp .component-status {
+  color: var(--dil-muted);
+  padding: 4px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.dil-webapp .app-reload {
+  margin-top: 8px;
+  padding: 6px 14px;
+  border: 1px solid var(--dil-edge);
+  border-radius: 9999px;
+  background: var(--dil-white);
+  color: var(--dil-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dil-webapp .app-reload:hover {
+  background: var(--dil-surface-secondary);
 }
 
 /* ---- Container Markdown ---- */

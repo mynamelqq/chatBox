@@ -131,7 +131,7 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
     def test_default_behavior_is_shared_by_normal_replies_only(self):
         with patch.object(server, "load_dil_catalog", return_value={}):
             fallback, repairs = server.load_contracts()
-        shared = (server.RESPONSE_GUIDE, server.KNOWLEDGE_DEVELOPMENT_GUIDE,
+        shared = (server.RESPONSE_GUIDE, server.ANSWER_STRUCTURE_GUIDE, server.KNOWLEDGE_DEVELOPMENT_GUIDE,
                   server.FORMAT_GUIDE, server.RESPONSE_CHECK)
         for mode in ("compact", "full", "specialized"):
             for prompt in (server.CHAT_CONTRACTS[mode], fallback[mode]):
@@ -221,8 +221,16 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
                            "<text>{expr}</text>", "Markdown 是静态的", "共享状态",
                            "驱动图形形变", "可选 unit/xTitle/yTitle/stacked/height",
                            "scatter 为 [x,y]", "sankey 为 [起,终,量]", "gauge 为 [0-100]",
-                           "candlestick 为 [开,收,低,高]", "<icon name=", "完整 Lucide 图标库"):
+                           "candlestick 为 [开,收,低,高]", "<WebApp", "<icon name=", "完整 Lucide 图标库"):
                 self.assertIn(syntax, prompt)
+
+    def test_answer_structure_and_compact_budget(self):
+        for rule in ("不设章节", "## 一、主题", "### 1. 子主题", "不强制编号",
+                     "有序列表", "并列结构或表格", "图示紧跟", "默认不用分割线"):
+            self.assertIn(rule, server.ANSWER_STRUCTURE_GUIDE)
+        caps = dict(server.runtime_capabilities(), images={"web": True, "stock": True})
+        with patch.object(server, "runtime_capabilities", return_value=caps):
+            self.assertLessEqual(len(server.conversation_prompt(server.load_dil_catalog())), 5000)
 
     def test_visual_hierarchy_and_color_roles(self):
         for prompt in server.CHAT_CONTRACTS.values():

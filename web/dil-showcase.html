@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DIL 2.0 组件图鉴 · chatBox</title>
+<title>DIL 2.0 组件图鉴 · chatPrism</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f7fa;color:#20283b;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
@@ -363,6 +364,73 @@ for(const layout of ['grid','carousel']){
   <AsyncImage query="golden sand dunes patterns" type="stock" aspect="1/1" title="沙丘" subtitle="低角度光 · 纹理与阴影"/>
 </AsyncImageGroup>`,'stock','photos-'+layout)
 }
+group='WebApp'
+demo('万花尺 · 参数曲线',`
+<WebApp height={320}>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10162b;color:#f5f7ff;font:14px system-ui,sans-serif}
+main{display:grid;grid-template-columns:56% 1fr;align-items:center;padding:0;background:radial-gradient(circle at 28% 48%,#20365a,#10162b 55%);border-radius:14px}
+main canvas{display:block;width:100%;min-width:0;height:320px;margin:0}
+section{padding:20px 26px 20px 8px}
+small{font:600 11px monospace;letter-spacing:2px;color:#78e4db}
+h2{color:#fff;font-size:23px;margin:6px 0 22px}
+label{display:block;margin-top:14px;color:#d3daef}
+output{float:right;font:600 15px monospace;color:#89f2df}
+input{display:block;width:100%;margin:8px 0 0;accent-color:#79e1d3}
+button{font:inherit;color:inherit;background:#26304a;border:1px solid #41506c;border-radius:9px;padding:8px 16px;margin-top:22px;cursor:pointer}
+button:hover{background:#364461}
+main input[type=range]::-webkit-slider-runnable-track{background:#3c4965;border:0}
+main input[type=range]::-webkit-slider-thumb{background:#89f2df;border:2px solid #10162b}
+@media(max-width:510px){main{grid-template-columns:1fr}main canvas{height:235px}section{padding:0 20px 16px}h2{display:inline;font-size:18px;margin-left:12px}button{margin-top:14px}}
+</style>
+<main>
+<canvas aria-label="随参数变化的彩色万花尺曲线"></canvas>
+<section>
+<small>SPIROGRAPH</small>
+<h2>几何万花尺</h2>
+<label>花瓣数 <output></output><input type="range" min="3" max="20" value="12"></label>
+<label>笔尖偏移 <output></output><input type="range" min="10" max="95" value="68"></label>
+<button>恢复默认</button>
+</section>
+</main>
+<script>
+const canvas=document.querySelector('canvas')
+const ctx=canvas.getContext('2d')
+const [petals,offset]=document.querySelectorAll('input')
+const [count,ratio]=document.querySelectorAll('output')
+function draw(){
+  const n=Number(petals.value), d=Number(offset.value)/100
+  count.value=n
+  ratio.value=offset.value+'%'
+  const w=canvas.clientWidth, h=canvas.clientHeight
+  canvas.width=w*2
+  canvas.height=h*2
+  ctx.translate(w,h)
+  ctx.globalCompositeOperation='lighter'
+  const radius=Math.min(w,h)*0.91/(1+d)
+  for(let k=0;k<32;k++){
+    const phase=k/31, pen=radius*d*(1-0.54*phase)
+    ctx.strokeStyle='hsla('+(165+155*phase)+',90%,65%,0.46)'
+    ctx.lineWidth=1.7
+    ctx.beginPath()
+    for(let j=0;j<=n*120;j++){
+      const a=j*Math.PI*2/(n*120), b=(1-n)*a+phase*4
+      ctx.lineTo(radius*Math.cos(a)+pen*Math.cos(b),radius*Math.sin(a)+pen*Math.sin(b))
+    }
+    ctx.stroke()
+  }
+}
+document.querySelector('button').onclick=()=>{
+  petals.value=petals.defaultValue
+  offset.value=offset.defaultValue
+  draw()
+}
+petals.oninput=offset.oninput=draw
+window.addEventListener('resize',draw)
+draw()
+<\/script>
+</WebApp>`,'','webapp-spirograph')
 group='组合展示'
 demo('屋顶光伏 · 调整时间和天气，观察供电缺口',`
 {@body const [hour,setHour] = DIL.useState(14)}
@@ -1240,7 +1308,7 @@ for(const category of groups){
   const heading=add(section,'h2',category)
   add(heading,'small')
   const examples=add(section,'div','','examples')
-  if([combo,tech,motion,adapted,visual].includes(category))examples.classList.add('combinations')
+  if([combo,tech,motion,adapted,visual,'WebApp'].includes(category))examples.classList.add('combinations')
   let links
   if(category===tech){
     const note=add(section,'p','下方的树图、时序图、分步演示和数据表均由所列 DIL 标签组合实现。')
@@ -1266,10 +1334,11 @@ for(const category of groups){
     add(intro,'h3',title)
     const tags=add(intro,'div','','tags')
     const tokens=new Set()
-    for(const [,name] of source.matchAll(/<([a-zA-Z][\w-]*)(?=[\s/>])/g)){
+    const markup=source.replace(/<WebApp\b[^>]*>[\s\S]*?<\/WebApp>/g,'<WebApp>')
+    for(const [,name] of markup.matchAll(/<([a-zA-Z][\w-]*)(?=[\s/>])/g)){
       tokens.add('<'+name+'>')
     }
-    for(const [,attr,val] of source.matchAll(/\b(type|layout|action)="([^"]+)"/g)) tokens.add(attr+'="'+val+'"')
+    for(const [,attr,val] of markup.matchAll(/\b(type|layout|action)="([^"]+)"/g)) tokens.add(attr+'="'+val+'"')
     for(const token of ['{@body','{#if','{#each'])if(source.includes(token)) tokens.add(token+' …}')
     for(const token of tokens)add(tags,'code',token)
     const preview=add(article,'div','','preview')

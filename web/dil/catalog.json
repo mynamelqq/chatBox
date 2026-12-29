@@ -113,13 +113,17 @@
       },
       "Chart": {
         "props": ["key", "type", "title", "labels", "series", "unit", "xTitle", "yTitle", "stacked", "height"]
+      },
+      "WebApp": {
+        "props": ["key", "title", "height"]
       }
     }
   },
   "svgShorthands": {
-    "tone": ["rect", "circle", "ellipse", "polygon", "path"],
+    "tone": ["g", "rect", "circle", "ellipse", "polygon", "path"],
     "arrow": ["path", "line", "polyline"],
-    "center": ["text", "tspan"],
+    "center": ["g", "text", "tspan"],
+    "size": ["g", "text", "tspan"],
     "muted": ["text", "tspan"]
   },
   "svgTags": [
@@ -155,6 +159,7 @@
       "stock": false
     },
     "interactive": true,
+    "webapp": true,
     "three": false,
     "actions": ["copyText", "resetScope"],
     "externalActions": false

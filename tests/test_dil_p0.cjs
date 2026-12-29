@@ -306,7 +306,33 @@ async function main() {
   assert.ok(gridEl);
   assert.equal(gridEl.children.filter(n => n.type === "element" && n.tag === "card").length, 2);
 
-  // 6. UTF-16 <-> Unicode codepoint offset roundtrip (CJK + Emoji surrogate pairs)
+  // 6. Raw <WebApp> HTML/CSS/JS parsing & top-level consumption (must preserve JS braces, <, blank lines)
+  const webAppDil = [
+    '<WebApp title="演示应用" height={260}>',
+    '<style>.box { padding: 8px; }</style>',
+    '<div class="box"><button id="b">点我</button><span id="out">0</span></div>',
+    '',
+    '<script>',
+    'let n = 0;',
+    'document.getElementById("b").addEventListener("click", () => {',
+    '  if (n < 5) { n++; document.getElementById("out").textContent = String(n); }',
+    '});',
+    '</script>',
+    '</WebApp>',
+  ].join("\n");
+  const webAppConsumed = parserMod.consumeTopLevelDilConstruct(webAppDil, 0, false);
+  assert.equal(webAppConsumed.status, "ok");
+  assert.equal(webAppConsumed.end, webAppDil.length);
+  const webAppAst = parserMod.parseDil(webAppDil, { mode: "committed" });
+  assert.equal(webAppAst.diagnostics.length, 0, JSON.stringify(webAppAst.diagnostics));
+  const webAppEl = webAppAst.children.find(n => n.type === "element" && n.tag === "WebApp");
+  assert.ok(webAppEl && webAppEl.children.length === 1 && webAppEl.children[0].raw === true);
+  assert.ok(webAppEl.children[0].value.includes("if (n < 5)"));
+  const webAppStreaming = parserMod.parseDil(webAppDil.slice(0, 80), { mode: "streaming" });
+  const webAppPartial = webAppStreaming.children.find(n => n.type === "element" && n.tag === "WebApp");
+  assert.ok(webAppPartial && webAppPartial.implicitClose === true);
+
+  // 7. UTF-16 <-> Unicode codepoint offset roundtrip (CJK + Emoji surrogate pairs)
   const emojiText = "你好 🚀✨ <box>内容🎉</box>";
   const boxUtf16 = emojiText.indexOf("<box>");
   const boxCp = parserMod.utf16ToCodePoint(emojiText, boxUtf16);

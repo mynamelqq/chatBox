@@ -445,7 +445,7 @@ module.exports = async function testDilE2E(page) {
       Math.round(secondLine.getBoundingClientRect().top - firstLine.getBoundingClientRect().top)];
     result.textWeights = [...root.querySelectorAll(".dil-text")].map(el => getComputedStyle(el).fontWeight);
     const paletteSvg = '<svg viewBox="0 0 240 80"><rect width="80" height="60" tone="blue"/>' +
-      '<text x="10" y="30" fill="var(--svg-blue-ink)">A</text>' +
+      '<text x="10" y="30">A</text>' +
       '<line x1="90" y1="10" x2="220" y2="10" stroke="var(--svg-blue-accent)"/>' +
       '<path d="M90 40H220" arrow="blue"/></svg>';
     function paints(svg) {
@@ -454,6 +454,24 @@ module.exports = async function testDilE2E(page) {
         style(":scope > path").stroke, style('marker[id$="dil-arrow-blue"] path').stroke];
     }
     const background = document.body.style.backgroundColor;
+    const explanation = "补充说明：此处只展示各部分之间的关系。";
+    ctrl.update('<svg viewBox="0 0 300 100"><rect tone="neutral" width="120" height="42"/>' +
+      '<text x="10" y="24">A</text><text x="10" y="86" muted>'+explanation+'</text></svg>');
+    root.append(theme);
+    const disclosure = root.querySelector(".dil-svg-explanation");
+    result.figureNotes = [getComputedStyle(root.querySelector("svg text")).fill, !disclosure.hidden && !disclosure.open];
+    disclosure.querySelector("summary").click();
+    result.figureNotes.push(disclosure.open && disclosure.textContent.includes(explanation));
+    const labeledBox = tone => '<svg viewBox="0 0 240 80"><g transform="translate(5 0)">' +
+      '<rect width="120" height="60" tone="' + tone + '"/><text x="10" y="20">A</text>' +
+      '<text x="10" y="42" muted>B</text><text x="60" y="42" fill="#123456">C</text>' +
+      '<text x="180" y="20">D</text></g></svg>';
+    const inks = () => Array.from(root.querySelectorAll("svg g[transform] text"), t => t.style.fill);
+    ctrl.update(labeledBox("green"));
+    result.figureNotes.push(root.querySelector(".dil-svg-explanation").hidden);
+    result.labelInks = [inks()];
+    ctrl.update(labeledBox("purple"));
+    result.labelInks.push(inks());
     result.tones = [];
     try {
       for (const color of ["white", "black"]) {
@@ -598,7 +616,7 @@ module.exports = async function testDilE2E(page) {
       separated:boxes.length === 2 && (boxes[0].bottom <= boxes[1].top || boxes[1].bottom <= boxes[0].top),
       boxStyle:[outerBox.style.borderRadius, outerBox.style.padding, outerBox.style.gap],
     };
-    const { createDilBlock } = await import("/static/dil/components.js?v=dil-28");
+    const { createDilBlock } = await import("/static/dil/components.js?v=dil-29");
     const blockRenderer = createDilBlock();
     document.body.append(blockRenderer.element);
     blockRenderer.update({
@@ -626,6 +644,10 @@ module.exports = async function testDilE2E(page) {
         '    <step title="准备" />' +
         '    <step title="运行" />' +
         '  </steps>' +
+        '  <WebApp title="沙箱测试" height={200}>' +
+        '    <div id="box">Init</div>' +
+        '    <script>document.getElementById("box").textContent = "Ready";</script>' +
+        '  </WebApp>' +
         '  <grid columns={2} gap={12}>' +
         '    <card tone="neutral"><title size="xl">Aa</title><text size="sm" color="secondary">简洁排版</text><title size="md">清晰的信息层级</title></card>' +
         '    <card tone="info"><icon name="git-branch" size="xl" color="info"/><text size="sm" color="info">模块化</text><title size="md" color="info">卡片与分组布局</title></card>' +
@@ -638,6 +660,11 @@ module.exports = async function testDilE2E(page) {
     for (let i = 0; i < 40 && !styledRoot.querySelector('.dil-icon[data-name="git-branch"]'); i++) {
       await new Promise(resolve => setTimeout(resolve, 25));
     }
+    for (let i = 0; i < 60 && !styledRoot.querySelector('.dil-webapp iframe[sandbox="allow-scripts"]'); i++) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    const webAppFrame = styledRoot.querySelector('.dil-webapp iframe[sandbox="allow-scripts"]');
+    const webAppTitle = styledRoot.querySelector('.dil-webapp-title')?.textContent;
     const sw = styledRoot.querySelector(".dil-switch");
     const swInput = styledRoot.querySelector(".dil-switch-input");
     const beforeSw = swInput.getAttribute("aria-checked");
@@ -678,6 +705,8 @@ module.exports = async function testDilE2E(page) {
         vSteps.classList.contains("is-interactive"),
       radioValid: radioItems.length === 3 && radioBefore === "当前选择: standard" &&
         radioAfter === "当前选择: compact" && radioChecked,
+      webAppValid: Boolean(webAppFrame && webAppFrame.getAttribute("srcdoc")?.includes('textContent = "Ready"')) &&
+        webAppTitle === "沙箱测试",
     };
     blockRenderer.destroy();
     blockRenderer.element.remove();
@@ -687,6 +716,8 @@ module.exports = async function testDilE2E(page) {
     return result;
   });
   assert.deepEqual(checks, {
+    labelInks: [["var(--svg-green-ink)", "", "", ""], ["var(--svg-purple-ink)", "", "", ""]],
+    figureNotes: ["rgb(0, 0, 0)", true, true, true],
     tones: [
       [["rgb(221, 234, 254)", "rgb(141, 175, 223)", "rgb(37, 78, 131)", "rgb(48, 91, 154)",
         "rgb(70, 117, 181)", "rgb(70, 117, 181)"], true],
@@ -698,7 +729,7 @@ module.exports = async function testDilE2E(page) {
     repeated: {cap:"butt", width:"1.6px", coords:["20","80"], arrow:["var(--svg-arrow)","none"],
       inherited:["rgb(0, 0, 255)","3px"], label:["80","阶段 1"], retained:true},
     bindings: {label:"确认", code:["b",'"b"'], emphasis:2, note:"b", separated:true, boxStyle:["12px","12px","10px"]},
-    cardGrid: {tones:["neutral","info","success","purple"], rowFullWidth:true, badgeCentered:true, flatBorderKept:true, purpleBg:true, purpleBorderless:true, fullLucideLoaded:true, aliasResolved:true, switchToggled:true, stepsValid:true, radioValid:true},
+    cardGrid: {tones:["neutral","info","success","purple"], rowFullWidth:true, badgeCentered:true, flatBorderKept:true, purpleBg:true, purpleBorderless:true, fullLucideLoaded:true, aliasResolved:true, switchToggled:true, stepsValid:true, radioValid:true, webAppValid:true},
     focus: true, controls: ["中文测试", "73", true], references: true,
     seriesCount: 1, reused: true, recovered: true, disposed: true,
     duplicate: [true,true,"one","two","1","9","2"], reset: ["","",0,"0"], numeric: "3",

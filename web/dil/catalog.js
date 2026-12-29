@@ -32,6 +32,7 @@ export function getRuntimeCapabilities(catalog = cachedCatalog) {
     charts: true,
     images: { web: true, stock: true },
     interactive: true,
+    webapp: true,
     three: false,
     actions: ["copyText", "resetScope"],
     externalActions: false,
@@ -78,13 +79,14 @@ export const DEFAULT_DIL_TAGS = new Set([
   "title", "text", "caption", "badge", "icon", "metric", "progress", "steps", "step",
   "segmented-control", "radio-group", "slider", "checkbox", "switch", "button", "input", "select", "tabs", "tab",
   "accordion", "accordion-item",
-  "svg", "AsyncImage", "AsyncImageGroup", "Chart",
+  "svg", "AsyncImage", "AsyncImageGroup", "Chart", "WebApp",
 ]);
 
 export const SVG_SHORTHANDS = {
-  tone: ["rect", "circle", "ellipse", "polygon", "path"],
+  tone: ["g", "rect", "circle", "ellipse", "polygon", "path"],
   arrow: ["path", "line", "polyline"],
-  center: ["text", "tspan"],
+  center: ["g", "text", "tspan"],
+  size: ["g", "text", "tspan"],
   muted: ["text", "tspan"],
 };
 

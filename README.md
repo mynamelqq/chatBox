@@ -1,19 +1,19 @@
 <h1 align="center">
   <img src="web/chatprism.svg" width="112" height="112" alt=""><br>
-  ChatPrism
+  chatPrism
 </h1>
 
 **我实现了 ChatGPT 网页版同款的视觉渲染机制！**
 
-受 [OpenAI 的 Intelligent UI 设计](https://openai.com/zh-Hans-CN/index/how-we-built-intelligent-ui/)启发，我做了 **ChatPrism**。它支持我在 ChatGPT 回答中见过的大部分 UI 组件，可以自行部署、接入多种模型。
+受 [OpenAI 的 Intelligent UI 设计](https://openai.com/zh-Hans-CN/index/how-we-built-intelligent-ui/)启发，我做了 **chatPrism**。它支持我在 ChatGPT 回答中见过的大部分 UI 组件，可以自行部署、接入多种模型。
 
 **DIL 2.0 是一种支持状态绑定的声明式界面描述语言。** 模型可以在同一条回复里用 Markdown 写正文，用 DIL 描述组件布局和数据依赖。用户操作控件时，浏览器只更新受影响的部分。
 
-**几种基础布局，一组可复用的组件，就能组合出截然不同的界面。**
+**几种基础布局，一组可复用的组件，就能组合出截然不同的界面。** 如果需求超出了现有组件的能力，模型还可以在 `<WebApp>` 中直接写 HTML、CSS 和 JavaScript，由浏览器在沙箱 iframe 里运行这个小网页。
 
-![DIL 组装与交互动画。组件从左侧飞入，依次拼成五个界面。鼠标拖动滑块调整手冲配方和光伏曲线，点击下一步完成二分查找，调整乘车人数更新票价，最后拖动任务卡片更新看板完成率。](docs/chat/composition.svg)
+![DIL 组件依次飞入，组装成八种界面。切换环湖行程的轮播卡片，步骤条同步前进。打开邮件摘要，通知设置随之更新。展开共读书单，查看下次活动安排。](docs/chat/composition.svg)
 
-**35 个组件 · 11 种图表 · 73 个可查看源码的示例**
+**36 个组件 · 11 种图表 · 74 个可查看源码的示例**
 
 [看实际效果](#dil-组件展示)　·　[读详细架构](docs/architecture.md)　·　[如何部署](#如何部署)　·　[看探索记录](#我是怎么一步步摸索出来的)
 
@@ -45,23 +45,23 @@
       <img src="docs/chat/dil-chart-bar.png" width="49%" alt="堆叠柱状图 · 每日线上与门店订单">
     </picture>
   </a>
-  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-donut">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-line">
     <picture>
-      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-donut.png" width="800">
-      <img src="docs/chat/dil-chart-donut.png" width="49%" alt="环形图 · 时间分配">
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-line.png" width="800">
+      <img src="docs/chat/dil-chart-line.png" width="49%" alt="折线图 · 每日访问量">
     </picture>
   </a>
   <br>
-  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-radar">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-pie">
     <picture>
-      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-radar.png" width="800">
-      <img src="docs/chat/dil-chart-radar.png" width="49%" alt="雷达图 · 两款设备对比">
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-pie.png" width="800">
+      <img src="docs/chat/dil-chart-pie.png" width="49%" alt="饼图 · 时间分配">
     </picture>
   </a>
-  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-sankey">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-scatter">
     <picture>
-      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-sankey.png" width="800">
-      <img src="docs/chat/dil-chart-sankey.png" width="49%" alt="桑基图 · 访问来源与去向">
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-scatter.png" width="800">
+      <img src="docs/chat/dil-chart-scatter.png" width="49%" alt="散点图 · 时长与完成量">
     </picture>
   </a>
 </p>
@@ -166,11 +166,15 @@
 
 [![20 克咖啡粉，粉水比 1∶15。勾选闷蒸和第一段后已注水 135 克，占总量的 45%。折线图和清单对应四次注水。](docs/chat/dil-coffee.png)](http://127.0.0.1:8000/static/dil-showcase.html?answer=coffee)
 
-[浏览全部 73 个示例](http://127.0.0.1:8000/static/dil-showcase.html)
+### WebApp · 几何万花尺
 
-## ChatPrism 还支持什么
+[![几何万花尺实录。鼠标依次拖动花瓣数和笔尖偏移滑块，曲线从十二瓣变为六瓣，随笔尖移动向外展开，最后回到初始形态。](docs/chat/dil-webapp-spirograph.gif)](http://127.0.0.1:8000/static/dil-showcase.html?answer=webapp-spirograph)
 
-- **图文混排**。Markdown、公式、代码和表格可以穿插在 35 个 DIL 组件之间。内联 SVG 支持动画和放大查看，11 种图表覆盖趋势、分布、占比和流向等场景。
+[浏览全部 74 个示例](http://127.0.0.1:8000/static/dil-showcase.html)
+
+## chatPrism 还支持什么
+
+- **图文混排**。Markdown、公式、代码和表格可以穿插在 36 个 DIL 组件之间。内联 SVG 支持动画和放大查看，11 种图表覆盖趋势、分布、占比和流向等场景。
 - **本地交互**。同一条消息里的控件可以共同驱动图形、读数和说明。拖动参数、切换选项、暂停演示都无需发起新一轮对话。
 - **多轮会话**。历史消息和草稿保存在本地。重新生成会覆盖当前回答，保留后续对话。编辑用户消息并发送后，新回答生成成功时会替换该消息之后的对话。重新打开会话时，浏览器用保存的回答源码重建界面。
 - **模型切换**。可保存多组模型、接口地址和密钥，也能连接本地 vLLM。联网配图按需开启。
@@ -240,7 +244,7 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8000
 
 默认只监听本机地址。使用云端模型时，所需对话内容会发送到选定的上游。若需多人访问，请先配置访问控制并评估会话与配置的共享范围。
 
-在源码仓库中运行 `python package.py` 生成 `dist/ChatPrism-release.zip`。发布包按 `package.py` 中的文件清单收录应用、组件图鉴和文档配图，不包含个人配置、数据库和密钥。
+在源码仓库中运行 `python package.py` 生成 `dist/chatPrism-release.zip`。发布包按 `package.py` 中的文件清单收录应用、组件图鉴和文档配图，不包含个人配置、数据库和密钥。
 
 ## 我是怎么一步步摸索出来的
 
@@ -289,7 +293,7 @@ F12 能让我看到浏览器最后渲染了什么，却看不到模型最初收�
 
 原文里最打动我的地方，是模型可以用熟悉的 Markdown、JavaScript 和 JSX 组合基础组件。再看手冲配方，我首先考虑的就变成了**哪些元素需要共享同一个粉量值**。
 
-我把这个思路用在 ChatPrism 的 DIL 2.0 里。正文讲规则，状态保存粉量，组件负责显示和接收输入。后面的内容还在生成时，浏览器会尽量复用已有控件，保留刚刚调好的数值。
+我把这个思路用在 chatPrism 的 DIL 2.0 里。正文讲规则，状态保存粉量，组件负责显示和接收输入。后面的内容还在生成时，浏览器会尽量复用已有控件，保留刚刚调好的数值。
 
 <p align="center">
   <img src="docs/chat/reply-source.svg" width="410" alt="回复源码节选。Markdown 解释粉水比，DIL 声明咖啡粉用量并计算水量，JSX 风格组件绑定滑块和读数。">
@@ -330,6 +334,6 @@ F12 能让我看到浏览器最后渲染了什么，却看不到模型最初收�
 
 </details>
 
-这几次回答里还有个值得保留的矛盾。一次回答把 DIL 说成 ChatGPT 使用的标记语言，另一次又提醒我，OpenAI 公开介绍的是 **Intelligent UI**。我把这些对话当作设计线索。本文所说的 **DIL 2.0** 指的是 ChatPrism 实现的协议，具体语法和运行方式可以在[架构文档](docs/architecture.md)里查看。
+这几次回答里还有个值得保留的矛盾。一次回答把 DIL 说成 ChatGPT 使用的标记语言，另一次又提醒我，OpenAI 公开介绍的是 **Intelligent UI**。我把这些对话当作设计线索。本文所说的 **DIL 2.0** 指的是 chatPrism 实现的协议，具体语法和运行方式可以在[架构文档](docs/architecture.md)里查看。
 
 </details>

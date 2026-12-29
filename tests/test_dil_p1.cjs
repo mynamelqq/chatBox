@@ -141,6 +141,27 @@ async function main() {
       '<text text-anchor="middle" dominant-baseline="central" fill="var(--muted)">ok</text>' +
       '<path d="M2 3H8" marker-end="url(#dil-arrow)"/>');
     assert.deepEqual(brief,verbose);
+    const divided = x => drawNodes('<rect width="100" height="30"/><g center size="11">' +
+      '<text x="22" y="15">A</text><text x="'+x+'" y="15">B</text></g><path d="M50 0V30"/>')[1];
+    assert.deepEqual(divided(73).children.map(c=>c.props.x), [25,75]);
+    assert.deepEqual(divided(92).children.map(c=>c.props.x), ["22","92"]);
+    assert.deepEqual(
+      drawNodes('<g center size="11"><text size={12}>A</text><text size="11" fontSize="14" textAnchor="end">B</text></g>'),
+      drawNodes('<g text-anchor="middle" dominant-baseline="central" font-size="11"><text font-size={12}>A</text><text fontSize="14" textAnchor="end">B</text></g>')
+    );
+    const [group] = drawNodes('<g tone="neutral" style={{opacity:0.4,position:"fixed"}}><rect/><rect tone="blue"/><text>X</text></g>');
+    assert.equal(group.props.opacity,0.4);
+    assert.equal(group.props.style,undefined);
+    assert.equal(group.children[0].props.fill,"var(--svg-neutral-fill)");
+    assert.equal(group.children[1].props.fill,"var(--svg-blue-fill)");
+    assert.equal(group.children[2].props.fill,undefined);
+    const layers = (x) => drawNodes('<g transition="smooth" opacity="1"><text x="5" y="10">A</text></g>' +
+      '<g transition="smooth" style={{opacity:0.25}}><text x="'+x+'" y="10">B</text></g>');
+    assert.equal(layers(5)[1].props.opacity,0);
+    assert.equal(layers(40)[1].props.opacity,0.25);
+    const {isSafeSvgAttr} = await import("../web/svg/validate.js");
+    assert.equal(isSafeSvgAttr("g","style",Object.create(null)),false);
+    assert.equal(isSafeSvgAttr("rect","width",Object.create(null)),false);
     const arrows = drawNodes('<path d="M1 2H5V8H9" arrow="blue"/><line arrow="green"/>' +
       '<polyline arrow="amber"/><path arrow="url(#bad)"/><line arrow="blue" marker-end="url(#own)"/>');
     assert.deepEqual(arrows.map(n => n.props["marker-end"]), [
@@ -507,6 +528,9 @@ async function main() {
     const src=[
       '{@body const timer = DIL.useTimeline({duration:1000,loop:true})}',
       '{@body const x = DIL.lerp(0,100,timer.progress)}',
+      '<text>{x ? "进度："+x : ""}</text>',
+      '<progress value={x}/><metric value={x}/>',
+      '<box style={{opacity:timer.progress}}/>',
       '<svg viewBox="0 0 100 80"><circle cx={x} cy="20" r="5"/><text>{x}</text></svg>',
       '<button onClick={()=>timer.pause()}>Stop</button>'
     ].join("\n");
@@ -517,6 +541,12 @@ async function main() {
     draw(0); draw(10); draw(100);
     assert.equal(ball.props.cx,10);
     assert.equal(label.text,"10");
+    const status = findNode(mount,n=>n.vnode?.vtype==="markdown");
+    assert.equal(status.text,"进度：10");
+    for (const tag of ["progress","metric"]) {
+      assert.equal(findNode(mount,n=>n.vnode?.tag===tag).props.value,10);
+    }
+    assert.equal(findNode(mount,n=>n.vnode?.tag==="box").props.style.opacity,0.1);
     assert.equal(commits,first,"ticks must not re-render the block");
     assert.ok(ctrl.update(src+"<caption>done</caption>",{phase:"final"}).committed);
     assert.equal(findNode(mount,n=>n.vnode?.tag==="circle"),ball);
@@ -532,6 +562,7 @@ async function main() {
     assert.throws(()=>evaluateExpression("timer.play()",frame),/副作用/);
     evaluateExpression("timer.seek(0.75)",frame,{allowSideEffects:true});
     assert.equal(ball.props.cx,75);
+    assert.equal(status.text,"进度：75");
     evaluateExpression("timer.play()",frame,{allowSideEffects:true});
     draw(9100);draw(9200);
     assert.equal(ball.props.cx,85);

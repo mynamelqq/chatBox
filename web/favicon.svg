@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <title>ChatPrism</title>
+  <title>chatPrism</title>
   <path fill="#5040dc" d="M1 27L11 4Q12 2 14 4L27 27Q28 29 25 29H3Q0 29 1 27Z"/>
   <path fill="#38c7ff" d="M1 27L11 4Q12 2 13 4L15 15Z"/>
   <path fill="#7889ff" d="M1 27L15 15L25 29H3Q1 29 1 27Z"/>
