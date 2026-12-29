@@ -1,8 +1,8 @@
-# 留白的渲染架构与 DIL 2.0
+# ChatPrism 渲染架构与 DIL 2.0
 
 [返回项目首页](../README.md) · [运行项目](../README.md#如何部署) · [查看组件图鉴源码](../web/dil-showcase.html)
 
-留白把一条助手回复作为状态共享的边界。服务端提供模型可用的组件说明，浏览器解析同一份回复源码并处理交互。下面沿一次请求追踪信息的流向。
+ChatPrism 把一条助手回复作为状态共享的边界。服务端提供模型可用的组件说明，浏览器解析同一份回复源码并处理交互。下面沿一次请求追踪信息的流向。
 
 ```mermaid
 flowchart TD
@@ -10,7 +10,7 @@ flowchart TD
     B --> C["模型 · Markdown 与 DIL"]
     C --> D["服务端 · 接收增量"]
     D -->|SSE| E["浏览器 · 消息分块"]
-    D -->|保存源码| F[("SQLite")]
+    D -->|保存源码| F[("MySQL · InnoDB")]
     F -->|历史回放| E
     D -. 静态图片预取 .-> G["图片服务"]
     E --> H["Markdown 渲染"]
@@ -25,7 +25,7 @@ flowchart TD
 1. **生成说明。** [server.py](../server.py) 读取组件目录和宿主能力，构建各模式的提示词。普通回答在一次生成中混排 Markdown 和 DIL，图形不需要额外一轮模型调用。
 2. **流式显示。** `POST /api/chat` 将上游增量统一为 SSE。[分块器](../web/render/protocol.js)区分正文、源码围栏和顶层 DIL，尚未确定边界的末块会随新文本重新解析。
 3. **原位更新。** [渲染器](../web/dil/renderer.js)和[运行时](../web/dil/runtime.js)追踪状态依赖，按节点键更新 DOM，尽量保留流式输入期间的值与焦点。遇到暂时不完整的表达式时，可以继续显示上一帧。
-4. **保存与修复。** SQLite 保存回答源码。历史回放和实时回复使用同一渲染入口，重新打开会话时从源码重建组件。临时控件状态不会自动写回原文。组件报错时可针对相应源码区间发起修复，保留其余内容。
+4. **保存与修复。** [同步数据库服务](mysql-phase2.md)在 MySQL 中保存回答源码。历史回放和实时回复使用同一渲染入口，重新打开会话时从源码重建组件。临时控件状态不会自动写回原文。组件报错时可针对相应源码区间发起修复，保留其余内容。
 
 DIL 将模型输出视为不可信输入。[表达式解释器](../web/dil/expr.js)使用 Acorn 解析，限制原型访问和执行预算。[SVG 校验器](../web/svg/validate.js)检查元素与属性，[宿主动作](../web/dil/actions.js)限制复制文本、重置作用域等操作。Shadow DOM 用于隔离样式。
 
@@ -39,7 +39,7 @@ DIL 将模型输出视为不可信输入。[表达式解释器](../web/dil/expr.
 
 这也是我从 [OpenAI 的 Intelligent UI 设计](https://openai.com/zh-Hans-CN/index/how-we-built-intelligent-ui/) 中借鉴的思路。原文介绍了 Markdown、JSX 和 JavaScript 的组合，以及服务端编译器、客户端运行时和跨平台原生渲染器如何协作。
 
-留白采用了自己的领域特定语言（DSL）和浏览器实现。服务端告诉模型当前能用哪些组件，转发文本并预取资源。浏览器解析 DIL，用受限表达式计算状态，按需更新 DOM。
+ChatPrism 采用了自己的领域特定语言（DSL）和浏览器实现。服务端告诉模型当前能用哪些组件，转发文本并预取资源。浏览器解析 DIL，用受限表达式计算状态，按需更新 DOM。
 
 ### 用几行源码连接输入和结果
 
@@ -112,7 +112,7 @@ DIL 将模型输出视为不可信输入。[表达式解释器](../web/dil/expr.
 | [组件适配](../web/dil/components.js) · [主题样式](../web/dil/theme.css) | 调整控件、响应式布局和视觉层级 |
 | [渲染原则](rendering-principles.md) · [视觉渲染说明](visual-rendering.md) | 了解设计背景和历史协议 |
 
-运行浏览器回归需要 Node.js、Playwright 和 Chromium。涉及服务端导入的测试可能初始化本地数据库，建议在独立测试副本中运行。
+运行浏览器回归需要 Node.js、Playwright 和 Chromium。导入 server.py 不会连接业务库。启动 FastAPI 生命周期时会读取 MySQL 配置，实库测试使用独立的 chatprism_test。
 
 ```bash
 python -m unittest discover -s tests -p "test_chat.py"

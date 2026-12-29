@@ -55,7 +55,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         body = "".join("data: " + (c if isinstance(c, str) else json.dumps(c)) + "\n\n" for c in chunks)
         return httpx.Response(200, text=body)
 
-    async def send(self, text="", retry=None, images=None, repair=None):
+    async def send(self, text="", retry=None, images=None, repair=None, edit=False):
         client = httpx.AsyncClient
 
         def factory(**kwargs):
@@ -64,7 +64,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(httpx, "AsyncClient", factory):
             stream = await self.app.chat(self.app.ChatRequest(
-                session_id=self.sid, content=text, retry_of_message_id=retry, images=images or [], repair=repair))
+                session_id=self.sid, content=text, retry_of_message_id=retry, images=images or [], repair=repair,
+                edit_message=edit))
             return "".join([frame async for frame in stream.body_iterator])
 
     def history(self):
@@ -698,13 +699,29 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         await self.send(retry=first["id"])
         self.assertEqual(self.history(), ["A"])
         rows = await s.session_messages(self.sid)
-        self.assertEqual([m["content"] for m in rows], ["A", "A1", "A2", "B", "B1"])
-        self.assertEqual(rows[2]["version"], 2)
+        self.assertEqual([m["content"] for m in rows], ["A", "A2", "B", "B1"])
+        self.assertEqual(rows[1]["id"], first["id"])
         self.answer = "A3"
-        await self.send(retry=rows[2]["id"])
+        await self.send(retry=rows[1]["id"])
         self.assertEqual(self.history(), ["A"])
         await self.send("C")
         self.assertEqual(self.history(), ["A", "A3", "B", "B1", "C"])
+
+    async def test_edit_message_replaces_tail_only_on_success(self):
+        for question in ("A", "B", "C"):
+            self.answer = question + "1"
+            await self.send(question)
+        before = await self.app.session_messages(self.sid)
+        question_id = before[2]["id"]
+        self.answer = ""
+        self.assertIn("event: error", await self.send("D", retry=question_id, edit=True))
+        self.assertEqual(await self.app.session_messages(self.sid), before)
+        self.answer = "D1"
+        self.assertIn("event: done", await self.send("D", retry=question_id, edit=True))
+        self.assertEqual(self.history(), ["A", "A1", "D"])
+        rows = await self.app.session_messages(self.sid)
+        self.assertEqual([row["content"] for row in rows], ["A", "A1", "D", "D1"])
+        self.assertEqual(rows[-1]["reply_to"], question_id)
 
     async def test_whitespace_only_stream(self):
         self.answer = " \r\n\t"

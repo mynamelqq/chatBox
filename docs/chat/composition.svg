@@ -1,0 +1,877 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="426" viewBox="0 0 840 426" role="img" aria-labelledby="title desc">
+  <title id="title">DIL · 同一组组件，五种界面</title>
+  <desc id="desc">布局与组件从左侧依次飞到右侧，滑块展开、曲线逐笔绘出，组装成手冲配方、屋顶光伏、二分查找、城际列车行程单与迭代看板。每组完成后模拟鼠标拖动或点击，展示数据与图形的联动。减少动态效果时显示完整的手冲配方。</desc>
+  <style>
+    text{font:16px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;fill:#1b293f}
+    .bg{fill:#f4f6fa}.panel{fill:#fff;stroke:#dce1e9}.rule{stroke:#e2e7ed}
+    .hint{font-size:14px;fill:#607088}.title{font-size:21px;font-weight:650}
+    .big{font-size:26px;font-weight:650}.bold{font-weight:600}
+    .mint{fill:#097963}.teal{fill:#e3f6ee}.blue{fill:#275cc5}.sky{fill:#e7efff}
+    .soft{fill:#eff2f7}.sub{fill:#67758a}.warm{fill:#a44c1d}.cream{fill:#fff0de}
+    .tile{color:#77849a}.tile rect.base{fill:#fff;stroke:#dce2ec}
+    .tile text{fill:currentColor;font-size:15px}
+    .sel{color:#225dd1}.tile .sel .base{fill:#e9f0ff;stroke:#98baf7}
+    .sel .pin{fill:#427af3}
+    .glyph{fill:none;stroke:currentColor;stroke-width:2}
+    path,rect,line,polyline{stroke-linecap:round;stroke-linejoin:round}
+    @media(prefers-color-scheme:dark){
+      .bg{fill:#101825}.panel,.tile rect.base{fill:#192438;stroke:#36445b}
+      text{fill:#eaf0fa}.hint,.sub{fill:#aebed4}.rule{stroke:#36445b}
+      .tile{color:#acb9cd}.sel{color:#accaff}
+      .tile .sel .base{fill:#1b3864;stroke:#5289da}
+      .soft{fill:#25334b}.sky{fill:#1c3661}.blue{fill:#98bdff}
+      .mint{fill:#75e5cb}.teal{fill:#163c3a}.warm{fill:#ffc391}.cream{fill:#472f27}
+    }
+    .scene:not(.first),.flight,.route,.pen{opacity:0}
+    .part,.reveal{transform-box:fill-box;transform-origin:center}
+    .flight{color:white}
+    .flight text{fill:white;font-size:17px;font-weight:600}
+    .route{fill:none;stroke:#5085ef;stroke-width:2;stroke-dasharray:5 7}
+    /* The flight ends at the centre of the final element. The same blue
+       rectangle then changes size while the live geometry appears underneath. */
+    @media(prefers-reduced-motion:no-preference){
+      .scene{animation:scene 45s linear var(--phase) infinite both}
+      .step,.shell,.stamp,.shadow,.reveal,.rail,.thumb,.draw,.pen,.wash,.finish,.track,.grow{
+        animation:land 45s linear calc(var(--phase) + var(--at) + var(--lag,0s)) infinite both
+      }
+      .sel.step{animation-name:pick}
+      .flight{animation-name:fly}
+      .route{animation-name:trace}
+      .shell{animation-name:unfold}
+      .shadow,.stamp{animation-name:fade}
+      .reveal{animation-name:open}
+      .rail{animation-name:stretch;transform-origin:var(--center)}
+      .thumb{animation-name:slide;transform-origin:center;transform-box:fill-box}
+      .draw,.track{animation-name:ink;stroke-dasharray:1}
+      .wash{animation-name:area}
+      .finish{animation-name:finish}
+      .grow{animation-name:grow;transform-box:fill-box;transform-origin:left}
+      .plain{animation-name:appear}
+      @supports (offset-path:path("M0 0L1 1")){
+        .pen{animation-name:plot;offset-path:path("M8 239Q204 152.333 400 239")}
+      }
+      @keyframes scene{0%,19%{opacity:1}20%,100%{opacity:0}}
+      @keyframes pick{0%{opacity:0} 0.2489%,20%{opacity:1}20.1%,100%{opacity:0}}
+      @keyframes fly{
+        0%{transform:translate(var(--x),var(--y)) scale(.85);opacity:0}
+        0.2333%{transform:translate(var(--x),var(--y));opacity:1;animation-timing-function:cubic-bezier(.42,0,.17,1)}
+        1.26%,2.3333%{transform:translate(0,0);opacity:1}
+        2.4111%,100%{opacity:0}
+      }
+      @keyframes trace{0%,1.4%,100%{opacity:0} 0.3889%,0.9333%{opacity:.42}}
+      @keyframes fade{0%,1.1044%{opacity:1}1.4933%,100%{opacity:0}}
+      @keyframes unfold{
+        0%,1.1589%{x:-43px;y:-48px;width:86px;height:94px;rx:14px;opacity:1;animation-timing-function:cubic-bezier(.36,0,.15,1)}
+        2.1156%{x:var(--left);y:var(--top);width:var(--w);height:var(--h);rx:var(--r);opacity:.1}
+        2.3333%,100%{x:var(--left);y:var(--top);width:var(--w);height:var(--h);rx:var(--r);opacity:0}
+      }
+      @keyframes land{
+        0%,1.2444%{opacity:0;transform:scale(.38,.65);animation-timing-function:cubic-bezier(.26,.52,.18,1)}
+        2.1389%,20%{opacity:1;transform:scale(1)}
+        20.1%,100%{opacity:0;transform:scale(1)}
+      }
+      @keyframes appear{0%,1.2911%{opacity:0}1.7656%,20%{opacity:1}20.1%,100%{opacity:0}}
+      @keyframes open{
+        0%,1.3222%{opacity:0;transform:translateX(var(--dx,0px)) scale(.45);animation-timing-function:cubic-bezier(.2,.65,.24,1)}
+        2.2944%,100%{opacity:1;transform:translateX(0) scale(1)}
+      }
+      @keyframes stretch{
+        0%,1.1589%{transform:scaleX(.35);animation-timing-function:cubic-bezier(.36,0,.15,1)}
+        2.1156%,100%{transform:scaleX(1)}
+      }
+      @keyframes slide{
+        0%,1.1589%{transform:translateX(var(--shift)) scale(.45);animation-timing-function:cubic-bezier(.36,0,.15,1)}
+        2.1156%,100%{transform:translateX(0) scale(1)}
+      }
+      @keyframes ink{0%,1.4389%{stroke-dashoffset:1}3.2278%,100%{stroke-dashoffset:0}}
+      @keyframes plot{0%,1.4389%{offset-distance:0%;opacity:0}1.4467%{opacity:1;offset-distance:0%}3.2278%{opacity:1;offset-distance:100%}3.4222%,100%{opacity:0;offset-distance:100%}}
+      @keyframes area{0%,1.4389%{clip-path:inset(0 100% 0 0) fill-box;opacity:0}3.2278%,100%{clip-path:inset(0 0% 0 0) fill-box;opacity:.09}}
+      @keyframes finish{0%,2.7611%{opacity:0}3.2044%,100%{opacity:1}}
+      @keyframes grow{0%,1.7111%{transform:scaleX(0)}2.9556%,100%{transform:scaleX(1)}}
+    }
+    .pointer,.later,.sample{opacity:0}
+    /* Nine seconds per scene. Drag between 6.30 and 7.38 s,
+       release, then hold the result before the next assembly. */
+    @media(prefers-reduced-motion:no-preference){
+      .pointer,.press,.ring,.motion,.extend,.power,.before,.later,.sample,.meter{
+        animation:move 45s linear var(--phase) infinite both
+      }
+      .pointer{animation-name:pointer}
+      .press{animation-name:press}
+      .ring{animation-name:ring}
+      .extend{animation-name:extend;transform-box:fill-box;transform-origin:left}
+      .power{animation-name:power;transform-origin:204px 239px}
+      .meter{animation-name:meter;transform-box:fill-box;transform-origin:left}
+      .before,.later,.sample{
+        animation-timing-function:steps(1,end);
+        animation-delay:calc(var(--phase) + var(--when,7.38s))
+      }
+      .before{animation-name:hide}
+      .later{animation-name:show}
+      .sample{animation-name:sample}
+      .fare{animation-name:fare}
+      @keyframes fare{0%{opacity:1}1.2%,100%{opacity:0}}
+      @keyframes hide{0%{opacity:0}20%,100%{opacity:1}}
+      @keyframes show{0%{opacity:1}20%,100%{opacity:0}}
+      @keyframes sample{0%{opacity:1} .3%,100%{opacity:0}}
+      @keyframes pointer{
+        0%,12%{opacity:0;transform:translate(58px,46px)}
+        12.55%{opacity:1}
+        13.6%,14%{opacity:1;transform:translate(0,0)}
+        16.4%,16.85%{opacity:1;transform:translate(var(--tx),0)}
+        18%,100%{opacity:0;transform:translate(calc(var(--tx) + 21px),28px)}
+      }
+      @keyframes ring{
+        0%,13.6%{opacity:0;transform:scale(.55)}
+        13.95%{opacity:1;transform:scale(1)}
+        14.9%,100%{opacity:0;transform:scale(1.85)}
+      }
+      @keyframes press{
+        0%,13.6%,16.8%,100%{transform:scale(1)}
+        14%,16.4%{transform:scale(.83)}
+      }
+      @keyframes move{
+        0%,14%{transform:translate(0,0)}
+        16.4%,100%{transform:translate(var(--tx),var(--ty,0px))}
+      }
+      @keyframes extend{0%,14%{transform:scaleX(1)}16.4%,100%{transform:scaleX(var(--ratio))}}
+      @keyframes power{0%,14%{transform:scaleY(1)}16.4%,100%{transform:scaleY(1.8)}}
+      @keyframes meter{0%,16.4%{transform:scaleX(1)}17.45%,100%{transform:scaleX(2)}}
+    }
+  </style>
+  <defs>
+    <g id="row" class="glyph"><rect x="-16" y="-9" width="12" height="18" rx="2"/><rect x="2" y="-9" width="14" height="18" rx="2"/></g>
+    <g id="grid" class="glyph"><rect x="-13" y="-12" width="10" height="9" rx="2"/><rect x="3" y="-12" width="10" height="9" rx="2"/><rect x="-13" y="3" width="10" height="9" rx="2"/><rect x="3" y="3" width="10" height="9" rx="2"/></g>
+    <g id="card" class="glyph"><rect x="-15" y="-11" width="30" height="22" rx="4"/><path d="M-9-4H1M-9 3H8"/></g>
+    <g id="slider" class="glyph"><path d="M-16 0H1M11 0H16"/><circle cx="6" r="5"/></g>
+    <g id="metric" class="glyph"><path d="M-15 7V2M-8 7V-3M-1 7V-9M5 0L15-10M7-10H15V-2"/></g>
+    <g id="chart" class="glyph"><path d="M-15-11V11H15M-10 4L-4-4L3 1L14-10"/></g>
+    <g id="check" class="glyph"><rect x="-11" y="-11" width="22" height="22" rx="5"/><path d="M-5 0L-1 4L6-4"/></g>
+    <g id="svg" class="glyph"><path d="M-15 8Q-1-22 15 8M-10-8H10" /><circle cx="-12" cy="-8" r="2"/><circle cx="12" cy="-8" r="2"/><rect x="-3" y="-10" width="6" height="6" rx="1" fill="currentColor"/></g>
+    <g id="button" class="glyph"><rect x="-16" y="-10" width="31" height="16" rx="6"/><path d="M3-2L6 12L9 7L15 6Z" fill="currentColor"/></g>
+    <g id="done"><rect width="19" height="19" rx="5" fill="#13876e"/><path d="M5 9L8 13L15 6" fill="none" stroke="white" stroke-width="2"/></g>
+    <g id="todo"><rect width="19" height="19" rx="5" stroke="#aab6c5" fill="none"/></g>
+  </defs>
+  <rect class="bg" width="840" height="426" rx="22"/>
+  <text class="title" x="24" y="40">布局与组件</text>
+  <circle cx="222" cy="34" r="4" fill="#427af3"/><text x="233" y="39" class="hint">已选组件</text>
+  <text class="title" x="365" y="40">界面组装</text>
+  <rect x="365" y="63" width="450" height="335" rx="16" fill="none" stroke="#a1b0c6" stroke-dasharray="5 7"/>
+  <g fill="#c3cedf"><rect x="688" y="31" width="20" height="6" rx="3"/><rect x="715" y="31" width="20" height="6" rx="3"/><rect x="742" y="31" width="20" height="6" rx="3"/><rect x="769" y="31" width="20" height="6" rx="3"/><rect x="796" y="31" width="20" height="6" rx="3"/></g>
+  <g class="tile" text-anchor="middle" transform="translate(24 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text></g>
+  <g class="tile" text-anchor="middle" transform="translate(120 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#grid" x="43" y="38"/><text x="43" y="82">网格</text></g>
+  <g class="tile" text-anchor="middle" transform="translate(216 62)"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text></g>
+  <g class="tile" text-anchor="middle" transform="translate(24 178)"><rect class="base" width="86" height="105" rx="13"/><use href="#slider" x="43" y="38"/><text x="43" y="82">滑块</text></g>
+  <g class="tile" text-anchor="middle" transform="translate(120 178)"><rect class="base" width="86" height="105" rx="13"/><use href="#metric" x="43" y="38"/><text x="43" y="82">指标</text></g>
+  <g class="tile" text-anchor="middle" transform="translate(216 178)"><rect class="base" width="86" height="105" rx="13"/><use href="#chart" x="43" y="38"/><text x="43" y="82">图表</text></g>
+  <g class="tile" text-anchor="middle" transform="translate(24 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#check" x="43" y="38"/><text x="43" y="82">复选框</text></g>
+  <g class="tile" text-anchor="middle" transform="translate(120 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#svg" x="43" y="38"/><text x="43" y="82">矢量图</text></g>
+  <g class="tile" text-anchor="middle" transform="translate(216 294)"><rect class="base" width="86" height="105" rx="13"/><use href="#button" x="43" y="38"/><text x="43" y="82">按钮</text></g>
+  <!-- 手冲配方 -->
+  <g class="scene first" style="--phase:-45s">
+    <rect x="688" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+    <g style="--at:0.00s">
+      <g class="tile" transform="translate(216 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="panel" x="-22" y="-21" width="452" height="337" rx="17"/>
+        </g>
+      </g>
+      <g transform="translate(590 230.5)">
+        <path class="route step" d="M-331 -116.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-116.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-226px;--top:-168.5px;--w:452px;--h:337px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:0.80s">
+      <g class="tile" transform="translate(24 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="cream" width="40" height="40" rx="11"/>
+        <path d="M10 17H26V22Q26 30 18 30T10 22ZM26 18Q35 18 29 24H26M15 13V9M21 13V9" stroke="#bf6a37" stroke-width="2" fill="none"/>
+        <text class="title" x="53" y="28">手冲配方</text>
+        <text x="408" y="27" text-anchor="end" class="warm bold">粉水比 1∶15</text>
+        </g>
+      </g>
+      <g transform="translate(590 103)">
+        <path class="route step" d="M-523 11L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:11px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-20px;--w:408px;--h:40px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#row" y="-15"/><text y="27" text-anchor="middle">横排</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:1.60s">
+      <g class="tile" transform="translate(24 178)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#slider" x="43" y="38"/><text x="43" y="82">滑块</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <text x="0" y="79">咖啡粉</text><g class="before" style="--when:6.3675s"><text x="247" y="79" class="bold" text-anchor="end">20 g</text></g>
+        <g class="sample" style="--when:6.3675s"><text x="247" y="79" class="bold" text-anchor="end">20.5 g</text></g>
+        <g class="sample" style="--when:6.5025s"><text x="247" y="79" class="bold" text-anchor="end">21 g</text></g>
+        <g class="sample" style="--when:6.6375s"><text x="247" y="79" class="bold" text-anchor="end">21.5 g</text></g>
+        <g class="sample" style="--when:6.7725s"><text x="247" y="79" class="bold" text-anchor="end">22 g</text></g>
+        <g class="sample" style="--when:6.9075s"><text x="247" y="79" class="bold" text-anchor="end">22.5 g</text></g>
+        <g class="sample" style="--when:7.0425s"><text x="247" y="79" class="bold" text-anchor="end">23 g</text></g>
+        <g class="sample" style="--when:7.1775s"><text x="247" y="79" class="bold" text-anchor="end">23.5 g</text></g>
+        <g class="later" style="--when:7.3125s"><text x="247" y="79" class="bold" text-anchor="end">24 g</text></g>
+        <path class="rail" style="--center:124px 103px" d="M5 103H243" stroke="#e1e5eb" stroke-width="7"/>
+        <g class="extend" style="--ratio:1.810126582278481"><path vector-effect="non-scaling-stroke" class="rail" style="--center:124px 103px" d="M5 103H84" stroke="#cc7841" stroke-width="7"/></g><g class="motion" style="--tx:64px;--ty:0px"><circle class="thumb" style="--shift:26.000px" cx="84" cy="103" r="8" fill="white" stroke="#cc7841" stroke-width="3"/></g>
+        </g>
+      </g>
+      <g transform="translate(510 186)">
+        <path class="route step" d="M-443 44L0 0"/>
+        <g class="flight step" style="--x:-443px;--y:44px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-119px;--top:-3.5px;--w:238px;--h:7px;--r:3.5px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#slider" y="-15"/><text y="27" text-anchor="middle">滑块</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:2.40s">
+      <g class="tile" transform="translate(120 178)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#metric" x="43" y="38"/><text x="43" y="82">指标</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="cream" x="267" y="56" width="141" height="71" rx="12"/>
+        <text class="warm" x="283" y="81">总注水量</text><g class="before" style="--when:6.3675s"><text class="big warm" x="282" y="112">300 g</text></g>
+        <g class="sample" style="--when:6.3675s"><text class="big warm" x="282" y="112">307.5 g</text></g>
+        <g class="sample" style="--when:6.5025s"><text class="big warm" x="282" y="112">315 g</text></g>
+        <g class="sample" style="--when:6.6375s"><text class="big warm" x="282" y="112">322.5 g</text></g>
+        <g class="sample" style="--when:6.7725s"><text class="big warm" x="282" y="112">330 g</text></g>
+        <g class="sample" style="--when:6.9075s"><text class="big warm" x="282" y="112">337.5 g</text></g>
+        <g class="sample" style="--when:7.0425s"><text class="big warm" x="282" y="112">345 g</text></g>
+        <g class="sample" style="--when:7.1775s"><text class="big warm" x="282" y="112">352.5 g</text></g>
+        <g class="later" style="--when:7.3125s"><text class="big warm" x="282" y="112">360 g</text></g>
+        </g>
+      </g>
+      <g transform="translate(723.5 174.5)">
+        <path class="route step" d="M-560.5 55.5L0 0"/>
+        <g class="flight step" style="--x:-560.5px;--y:55.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-70.5px;--top:-35.5px;--w:141px;--h:71px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#metric" y="-15"/><text y="27" text-anchor="middle">指标</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:3.20s">
+      <g class="tile" transform="translate(120 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#grid" x="43" y="38"/><text x="43" y="82">网格</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <path d="M0 146H408" class="rule"/>
+        <text x="0" y="178" class="bold">注水记录</text><g class="before" style="--when:6.3675s"><text x="408" y="178" text-anchor="end" class="mint bold">135 g · 45%</text></g>
+        <g class="sample" style="--when:6.3675s"><text x="408" y="178" text-anchor="end" class="mint bold">138 g · 45%</text></g>
+        <g class="sample" style="--when:6.5025s"><text x="408" y="178" text-anchor="end" class="mint bold">142 g · 45%</text></g>
+        <g class="sample" style="--when:6.6375s"><text x="408" y="178" text-anchor="end" class="mint bold">145 g · 45%</text></g>
+        <g class="sample" style="--when:6.7725s"><text x="408" y="178" text-anchor="end" class="mint bold">149 g · 45%</text></g>
+        <g class="sample" style="--when:6.9075s"><text x="408" y="178" text-anchor="end" class="mint bold">152 g · 45%</text></g>
+        <g class="sample" style="--when:7.0425s"><text x="408" y="178" text-anchor="end" class="mint bold">155 g · 45%</text></g>
+        <g class="sample" style="--when:7.1775s"><text x="408" y="178" text-anchor="end" class="mint bold">159 g · 45%</text></g>
+        <g class="later" style="--when:7.3125s"><text x="408" y="178" text-anchor="end" class="mint bold">162 g · 45%</text></g>
+        <rect class="soft" y="192" width="408" height="7" rx="3.5"/>
+        <rect class="grow" y="192" width="183.6" height="7" rx="3.5" fill="#13876e"/><text x="29" y="238">闷蒸</text><text x="247" y="238">第一段</text>
+        <text x="29" y="279">第二段</text><text x="247" y="279">收尾</text>
+        <g text-anchor="end" class="sub"><g class="before" style="--when:6.3675s"><text x="184" y="238">40 g</text></g>
+        <g class="sample" style="--when:6.3675s"><text x="184" y="238">41 g</text></g>
+        <g class="sample" style="--when:6.5025s"><text x="184" y="238">42 g</text></g>
+        <g class="sample" style="--when:6.6375s"><text x="184" y="238">43 g</text></g>
+        <g class="sample" style="--when:6.7725s"><text x="184" y="238">44 g</text></g>
+        <g class="sample" style="--when:6.9075s"><text x="184" y="238">45 g</text></g>
+        <g class="sample" style="--when:7.0425s"><text x="184" y="238">46 g</text></g>
+        <g class="sample" style="--when:7.1775s"><text x="184" y="238">47 g</text></g>
+        <g class="later" style="--when:7.3125s"><text x="184" y="238">48 g</text></g><g class="before" style="--when:6.3675s"><text x="408" y="238">95 g</text></g>
+        <g class="sample" style="--when:6.3675s"><text x="408" y="238">97 g</text></g>
+        <g class="sample" style="--when:6.5025s"><text x="408" y="238">100 g</text></g>
+        <g class="sample" style="--when:6.6375s"><text x="408" y="238">102 g</text></g>
+        <g class="sample" style="--when:6.7725s"><text x="408" y="238">105 g</text></g>
+        <g class="sample" style="--when:6.9075s"><text x="408" y="238">107 g</text></g>
+        <g class="sample" style="--when:7.0425s"><text x="408" y="238">109 g</text></g>
+        <g class="sample" style="--when:7.1775s"><text x="408" y="238">112 g</text></g>
+        <g class="later" style="--when:7.3125s"><text x="408" y="238">114 g</text></g><g class="before" style="--when:6.3675s"><text x="184" y="279">90 g</text></g>
+        <g class="sample" style="--when:6.3675s"><text x="184" y="279">92.25 g</text></g>
+        <g class="sample" style="--when:6.5025s"><text x="184" y="279">94.5 g</text></g>
+        <g class="sample" style="--when:6.6375s"><text x="184" y="279">96.75 g</text></g>
+        <g class="sample" style="--when:6.7725s"><text x="184" y="279">99 g</text></g>
+        <g class="sample" style="--when:6.9075s"><text x="184" y="279">101.25 g</text></g>
+        <g class="sample" style="--when:7.0425s"><text x="184" y="279">103.5 g</text></g>
+        <g class="sample" style="--when:7.1775s"><text x="184" y="279">105.75 g</text></g>
+        <g class="later" style="--when:7.3125s"><text x="184" y="279">108 g</text></g><g class="before" style="--when:6.3675s"><text x="408" y="279">75 g</text></g>
+        <g class="sample" style="--when:6.3675s"><text x="408" y="279">77.25 g</text></g>
+        <g class="sample" style="--when:6.5025s"><text x="408" y="279">78.5 g</text></g>
+        <g class="sample" style="--when:6.6375s"><text x="408" y="279">80.75 g</text></g>
+        <g class="sample" style="--when:6.7725s"><text x="408" y="279">82 g</text></g>
+        <g class="sample" style="--when:6.9075s"><text x="408" y="279">84.25 g</text></g>
+        <g class="sample" style="--when:7.0425s"><text x="408" y="279">86.5 g</text></g>
+        <g class="sample" style="--when:7.1775s"><text x="408" y="279">87.75 g</text></g>
+        <g class="later" style="--when:7.3125s"><text x="408" y="279">90 g</text></g></g>
+        </g>
+      </g>
+      <g transform="translate(590 301)">
+        <path class="route step" d="M-427 -187L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:-187px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-70px;--w:408px;--h:140px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#grid" y="-15"/><text y="27" text-anchor="middle">网格</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:4.00s">
+      <g class="tile" transform="translate(24 294)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#check" x="43" y="38"/><text x="43" y="82">复选框</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <use class="reveal" style="--lag:0.000s" href="#done" y="222"/><use class="reveal" style="--lag:0.075s" href="#done" x="218" y="222"/>
+        <use class="reveal" style="--lag:0.150s" href="#todo" y="263"/><use class="reveal" style="--lag:0.225s" href="#todo" x="218" y="263"/>
+        </g>
+      </g>
+      <g transform="translate(590 336.5)">
+        <path class="route step" d="M-523 9.5L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:9.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-37.5px;--w:408px;--h:75px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#check" y="-15"/><text y="27" text-anchor="middle">复选框</text></g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(470 186)" style="--tx:64px">
+      <g class="pointer">
+        <circle class="ring" r="13" fill="#589aff" fill-opacity=".22" stroke="#3779ed" stroke-width="1.5"/>
+        <path class="press" d="M0 0L2 24L8 18L13 28L18 25L13 16L22 16Z" fill="#15233b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
+  <!-- 屋顶光伏 -->
+  <g class="scene" style="--phase:-36s">
+    <rect x="715" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+    <g style="--at:0.00s">
+      <g class="tile" transform="translate(216 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="panel" x="-22" y="-21" width="452" height="337" rx="17"/>
+        </g>
+      </g>
+      <g transform="translate(590 230.5)">
+        <path class="route step" d="M-331 -116.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-116.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-226px;--top:-168.5px;--w:452px;--h:337px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:0.80s">
+      <g class="tile" transform="translate(24 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="teal" width="40" height="40" rx="11"/>
+        <g stroke="#13876e" stroke-width="2" fill="none">
+        <circle cx="20" cy="20" r="6"/>
+        <path d="M20 7V10M20 30V33M7 20H10M30 20H33M11 11L13 13M27 27L29 29M11 29L13 27M27 13L29 11"/>
+        </g>
+        <text class="title" x="53" y="28">屋顶光伏</text>
+        <text x="408" y="27" class="mint bold" text-anchor="end">14:00 · 负载 2 kW</text>
+        </g>
+      </g>
+      <g transform="translate(590 103)">
+        <path class="route step" d="M-523 11L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:11px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-20px;--w:408px;--h:40px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#row" y="-15"/><text y="27" text-anchor="middle">横排</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:1.60s">
+      <g class="tile" transform="translate(120 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#grid" x="43" y="38"/><text x="43" y="82">网格</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <rect class="sky reveal" style="--dx:106px" y="56" width="196" height="78" rx="11"/>
+        <rect class="teal reveal" style="--dx:-106px" x="212" y="56" width="196" height="78" rx="11"/>
+        </g>
+      </g>
+      <g transform="translate(590 178)">
+        <path class="route step" d="M-427 -64L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:-64px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-39px;--w:408px;--h:78px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#grid" y="-15"/><text y="27" text-anchor="middle">网格</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:2.40s">
+      <g class="tile" transform="translate(120 178)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#metric" x="43" y="38"/><text x="43" y="82">指标</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <text class="blue" x="16" y="83">当前发电</text><g class="before" style="--when:6.3675s"><text class="blue big" x="15" y="117">2.4 kW</text></g>
+        <g class="sample" style="--when:6.3675s"><text class="blue big" x="15" y="117">2.6 kW</text></g>
+        <g class="sample" style="--when:6.5025s"><text class="blue big" x="15" y="117">2.9 kW</text></g>
+        <g class="sample" style="--when:6.6375s"><text class="blue big" x="15" y="117">3.1 kW</text></g>
+        <g class="sample" style="--when:6.7725s"><text class="blue big" x="15" y="117">3.4 kW</text></g>
+        <g class="sample" style="--when:6.9075s"><text class="blue big" x="15" y="117">3.6 kW</text></g>
+        <g class="sample" style="--when:7.0425s"><text class="blue big" x="15" y="117">3.8 kW</text></g>
+        <g class="sample" style="--when:7.1775s"><text class="blue big" x="15" y="117">4.1 kW</text></g>
+        <g class="later" style="--when:7.3125s"><text class="blue big" x="15" y="117">4.3 kW</text></g>
+        <text class="mint" x="228" y="83">富余功率</text><g class="before" style="--when:6.3675s"><text class="mint big" x="227" y="117">0.4 kW</text></g>
+        <g class="sample" style="--when:6.3675s"><text class="mint big" x="227" y="117">0.6 kW</text></g>
+        <g class="sample" style="--when:6.5025s"><text class="mint big" x="227" y="117">0.9 kW</text></g>
+        <g class="sample" style="--when:6.6375s"><text class="mint big" x="227" y="117">1.1 kW</text></g>
+        <g class="sample" style="--when:6.7725s"><text class="mint big" x="227" y="117">1.4 kW</text></g>
+        <g class="sample" style="--when:6.9075s"><text class="mint big" x="227" y="117">1.6 kW</text></g>
+        <g class="sample" style="--when:7.0425s"><text class="mint big" x="227" y="117">1.8 kW</text></g>
+        <g class="sample" style="--when:7.1775s"><text class="mint big" x="227" y="117">2.1 kW</text></g>
+        <g class="later" style="--when:7.3125s"><text class="mint big" x="227" y="117">2.3 kW</text></g>
+        </g>
+      </g>
+      <g transform="translate(590 178)">
+        <path class="route step" d="M-427 52L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:52px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-39px;--w:408px;--h:78px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#metric" y="-15"/><text y="27" text-anchor="middle">指标</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:3.20s">
+      <g class="tile" transform="translate(216 178)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#chart" x="43" y="38"/><text x="43" y="82">图表</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <path class="rule" d="M8 161H400M8 239H400" stroke-dasharray="4 4"/>
+        <path d="M8 207H400" stroke="#13876e" stroke-dasharray="5 5" stroke-width="2"/>
+        <g class="power"><path class="wash" d="M8 239Q204 152.333 400 239Z" fill="#4583ff" opacity=".09"/>
+        <path vector-effect="non-scaling-stroke" class="draw" pathLength="1" d="M8 239Q204 152.333 400 239" stroke="#427af3" fill="none" stroke-width="3"/>
+        <circle class="pen" r="4" fill="#427af3"/>
+        <path class="finish" d="M269 200.5V239" stroke="#598be6" stroke-dasharray="3 4"/>
+        </g><g class="motion" style="--tx:0px;--ty:-30.8px"><circle class="finish" cx="269" cy="200.5" r="5" fill="white" stroke="#427af3" stroke-width="3"/></g>
+        </g>
+      </g>
+      <g transform="translate(590 281)">
+        <path class="route step" d="M-331 -51L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-51px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-48px;--w:408px;--h:96px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#chart" y="-15"/><text y="27" text-anchor="middle">图表</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:4.00s">
+      <g class="tile" transform="translate(24 178)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#slider" x="43" y="38"/><text x="43" y="82">滑块</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <text x="0" y="282">日照强度</text><g class="before" style="--when:6.3675s"><text x="408" y="282" text-anchor="end" class="bold">50%</text></g>
+        <g class="sample" style="--when:6.3675s"><text x="408" y="282" text-anchor="end" class="bold">55%</text></g>
+        <g class="sample" style="--when:6.5025s"><text x="408" y="282" text-anchor="end" class="bold">60%</text></g>
+        <g class="sample" style="--when:6.6375s"><text x="408" y="282" text-anchor="end" class="bold">65%</text></g>
+        <g class="sample" style="--when:6.7725s"><text x="408" y="282" text-anchor="end" class="bold">70%</text></g>
+        <g class="sample" style="--when:6.9075s"><text x="408" y="282" text-anchor="end" class="bold">75%</text></g>
+        <g class="sample" style="--when:7.0425s"><text x="408" y="282" text-anchor="end" class="bold">80%</text></g>
+        <g class="sample" style="--when:7.1775s"><text x="408" y="282" text-anchor="end" class="bold">85%</text></g>
+        <g class="later" style="--when:7.3125s"><text x="408" y="282" text-anchor="end" class="bold">90%</text></g>
+        <path class="rail" style="--center:214.5px 276px" d="M88 276H341" stroke="#e1e5eb" stroke-width="7"/>
+        <g class="extend" style="--ratio:1.8"><path vector-effect="non-scaling-stroke" class="rail" style="--center:214.5px 276px" d="M88 276H214.5" stroke="#13876e" stroke-width="7"/></g><g class="motion" style="--tx:101.2px;--ty:0px"><circle class="thumb" style="--shift:0px" cx="214.5" cy="276" r="8" fill="white" stroke="#13876e" stroke-width="3"/></g>
+        </g>
+      </g>
+      <g transform="translate(600.5 359)">
+        <path class="route step" d="M-533.5 -129L0 0"/>
+        <g class="flight step" style="--x:-533.5px;--y:-129px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-126.5px;--top:-3.5px;--w:253px;--h:7px;--r:3.5px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#slider" y="-15"/><text y="27" text-anchor="middle">滑块</text></g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(600.5 359)" style="--tx:101.2px">
+      <g class="pointer">
+        <circle class="ring" r="13" fill="#589aff" fill-opacity=".22" stroke="#3779ed" stroke-width="1.5"/>
+        <path class="press" d="M0 0L2 24L8 18L13 28L18 25L13 16L22 16Z" fill="#15233b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
+  <!-- 二分查找 -->
+  <g class="scene" style="--phase:-27s">
+    <rect x="742" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+    <g style="--at:0.00s">
+      <g class="tile" transform="translate(216 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="panel" x="-22" y="-21" width="452" height="337" rx="17"/>
+        </g>
+      </g>
+      <g transform="translate(590 230.5)">
+        <path class="route step" d="M-331 -116.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-116.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-226px;--top:-168.5px;--w:452px;--h:337px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:1.33s">
+      <g class="tile" transform="translate(24 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="sky" width="40" height="40" rx="11"/>
+        <g stroke="#3870dc" stroke-width="2.4" fill="none">
+        <circle cx="18" cy="18" r="8"/><path d="M24 24L31 31"/>
+        </g>
+        <text class="title" x="53" y="28">二分查找</text>
+        <text x="408" y="27" class="blue bold" text-anchor="end">目标值 12</text>
+        </g>
+      </g>
+      <g transform="translate(590 103)">
+        <path class="route step" d="M-523 11L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:11px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-20px;--w:408px;--h:40px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#row" y="-15"/><text y="27" text-anchor="middle">横排</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:2.67s">
+      <g class="tile" transform="translate(120 294)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#svg" x="43" y="38"/><text x="43" y="82">矢量图</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <g style="--when:6.3s"><g class="before"><text x="0" y="80" class="label">第 2 次比较</text></g><g class="later"><text x="0" y="80" class="label">第 3 次比较</text></g></g>
+        <g style="--when:6.3s"><g class="before"><path d="M68 91H86L77 102Z" fill="#4777d2" class="focus"/></g><g class="later"><path d="M119 91H137L128 102Z" fill="#13876e" class="focus"/></g></g>
+        <g class="reveal" style="--lag:0.000s"><g style="--when:6.3s"><g class="before"><rect x="3" y="110" width="45" height="52" rx="9" class="sky"/>
+        <text x="25.5" y="143" text-anchor="middle" class="bold blue">3</text></g><g class="later"><rect x="3" y="110" width="45" height="52" rx="9" class="soft"/>
+        <text x="25.5" y="143" text-anchor="middle" class="bold sub">3</text></g></g></g>
+        <g class="reveal" style="--lag:0.075s"><g style="--when:6.3s"><g class="before"><rect x="54" y="110" width="45" height="52" rx="9" class="cream"/>
+        <text x="76.5" y="143" text-anchor="middle" class="bold warm">7</text></g><g class="later"><rect x="54" y="110" width="45" height="52" rx="9" class="soft"/>
+        <text x="76.5" y="143" text-anchor="middle" class="bold sub">7</text></g></g></g>
+        <g class="reveal" style="--lag:0.150s"><g style="--when:6.3s"><g class="before"><rect x="105" y="110" width="45" height="52" rx="9" class="sky"/>
+        <text x="127.5" y="143" text-anchor="middle" class="bold blue">12</text></g><g class="later"><rect x="105" y="110" width="45" height="52" rx="9" class="teal"/>
+        <text x="127.5" y="143" text-anchor="middle" class="bold mint">12</text></g></g></g>
+        <g class="reveal" style="--lag:0.225s"><rect x="156" y="110" width="45" height="52" rx="9" class="soft"/>
+        <text x="178.5" y="143" text-anchor="middle" class="bold sub">29</text></g>
+        <g class="reveal" style="--lag:0.300s"><rect x="207" y="110" width="45" height="52" rx="9" class="soft"/>
+        <text x="229.5" y="143" text-anchor="middle" class="bold sub">31</text></g>
+        <g class="reveal" style="--lag:0.375s"><rect x="258" y="110" width="45" height="52" rx="9" class="soft"/>
+        <text x="280.5" y="143" text-anchor="middle" class="bold sub">44</text></g>
+        <g class="reveal" style="--lag:0.450s"><rect x="309" y="110" width="45" height="52" rx="9" class="soft"/>
+        <text x="331.5" y="143" text-anchor="middle" class="bold sub">52</text></g>
+        <g class="reveal" style="--lag:0.525s"><rect x="360" y="110" width="45" height="52" rx="9" class="soft"/>
+        <text x="382.5" y="143" text-anchor="middle" class="bold sub">60</text></g>
+        <g style="--when:6.3s"><g class="before"><text x="0" y="210">7 小于 12，下一步只需检查右侧的 12。</text></g><g class="later"><text x="0" y="210">找到目标 12，位于第 3 个位置。</text></g></g>
+        </g>
+      </g>
+      <g transform="translate(590 222)">
+        <path class="route step" d="M-427 124L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:124px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-80px;--w:408px;--h:160px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#svg" y="-15"/><text y="27" text-anchor="middle">矢量图</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:4.00s">
+      <g class="tile" transform="translate(216 294)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#button" x="43" y="38"/><text x="43" y="82">按钮</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <path d="M0 230H408" class="rule"/>
+        <rect class="soft" x="0" y="251" width="120" height="42" rx="11"/>
+        <text x="60" y="278" text-anchor="middle">上一步</text>
+        <rect x="278" y="251" width="130" height="42" rx="11" fill="#295ecb"/>
+        <g style="--when:6.3s"><g class="before"><text x="343" y="278" text-anchor="middle" style="fill:#fff">下一步 →</text></g><g class="later"><text x="343" y="278" text-anchor="middle" style="fill:#fff">重新开始</text></g></g>
+        </g>
+      </g>
+      <g transform="translate(590 353.5)">
+        <path class="route step" d="M-331 -7.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-7.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-25.5px;--w:408px;--h:51px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#button" y="-15"/><text y="27" text-anchor="middle">按钮</text></g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(764 356)" style="--tx:0px">
+      <g class="pointer">
+        <circle class="ring" r="13" fill="#589aff" fill-opacity=".22" stroke="#3779ed" stroke-width="1.5"/>
+        <path class="press" d="M0 0L2 24L8 18L13 28L18 25L13 16L22 16Z" fill="#15233b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
+  <!-- 城际列车 -->
+  <g class="scene" style="--phase:-18s">
+    <rect x="769" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+    <g style="--at:0.00s">
+      <g class="tile" transform="translate(216 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="panel" x="-22" y="-21" width="452" height="337" rx="17"/>
+        </g>
+      </g>
+      <g transform="translate(590 230.5)">
+        <path class="route step" d="M-331 -116.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-116.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-226px;--top:-168.5px;--w:452px;--h:337px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:0.80s">
+      <g class="tile" transform="translate(24 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="sky" width="40" height="40" rx="11"/>
+        <g fill="none" stroke="#356cd4" stroke-width="2"><rect x="10" y="7" width="20" height="23" rx="5"/><path d="M10 20H30M14 25h1m10 0h1M15 30l-3 4m13-4 3 4M16 12h8"/></g>
+        <text class="title" x="53" y="28">城际列车</text><text class="blue bold" x="408" y="27" text-anchor="end">海岸线 · 二等座</text>
+        </g>
+      </g>
+      <g transform="translate(590 103)">
+        <path class="route step" d="M-523 11L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:11px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-20px;--w:408px;--h:40px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#row" y="-15"/><text y="27" text-anchor="middle">横排</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:1.60s">
+      <g class="tile" transform="translate(120 294)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#svg" x="43" y="38"/><text x="43" y="82">矢量图</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <rect class="sky" y="54" width="408" height="87" rx="12"/>
+        <path class="track" pathLength="1" d="M34 87H374" stroke="#a0b1cf" stroke-width="5"/><path class="track" pathLength="1" d="M119 87H374" stroke="#356cde" stroke-width="5"/>
+        <g class="reveal" style="--lag:0.00s"><circle cx="34" cy="87" r="5" stroke="#a0b1cf" stroke-width="3" fill="white"/><text x="34" y="120" class="sub" text-anchor="middle">北港</text></g>
+        <g class="reveal" style="--lag:0.16s"><circle cx="119" cy="87" r="8" stroke="#356cde" stroke-width="3" fill="white"/><text x="119" y="120" class="blue bold" text-anchor="middle">青屿</text></g>
+        <g class="reveal" style="--lag:0.32s"><circle cx="204" cy="87" r="5" stroke="#356cde" stroke-width="3" fill="white"/><text x="204" y="120" class="sub" text-anchor="middle">平川</text></g>
+        <g class="reveal" style="--lag:0.48s"><circle cx="289" cy="87" r="5" stroke="#356cde" stroke-width="3" fill="white"/><text x="289" y="120" class="sub" text-anchor="middle">南岭</text></g>
+        <g class="reveal" style="--lag:0.64s"><circle cx="374" cy="87" r="8" stroke="#356cde" stroke-width="3" fill="white"/><text x="374" y="120" class="blue bold" text-anchor="middle">海湾</text></g>
+        </g>
+      </g>
+      <g transform="translate(590 180.5)">
+        <path class="route step" d="M-427 165.5L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:165.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-43.5px;--w:408px;--h:87px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#svg" y="-15"/><text y="27" text-anchor="middle">矢量图</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:2.40s">
+      <g class="tile" transform="translate(24 178)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#slider" x="43" y="38"/><text x="43" y="82">滑块</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <text y="177">同行人数</text><path class="rail" style="--center:216px 171px" d="M92 171H340" stroke="#adc1e5" stroke-width="7"/><g class="extend" style="--ratio:3"><path vector-effect="non-scaling-stroke" class="rail" style="--center:216px 171px" d="M92 171H154" stroke="#356cde" stroke-width="7"/></g><g class="motion" style="--tx:124px;--ty:0px"><circle class="thumb" style="--shift:40.300px" cx="154" cy="171" r="8" stroke="#356cde" stroke-width="3" fill="white"/></g><g class="before" style="--when:6.57s"><text x="408" y="177" text-anchor="end" class="bold">2 人</text></g><g class="sample fare" style="--when:6.57s"><text x="408" y="177" text-anchor="end" class="bold">3 人</text></g>
+        <g class="later" style="--when:7.11s"><text x="408" y="177" text-anchor="end" class="bold">4 人</text></g>
+        </g>
+      </g>
+      <g transform="translate(602 254)">
+        <path class="route step" d="M-535 -24L0 0"/>
+        <g class="flight step" style="--x:-535px;--y:-24px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-124px;--top:-3.5px;--w:248px;--h:7px;--r:3.5px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#slider" y="-15"/><text y="27" text-anchor="middle">滑块</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:3.20s">
+      <g class="tile" transform="translate(120 178)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#metric" x="43" y="38"/><text x="43" y="82">指标</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <path d="M0 198H408" class="rule"/><text class="sub" y="229">里程</text><text class="bold" x="49" y="229">128 km</text><text x="263" y="229" class="sub">合计</text><g class="before" style="--when:6.57s"><text x="408" y="230" text-anchor="end" class="big blue">¥116</text></g><g class="sample fare" style="--when:6.57s"><text x="408" y="230" text-anchor="end" class="big blue">¥174</text></g>
+        <g class="later" style="--when:7.11s"><text x="408" y="230" text-anchor="end" class="big blue">¥232</text></g>
+        </g>
+      </g>
+      <g transform="translate(590 303)">
+        <path class="route step" d="M-427 -73L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:-73px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-22px;--w:408px;--h:44px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#metric" y="-15"/><text y="27" text-anchor="middle">指标</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:4.00s">
+      <g class="tile" transform="translate(216 294)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#button" x="43" y="38"/><text x="43" y="82">按钮</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect y="251" width="408" height="42" rx="11" fill="#295ecb"/><path fill="none" stroke="#fff" stroke-width="1.6" d="M153 268v-5h12v5m-16 0h12v13h-12zM161 276h5v-9"/><text x="178" y="278" style="fill:white" class="bold">复制行程单</text>
+        </g>
+      </g>
+      <g transform="translate(590 355)">
+        <path class="route step" d="M-331 -9L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-9px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-21px;--w:408px;--h:42px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#button" y="-15"/><text y="27" text-anchor="middle">按钮</text></g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(540 254)" style="--tx:124px">
+      <g class="pointer">
+        <circle class="ring" r="13" fill="#589aff" fill-opacity=".22" stroke="#3779ed" stroke-width="1.5"/>
+        <path class="press" d="M0 0L2 24L8 18L13 28L18 25L13 16L22 16Z" fill="#15233b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
+  <!-- 迭代看板 -->
+  <g class="scene" style="--phase:-9s">
+    <rect x="796" y="31" width="20" height="6" rx="3" fill="#427af3"/>
+    <g style="--at:0.00s">
+      <g class="tile" transform="translate(216 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#card" x="43" y="38"/><text x="43" y="82">卡片</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect class="panel" x="-22" y="-21" width="452" height="337" rx="17"/>
+        </g>
+      </g>
+      <g transform="translate(590 230.5)">
+        <path class="route step" d="M-331 -116.5L0 0"/>
+        <g class="flight step" style="--x:-331px;--y:-116.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-226px;--top:-168.5px;--w:452px;--h:337px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#card" y="-15"/><text y="27" text-anchor="middle">卡片</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:0.80s">
+      <g class="tile" transform="translate(24 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#row" x="43" y="38"/><text x="43" y="82">横排</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect width="40" height="40" rx="11" class="teal"/><path d="M10 12h20M10 12v17M20 12v11M30 12v8" stroke="#13876e" stroke-width="4" fill="none"/><text class="title" x="53" y="28">迭代看板</text><text class="mint bold" text-anchor="end" x="408" y="27">本周 · 4 项任务</text>
+        </g>
+      </g>
+      <g transform="translate(590 103)">
+        <path class="route step" d="M-523 11L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:11px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-20px;--w:408px;--h:40px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#row" y="-15"/><text y="27" text-anchor="middle">横排</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:1.60s">
+      <g class="tile" transform="translate(120 62)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#grid" x="43" y="38"/><text x="43" y="82">网格</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <g transform="translate(0 58)"><g class="reveal" style="--dx:139px"><rect width="130" height="176" rx="12" class="cream"/><text x="12" y="29" class="warm bold">待处理</text><text x="111" y="29" text-anchor="end" class="warm">1</text></g></g>
+        <g transform="translate(139 58)"><g class="reveal" style="--dx:0px"><rect width="130" height="176" rx="12" class="sky"/><text x="12" y="29" class="blue bold">进行中</text><g style="--when:7.38s"><g class="before"><text x="111" y="29" text-anchor="end" class="blue">2</text></g><g class="later"><text x="111" y="29" text-anchor="end" class="blue">1</text></g></g></g></g>
+        <g transform="translate(278 58)"><g class="reveal" style="--dx:-139px"><rect width="130" height="176" rx="12" class="teal"/><text x="12" y="29" class="mint bold">已完成</text><g style="--when:7.38s"><g class="before"><text x="111" y="29" text-anchor="end" class="mint">1</text></g><g class="later"><text x="111" y="29" text-anchor="end" class="mint">2</text></g></g></g></g>
+        </g>
+      </g>
+      <g transform="translate(590 229)">
+        <path class="route step" d="M-427 -115L0 0"/>
+        <g class="flight step" style="--x:-427px;--y:-115px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-88px;--w:408px;--h:176px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#grid" y="-15"/><text y="27" text-anchor="middle">网格</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:2.40s">
+      <g class="tile" transform="translate(24 294)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#check" x="43" y="38"/><text x="43" y="82">复选框</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step plain">
+        <g transform="translate(8 101)"><g class="reveal" style="--lag:0.000s"><rect class="panel" width="114" height="50" rx="9"/><use href="#todo" x="9" y="16"/><text x="35" y="31">访谈提纲</text></g></g>
+        <g transform="translate(147 101)"><g class="reveal" style="--lag:0.075s"><rect class="panel" width="114" height="50" rx="9"/><use href="#todo" x="9" y="16"/><text x="35" y="31">原型评审</text></g></g>
+        <g class="motion" style="--tx:139px;--ty:0px"><g transform="translate(147 161)"><g class="reveal" style="--lag:0.150s"><rect class="panel" width="114" height="50" rx="9"/><g style="--when:7.38s"><g class="before"><use href="#todo" x="9" y="16"/></g><g class="later"><use href="#done" x="9" y="16"/></g></g><text x="35" y="31">导航设计</text></g></g></g>
+        <g transform="translate(286 101)"><g class="reveal" style="--lag:0.225s"><rect class="panel" width="114" height="50" rx="9"/><use href="#done" x="9" y="16"/><text x="35" y="31">需求整理</text></g></g>
+        </g>
+      </g>
+      <g transform="translate(590 241.5)">
+        <path class="route step" d="M-523 104.5L0 0"/>
+        <g class="flight step" style="--x:-523px;--y:104.5px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-204px;--top:-58.5px;--w:408px;--h:117px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#check" y="-15"/><text y="27" text-anchor="middle">复选框</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:3.20s">
+      <g class="tile" transform="translate(120 178)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#metric" x="43" y="38"/><text x="43" y="82">指标</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <g style="--when:7.38s"><g class="before"><text y="278" class="mint bold">完成率 25%</text></g><g class="later"><text y="278" class="mint bold">完成率 50%</text></g></g><rect x="102" y="267" width="120" height="8" rx="4" class="soft"/><rect class="meter" x="102" y="267" width="30" height="8" rx="4" fill="#13876e"/>
+        </g>
+      </g>
+      <g transform="translate(497.5 355)">
+        <path class="route step" d="M-334.5 -125L0 0"/>
+        <g class="flight step" style="--x:-334.5px;--y:-125px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-111.5px;--top:-21px;--w:223px;--h:42px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#metric" y="-15"/><text y="27" text-anchor="middle">指标</text></g>
+        </g>
+      </g>
+    </g>
+    <g style="--at:4.00s">
+      <g class="tile" transform="translate(216 294)" text-anchor="middle">
+        <g class="sel step"><rect class="base" width="86" height="105" rx="13"/><use href="#button" x="43" y="38"/><text x="43" y="82">按钮</text><circle class="pin" cx="74" cy="12" r="3.5"/></g>
+      </g>
+      <g transform="translate(386 83)">
+        <g class="part step">
+        <rect x="271" y="251" width="137" height="42" rx="11" fill="#117a68"/><text x="339" y="278" text-anchor="middle" style="fill:white">＋ 添加任务</text>
+        </g>
+      </g>
+      <g transform="translate(725.5 355)">
+        <path class="route step" d="M-466.5 -9L0 0"/>
+        <g class="flight step" style="--x:-466.5px;--y:-9px">
+          <rect class="shadow" x="-44" y="-44" width="88" height="96" rx="14" fill="#133f95" fill-opacity=".14"/>
+          <rect class="shell" style="--left:-68.5px;--top:-21px;--w:137px;--h:42px;--r:12px" x="-43" y="-48" width="86" height="94" rx="14" fill="#3269da" stroke="#a6d0ff" stroke-width="2"/>
+          <g class="stamp"><use href="#button" y="-15"/><text y="27" text-anchor="middle">按钮</text></g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(575 269)" style="--tx:139px">
+      <g class="pointer">
+        <circle class="ring" r="13" fill="#589aff" fill-opacity=".22" stroke="#3779ed" stroke-width="1.5"/>
+        <path class="press" d="M0 0L2 24L8 18L13 28L18 25L13 16L22 16Z" fill="#15233b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
+</svg>

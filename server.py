@@ -890,6 +890,7 @@ class ChatRequest(BaseModel):
     content: str = ""
     images: list[ImageAttachment] = Field(default_factory=list, max_length=MAX_IMAGES_PER_MESSAGE)
     retry_of_message_id: int | None = Field(default=None, ge=1)
+    edit_message: bool = False
     repair: ComponentRepair | None = None
 
 
@@ -1824,9 +1825,11 @@ async def chat(request: ChatRequest) -> StreamingResponse:
     repair = request.repair
     if repair and (not request.retry_of_message_id or request.content or request.images):
         raise HTTPException(status_code=422, detail="修复时请指定原回答。")
-    if request.retry_of_message_id is None and not request.content.strip() and not request.images:
+    if request.edit_message and (repair or not request.retry_of_message_id):
+        raise HTTPException(status_code=422, detail="请选择要编辑的用户消息。")
+    if (request.retry_of_message_id is None or request.edit_message) and not request.content.strip() and not request.images:
         raise HTTPException(status_code=422, detail="请输入消息或选择图片。")
-    if request.retry_of_message_id is None:
+    if request.retry_of_message_id is None or request.edit_message:
         validate_images(request.images)
 
     with db_connection() as connection:
@@ -1842,6 +1845,8 @@ async def chat(request: ChatRequest) -> StreamingResponse:
             ).fetchone()
             if target is None:
                 raise HTTPException(status_code=404, detail="要重试的消息不存在。")
+            if request.edit_message and target["role"] != "user":
+                raise HTTPException(status_code=422, detail="只能编辑用户消息。")
             if repair:
                 if target["role"] != "assistant":
                     raise HTTPException(status_code=422, detail="只能修复助手消息。")
@@ -1877,6 +1882,8 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                     "UPDATE sessions SET updated_at = ? WHERE id = ?",
                     (timestamp, request.session_id),
                 )
+        replace_answer = bool(request.retry_of_message_id and not repair and target["role"] == "assistant")
+        snapshot = conversation_rows(connection, request.session_id) if request.edit_message else None
         history_rows = []
         for row in conversation_rows(connection, request.session_id, latest_only=True):
             history_rows.append(row)
@@ -1884,6 +1891,10 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 break
         else:
             raise HTTPException(status_code=422, detail="找不到对应的用户提问。")
+
+        if request.edit_message:
+            edited = serialize_user_content(request.content.strip(), request.images)
+            history_rows[-1].update(content=edited, has_images=bool(request.images))
 
     active_mode = request.visual_mode or runtime_settings["visual_mode"]
     if active_mode == "auto":
@@ -1937,15 +1948,38 @@ async def chat(request: ChatRequest) -> StreamingResponse:
 
     def save_answer(content):
         with db_connection() as connection:
-            connection.execute(
-                "INSERT INTO messages (session_id, role, content, created_at, model, provider_format, thinking_level, reply_to) "
-                "VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?)",
-                (request.session_id, content, now_iso(), model, "local" if is_local else provider_format, thinking_level, question_id),
-            )
+            if request.edit_message:
+                connection.execute("BEGIN IMMEDIATE")
+                if conversation_rows(connection, request.session_id) != snapshot:
+                    raise StreamFailure("对话已更新，编辑未应用。")
+                connection.execute(
+                    "UPDATE messages SET content=?, has_images=? WHERE session_id=? AND id=?",
+                    (edited, bool(request.images), request.session_id, question_id),
+                )
+                # A later ID may be another version belonging to an earlier question.
+                connection.executemany(
+                    "DELETE FROM messages WHERE session_id=? AND id=?",
+                    ((request.session_id, row["id"]) for row in snapshot
+                     if (row["reply_to"] or row["id"]) >= question_id and row["id"] != question_id),
+                )
+            values = (content, now_iso(), model, "local" if is_local else provider_format, thinking_level, question_id)
+            if replace_answer:
+                updated = connection.execute(
+                    "UPDATE messages SET content=?, created_at=?, model=?, provider_format=?, thinking_level=?, reply_to=? "
+                    "WHERE session_id=? AND id=? AND content=?",
+                    (*values, request.session_id, target["id"], target["content"]),
+                )
+                if not updated.rowcount:
+                    raise StreamFailure("原回答已变更。")
+            else:
+                connection.execute(
+                    "INSERT INTO messages (session_id, role, content, created_at, model, provider_format, thinking_level, reply_to) "
+                    "VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?)", (request.session_id, *values),
+                )
             connection.execute("UPDATE sessions SET updated_at = ? WHERE id = ?", (now_iso(), request.session_id))
 
     def save_stopped_answer():
-        if not repair and full_content.strip():
+        if not repair and not replace_answer and not request.edit_message and full_content.strip():
             save_answer(full_content)
 
     async def event_stream():
@@ -2031,6 +2065,8 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 if limit:
                     raise StreamFailure("修复结果不完整。")
                 full_content = repaired_answer(original, span, repair.kind, full_content)
+            if limit and (replace_answer or request.edit_message):
+                raise StreamFailure("回答被截断，已保留原对话。")
             save_answer(full_content)
             result = {}
             if omitted:

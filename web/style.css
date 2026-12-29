@@ -494,6 +494,47 @@ button { color: inherit; }
   color: var(--ink);
 }
 .message-user .message-role { margin-top: 9px; }
+.message-user:has(> .message-editor) > :is(.message-content, .message-actions) { display: none; }
+.message-editor {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.message-editor textarea {
+  width: 100%;
+  min-height: 3em;
+  max-height: 45vh;
+  padding: 0;
+  resize: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.6;
+}
+.message-editor .message-images { width: 100%; }
+.message-editor small { margin-right: auto; color: var(--muted); }
+.message-editor button {
+  border: 0;
+  border-radius: 20px;
+  padding: 9px 17px;
+  color: var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+}
+.message-editor button:last-child { color: var(--paper); background: var(--ink); }
+.message-editor button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 640px) {
+  .message-editor { grid-column: 1 / -1; }
+  .message-editor small { width: 100%; }
+}
 
 /* Markdown 排版 */
 .message-content :is(h1,h2,h3,h4,h5,h6) {

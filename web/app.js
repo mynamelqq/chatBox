@@ -458,11 +458,15 @@ function createMessage(message, streaming = false) {
   const retry = document.createElement("button");
   retry.type = "button";
   retry.className = "message-retry";
-  retry.innerHTML = messageIcons.retry;
-  retry.title = "重试此提问";
-  retry.setAttribute("aria-label", "重试此提问");
+  const editable = message.role === "user";
+  if (editable) retry.className = "message-edit";
+  retry.innerHTML = editable
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>'
+    : messageIcons.retry;
+  retry.title = editable ? "编辑消息" : "重新生成";
+  retry.setAttribute("aria-label", retry.title);
   retry.disabled = !message.id || isLoading();
-  retry.onclick = () => { void retryMessage(article.messageData.id); };
+  retry.onclick = () => editable ? editMessage(article) : void retryMessage(article.messageData.id);
   actions.append(copy, retry);
   if (message.role === "assistant") {
     const moreWrap = document.createElement("div");
@@ -651,13 +655,14 @@ function renderMarkdown(content, markdown, streaming, allowApp = true, animatePr
 
 class ConnectionLost extends Error {}
 
-function beginGeneration(repair = null) {
+function beginGeneration(repair = null, live = messages.at(-1), editing = false) {
+  messageList.querySelector(".message-editor")?.remove();
   // getRandomValues also works for a LAN deployment served over plain HTTP.
   const request_id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
     byte => byte.toString(16).padStart(2, "0")).join("");
   const generation = {
     session_id: currentSessionId, request_id, ready: false, stopping: false,
-    startedAt: Date.now(), messages, liveMessage: repair ? null : messages.at(-1),
+    startedAt: Date.now(), messages, liveMessage: repair ? null : live, editing,
     draft: { content: input.value, images: pendingImages }, draftVersion, submittedVersion: draftVersion,
   };
   generations.set(currentSessionId, generation);
@@ -677,7 +682,8 @@ async function readGeneration(generation, content, images, retryOfMessageId, rep
   let leading = "", started = false;
   for (let attempt = 0; ; attempt++) {
     const payload = attempt ? { session_id, request_id, resume_from: received } :
-      { session_id, request_id, content, images, retry_of_message_id: retryOfMessageId, ...(repair && {repair}) };
+      { session_id, request_id, content, images, retry_of_message_id: retryOfMessageId,
+        ...(generation.editing && {edit_message: true}), ...(repair && {repair}) };
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -834,7 +840,7 @@ function render(preserveExisting = false) {
       if ((!loading || message.id) && element.classList.contains("is-streaming")) {
         finishStream(element);
       }
-      const retry = element.querySelector(".message-retry");
+      const retry = element.querySelector(".message-retry, .message-edit");
       if (retry) retry.disabled = !message.id || loading;
     }
     element.dataset.messageIndex = index;
@@ -970,7 +976,7 @@ function appendStreamText(message, text) {
     followConversationBottom = false;
     resumeFollowOnUserScroll = false;
   }
-  const index = messages.length - 1;
+  const index = messages.indexOf(message);
   let article = messageList.querySelector(`[data-message-index="${index}"]`);
   if (!article || article.classList.contains("message-thinking")) {
     const previousThinking = article?.classList.contains("message-thinking") ? article : null;
@@ -1444,8 +1450,9 @@ async function prepareMessage() {
   }
 }
 
-async function runGeneration({ content = "", images = [], retryId = null, repair = null, blockIndex }) {
-  const generation = beginGeneration(repair);
+async function runGeneration({ content = "", images = [], retryId = null, repair = null, blockIndex,
+  live, editing = false, previous }) {
+  const generation = beginGeneration(repair, live, editing);
   const { session_id, liveMessage } = generation;
   const path = `/api/sessions/${session_id}`;
   let notice = "";
@@ -1478,13 +1485,14 @@ async function runGeneration({ content = "", images = [], retryId = null, repair
   if (currentSessionId === session_id) {
     errorMessage = notice;
     if (stored) messages = stored;
+    else if (previous) messages = previous;
     else if (liveMessage && !liveMessage.content) messages.pop();
     startThinkingTimer();
     resizeInput();
-    const target = retryId && generation.messages.find(message => message.id === retryId);
+    const target = retryId && (previous || generation.messages).find(message => message.id === retryId);
     const questionId = target?.reply_to ?? retryId;
     const index = !cancelled && stored && target
-      ? stored.findLastIndex(message => message.reply_to === questionId &&
+      ? stored.findLastIndex(message => previous && !editing ? message.id === retryId : message.reply_to === questionId &&
           (!repair || !generation.messages.some(previous => previous.id === message.id)))
       : -1;
     if (index >= 0) followConversationBottom = false;
@@ -1560,11 +1568,66 @@ messageList.addEventListener("render-failure", event => {
   node.prepend(action);
 });
 
-async function retryMessage(messageId) {
+function editMessage(article) {
+  messageList.querySelector(".message-editor")?.remove();
+  const message = article.messageData;
+  const editor = document.createElement("div");
+  editor.className = "message-editor";
+  const field = document.createElement("textarea");
+  field.setAttribute("aria-label", "编辑消息");
+  field.value = message.content;
+  const cancel = document.createElement("button");
+  const send = document.createElement("button");
+  cancel.type = send.type = "button";
+  cancel.textContent = "取消";
+  send.textContent = "发送";
+  cancel.onclick = () => {
+    editor.remove();
+    article.querySelector(".message-edit").focus({preventScroll: true});
+  };
+  send.onclick = () => void retryMessage(message.id, field.value.trim());
+  field.oninput = () => {
+    field.style.height = "auto";
+    field.style.height = field.scrollHeight + "px";
+    send.disabled = !field.value.trim() && !message.images?.length;
+  };
+  field.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === "Escape") cancel.click();
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      send.click();
+    }
+  };
+  editor.append(field);
+  const images = article.querySelector(".message-images");
+  if (images) editor.append(images.cloneNode(true));
+  const hint = document.createElement("small");
+  hint.textContent = "发送后将替换此后的对话";
+  editor.append(hint, cancel, send);
+  article.append(editor);
+  field.oninput();
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+
+async function retryMessage(messageId, content) {
   if (!messageId || isLoading() || switching || isNavigating) return;
   if (!await prepareMessage()) return;
-  messages.push({ role: "assistant", content: "" });
-  await runGeneration({ retryId: messageId });
+  const index = messages.findIndex(message => message.id === messageId);
+  if (index < 0) return;
+  const previous = messages;
+  const editing = content !== undefined;
+  const live = { role: "assistant", content: "" };
+  followConversationBottom = false;
+  if (editing) {
+    activeUserMessageIndex = index;
+    messages = [...previous.slice(0, index), { ...previous[index], content }, live];
+  } else {
+    messages = previous.slice();
+    messages[index] = live;
+  }
+  await runGeneration({ retryId: messageId, previous, live, editing, content, images: previous[index].images || [] });
 }
 
 form.addEventListener("submit", sendMessage);

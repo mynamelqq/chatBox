@@ -1,167 +1,136 @@
-# 留白 · chatBox
+<h1 align="center">
+  <img src="web/chatprism.svg" width="112" height="112" alt=""><br>
+  ChatPrism
+</h1>
 
-有一天，我突然想自己动手，实现一套类似 **ChatGPT 网页版的视觉渲染机制**。
+**我实现了 ChatGPT 网页版同款的视觉渲染机制！**
 
-于是我做了「留白」，一个可以自己部署的多模型聊天应用。我为它设计了界面描述语言 **DIL 2.0**，让模型在一次回复里穿插正文、图解、图表和交互控件，浏览器边接收边渲染。
+受 [OpenAI 的 Intelligent UI 设计](https://openai.com/zh-Hans-CN/index/how-we-built-intelligent-ui/)启发，我做了 **ChatPrism**。它支持我在 ChatGPT 回答中见过的大部分 UI 组件，可以自行部署、接入多种模型。
 
-现在，一条回答可以是一幅带标注的插图，也可以是一个能调参数的小实验。比如拖动咖啡粉用量，注水量和分段清单就会一起更新，无需再问模型。项目已有 **33 个组件、11 种图表和 69 个可查看源码的示例**。
+**DIL 2.0 是一种支持状态绑定的声明式界面描述语言。** 模型可以在同一条回复里用 Markdown 写正文，用 DIL 描述组件布局和数据依赖。用户操作控件时，浏览器只更新受影响的部分。
 
-[看实际效果](#同一套组件不同的回答)　·　[读详细架构](docs/architecture.md)　·　[看探索记录](#我是怎么一步步摸索出来的)　·　[如何部署](#如何部署)
+**几种基础布局，一组可复用的组件，就能组合出截然不同的界面。**
 
-## 同一套组件，不同的回答
+![DIL 组装与交互动画。组件从左侧飞入，依次拼成五个界面。鼠标拖动滑块调整手冲配方和光伏曲线，点击下一步完成二分查找，调整乘车人数更新票价，最后拖动任务卡片更新看板完成率。](docs/chat/composition.svg)
 
-以下是留白当前版本的实拍。图鉴里的 **12 类、69 个示例** 都能展开查看 DIL 源码。[启动本地服务](#如何部署)后，点击示例链接即可体验下面的内容，无需模型密钥。
+**33 个组件 · 11 种图表 · 69 个可查看源码的示例**
 
-### 观察形态 · 三片叶子，三种走向
+[看实际效果](#dil-组件展示)　·　[读详细架构](docs/architecture.md)　·　[如何部署](#如何部署)　·　[看探索记录](#我是怎么一步步摸索出来的)
 
-![叶脉对照图。左侧深绿叶片有一条主脉，中间橙色叶片有多条放射状主脉，右侧狭长的绿叶有多条并行叶脉。](docs/chat/dil-leaves.png)
+### 一条回复如何变成界面
 
-辨认叶脉，先看**叶柄与叶片相接的地方**。沿着那里往上看，左边像羽毛，中间像张开的手掌，右边像一束并排的线。即使遮住颜色和名称，也可以靠走向区分它们。
+浏览器边接收边渲染，交互时在本地更新结果。不同模型共用组件库，新增组件可复用流式解析和状态管理。
 
-[查看叶脉图鉴](http://127.0.0.1:8000/static/dil-showcase.html#leaves) · [查看山景图解](http://127.0.0.1:8000/static/dil-showcase.html#distance)
+<p align="center">
+  <a href="docs/architecture.md">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/render-flow-mobile.svg">
+      <img src="docs/chat/render-flow.svg" width="800" alt="模型输出 Markdown 与 DIL，服务端通过 SSE 逐段传送，浏览器分块渲染正文和组件。用户操作触发本地状态更新，只重绘相关组件。点击查看详细架构。">
+    </picture>
+  </a>
+</p>
 
-### 读懂数据 · 想安静逛展，什么时候去？
+## DIL 组件展示
 
-**周二上午 10 点。** 在这组模拟入馆记录中，最浅的一格只有 12 人次。往右上角看，周五下午 4 点有 120 人次，正好是它的十倍。
+### 图片搜索 · 三列网格
 
-![五个工作日的入馆热力图。上午十点一行整体偏浅，周五下午的两个时段最深。](docs/chat/dil-visits.png)
+[![图片检索结果按三列排列。雾林、暮色海岸和沙丘各自带有摄影师署名、标题和构图说明。](docs/chat/dil-photos-grid.png)](http://127.0.0.1:8000/static/dil-showcase.html?answer=photos-grid)
 
-[查看热力图](http://127.0.0.1:8000/static/dil-showcase.html#visits)　图中只比较每天抽样的四个时段，合计 1,260 人次。入馆人次可以帮助比较客流，无法直接说明馆内当时有多少人。
+### Chart 图表
 
-### 改变条件 · 下午两点，屋顶光伏够家里用吗？
+<p align="center">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-bar">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-bar.png" width="800">
+      <img src="docs/chat/dil-chart-bar.png" width="49%" alt="堆叠柱状图 · 每日线上与门店订单">
+    </picture>
+  </a>
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-donut">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-donut.png" width="800">
+      <img src="docs/chat/dil-chart-donut.png" width="49%" alt="环形图 · 时间分配">
+    </picture>
+  </a>
+  <br>
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-radar">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-radar.png" width="800">
+      <img src="docs/chat/dil-chart-radar.png" width="49%" alt="雷达图 · 两款设备对比">
+    </picture>
+  </a>
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=chart-sankey">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-chart-sankey.png" width="800">
+      <img src="docs/chat/dil-chart-sankey.png" width="49%" alt="桑基图 · 访问来源与去向">
+    </picture>
+  </a>
+</p>
 
-![屋顶光伏演示。多云的下午两点发电 2.6 kW，家庭负载 3 kW，电网补充 0.4 kW。左侧可切换天气和调整时间，右侧展示全天曲线。](docs/chat/dil-solar.png)
+### 动画 · 曲柄传动与 TCP 三次握手
 
-[试试屋顶光伏](http://127.0.0.1:8000/static/dil-showcase.html#solar)　保持 14 时、负载 3 kW，把「晴天」切到「多云」。模拟发电功率从 4.3 kW 降到 2.6 kW，**富余 1.3 kW 变成缺口 0.4 kW**。再拖动时间滑块，就能看出一天中哪些时段需要电网补充。
+<p align="center">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=crank">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-crank.gif" width="800">
+      <img src="docs/chat/dil-crank.gif" width="53%" alt="曲柄传动实录。橙色销轴绕圆心转动，连杆带动绿色滑块水平往复。">
+    </picture>
+  </a>
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=handshake">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-handshake.gif" width="800">
+      <img src="docs/chat/dil-handshake.gif" width="45%" alt="TCP 三次握手实录。三个报文依次在客户端与服务端之间传递，两端状态随之改变。">
+    </picture>
+  </a>
+</p>
 
-### 跟着推理 · 二分查找怎么排除一半？
+### SVG · Redis 内存布局与山水插画
 
-![留白聊天页。二分查找进入第二次比较，右侧七个值已排除，当前比较值为 12。下方可前进、后退和查看比较记录。](docs/chat/dil-chat.png)
+<p align="center">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=memory">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-redis.png" width="800">
+      <img src="docs/chat/dil-redis.png" width="51%" alt="Redis 7.2 典型 64 位构建的 robj 逻辑布局。位域和 refcount 各占 4 字节，ptr 占 8 字节。">
+    </picture>
+  </a>
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=distance">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-distance.png" width="800">
+      <img src="docs/chat/dil-distance.png" width="47%" alt="近景松林、中景帆船与远处逐渐淡入天色的山峦。">
+    </picture>
+  </a>
+</p>
 
-[试试二分查找](http://127.0.0.1:8000/static/dil-showcase.html#binary-search)　目标是 29。第一次比较排除了 31 和它右边的值，第二次轮到 12。点「下一步」之前，先猜一下哪些格子会变灰。换成不存在的 50，还能观察搜索怎样结束。
+### 卡片布局 · 交付进度与客流热力图
 
-这张聊天页用示例会话回放图鉴中的二分查找源码。实际对话里的图文和布局由所选模型根据问题生成。
+<p align="center">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=delivery">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-delivery.png" width="800">
+      <img src="docs/chat/dil-delivery.png" width="53%" alt="跨列摘要、状态徽章与并排的验收进度卡片。">
+    </picture>
+  </a>
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=visits">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-visits.png" width="800">
+      <img src="docs/chat/dil-visits.png" width="45%" alt="五个工作日的模拟入馆热力图，周二 10 时为 12 人次，周五 16 时为 120 人次。">
+    </picture>
+  </a>
+</p>
 
-<details>
-<summary>更多示例 · 手冲配方、B+ 树索引和曲柄运动</summary>
+### 交互组件 · 手冲配方
 
-### 让说明变成可操作的清单
+[![20 克咖啡粉，粉水比 1∶15。勾选闷蒸和第一段后已注水 135 克，占总量的 45%。折线图和清单对应四次注水。](docs/chat/dil-coffee.png)](http://127.0.0.1:8000/static/dil-showcase.html?answer=coffee)
 
-![手冲配方。20 克咖啡粉以 1 比 15 冲煮，累计水量折线图与注水清单并排展示，前两步已完成 135 克。](docs/chat/dil-coffee.png)
+[浏览全部 69 个示例](http://127.0.0.1:8000/static/dil-showcase.html)
 
-[试试手冲配方](http://127.0.0.1:8000/static/dil-showcase.html#coffee)　20 克咖啡粉，粉水比 1∶15，总水量是 300 克。勾选「闷蒸」和「第一段」，进度变为 135 克、45%。切到「累计水量」，下一次注水时就知道秤上的读数该停在 **225 克**。
-
-### 沿着图里的路径验证推理
-
-![B+ 树从根节点 40 向右，再从 60 向左，命中第三个叶节点中的 42。图中同时标出叶节点之间的顺序链接。](docs/chat/dil-tree.png)
-
-[试试 B+ 树索引](http://127.0.0.1:8000/static/dil-showcase.html#tree)　选择 42，沿蓝线经过 40 和 60，最后在叶节点中找到它。再选 55，看看为什么走过相同的分支却没有命中。绿色箭头表示叶节点之间的顺序链接，和从根向下查找的路径各有用途。
-
-### 暂停一个正在发生的过程
-
-![曲柄滑块机构暂停在 62 度。蓝色曲柄通过连杆带动绿色滑块，半径 58 毫米，行程 116 毫米。](docs/chat/dil-crank.png)
-
-[试试曲柄滑块](http://127.0.0.1:8000/static/dil-showcase.html#crank)　先播放一圈，再暂停并调整曲柄半径。在这个对心机构中，半径为 58 mm 时，滑块的行程是 116 mm。拖动滑块后，连杆长度保持 230 mm，图形和行程读数一起变化。
-
-还可以浏览 [布局与窄屏预览](http://127.0.0.1:8000/static/dil-showcase.html#layout)、[技术问答](http://127.0.0.1:8000/static/dil-showcase.html#tech) 和 [动画与过渡](http://127.0.0.1:8000/static/dil-showcase.html#motion)。
-
-</details>
-
-## 留白还支持什么
+## ChatPrism 还支持什么
 
 - **图文混排**。Markdown、公式、代码和表格可以穿插在 33 个 DIL 组件之间。内联 SVG 支持动画和放大查看，11 种图表覆盖趋势、分布、占比和流向等场景。
 - **本地交互**。同一条消息里的控件可以共同驱动图形、读数和说明。拖动参数、切换选项、暂停演示都无需发起新一轮对话。
-- **多轮会话**。历史消息和草稿保存在本地，重试会保留原回答。重新打开会话时，浏览器用保存的回答源码重建界面。
+- **多轮会话**。历史消息和草稿保存在本地。重新生成会覆盖当前回答，保留后续对话。编辑用户消息并发送后，新回答生成成功时会替换该消息之后的对话。重新打开会话时，浏览器用保存的回答源码重建界面。
 - **模型切换**。可保存多组模型、接口地址和密钥，也能连接本地 vLLM。联网配图按需开启。
 
 > [深入阅读渲染架构 →](docs/architecture.md)　从模型输出到浏览器更新，查看消息分块、状态共享、组件目录、局部修复与回归测试。
-
-## 我是怎么一步步摸索出来的
-
-### 第一步，翻出以前的聊天记录，按下 F12
-
-我把以前和 ChatGPT 聊过的内容翻了出来，专挑那些带图、带卡片、能操作的回答。打开浏览器开发者工具，用元素选择器点到对应的位置，看看每一块到底是怎么显示出来的。
-
-看起来都像一张图，点进去却很不一样。有些能直接找到 `<svg>`，有些是由文字、图标和容器排出来的 HTML 元素，还有些用 `<iframe>` 嵌入了一个小网页。遇到能输入、能点击的模拟器，还能看到 HTML、CSS 和 JavaScript 如何配合。
-
-F12 能让我看到浏览器最后渲染了什么，却看不到模型最初收到了什么指令。网页版也没有给出内部系统提示词。于是我换了个问法，把想弄清楚的机制藏进具体任务里，拿一张图、一段代码、一个操作去追问，再对照页面上实际出现的元素。最开始，我只摸清了几种常见的展示形式。
-
-### 第一版，给每种视觉内容分配一个代码围栏
-
-当时我的想法很直接。既然能分辨出几种展示形式，就让模型在 Markdown 里标明类型，前端读到对应的围栏，再交给各自的渲染器。
-
-| 我想显示的内容 | 当时约定的围栏开头 | 浏览器负责的事 |
-| --- | --- | --- |
-| 结构图、路径图 | <code>```svg-render</code> | 校验并绘制 SVG |
-| 图文卡片、参数面板 | <code>```html-render</code> | 解析布局和控件 |
-| 可操作的小应用 | <code>```app-render</code> | 在隔离环境中运行页面 |
-| 联网图片 | <code>```image-render</code> | 按检索词取图并排列 |
-
-这套方案很快就能出图，但越做越别扭。每增加一种表现形式，我都要再补一套格式、属性和使用规则。**我当时测下来，最高一次消耗了 1 万多个 token。**
-
-更麻烦的是布局。拿一份手冲配方来说，我想把粉量滑块放在左边，注水清单放在右边，再在下面接一张曲线图。分开写，各块很难共享一个粉量值。全塞进一个小应用，模型又得重新写一遍布局和交互逻辑。我明明只想让几个元素配合起来，却得先决定整段回答该装进哪个围栏。
-
-### 转折点，开始研究一条回答内部怎样组合
-
-我又回到网页版继续追问。图片搜索回来后，谁决定它们怎么排列？画面里的字是图的一部分，还是旁边的文本组件？滑块和图表又如何共享一个值？[后面保留了当时的提问和截图。](#我在网页版里追问了什么)
-
-后来读到 OpenAI 的[《我们如何构建 ChatGPT 的智能界面》](https://openai.com/zh-Hans-CN/index/how-we-built-intelligent-ui/)。打开原文，点一下 **「显示结构」**，再点 **「重播构建过程」**，就能看到一条回答从源码到界面的过程。
-
-<details>
-<summary>查看 OpenAI 官方演示 · ChatGPT 如何在图表和表格之间切换</summary>
-
-<p align="center">
-  <a href="https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt"><img width="620" src="https://images.ctfassets.net/j22is2dtoxu1/lbas_img_YAqHArhfgBWGOEsGu8Lyo5X6PPAvhjhQt5_2-ODwPVQ/2a600ce9583711886e7791dc4a68dd8c/lbas_img_YAqHArhfgBWGOEsGu8Lyo5X6PPAvhjhQt5_2-ODwPVQ.gif" alt="ChatGPT 中的交互图表。悬停查看每天的收入，再从图表菜单切换到表格视图。"></a>
-  <br>
-  <sub>ChatGPT 的图表交互演示，来自 <a href="https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt">OpenAI 帮助中心</a>。</sub>
-</p>
-
-</details>
-
-原文里最打动我的地方，是模型可以用熟悉的 Markdown、JavaScript 和 JSX 组合基础组件。再看手冲配方，我首先考虑的就变成了**哪些元素需要共享同一个粉量值**。
-
-我把这个思路用在留白自己的 DIL 2.0 里。正文讲规则，状态保存粉量，组件负责显示和接收输入。后面的内容还在生成时，浏览器会尽量复用已有控件，保留刚刚调好的数值。
-
-<p align="center">
-  <img src="docs/chat/reply-source.svg" width="410" alt="回复源码节选。Markdown 解释粉水比，DIL 声明咖啡粉用量并计算水量，JSX 风格组件绑定滑块和读数。">
-  <img src="docs/chat/reply-preview.svg" width="410" alt="渲染效果示意。咖啡粉从 20 克调到 24 克，总注水量从 300 克变为 360 克。">
-</p>
-
-同一份手冲配方，把咖啡粉从 **20 克**调到 **24 克**，注水量就从 **300 克**变成 **360 克**。这次计算发生在浏览器里，模型不用重新回答。
-
-### 我在网页版里追问了什么
-
-有一次，ChatGPT 给我画了一张 Redis 结构图。我让它给出对应的 XML，结果发现，**代码里的颜色和刚才看到的图对不上**。屏幕上的效果有多少写在图里，又有多少来自外面的界面？我开始留意这个区别。
-
-我把那段时间围绕 DIL 的六次追问整理到同一页，省略了中间的回答，方便顺着问题看下去。
-
-<p align="center">
-  <img src="docs/chat/explore-questions.svg" width="680" alt="六次追问的整理图。什么是 DIL？写 HTML 做可视化也用 DIL 吗？有哪些组件？这张图的 DIL 是什么样的？图片搜索结果如何布局？交互组件怎么画？">
-</p>
-
-#### 当时的四张原始截图
-
-我把开发者工具里看到的结构和两份 HTML 源码拿去讨论。下面这次回答把 SVG、原生 HTML 组件和交互应用并排列了出来，正好能看出我最初为什么会想到分开渲染。
-
-[![网页对话原图。根据页面元素与两份 HTML 源码讨论 SVG、原生组件和交互应用。](docs/chat/explore-rendering.png)](docs/chat/explore-rendering.png)
-
-<details>
-<summary>原图 2 · Redis 图里的颜色为什么和 XML 对不上？</summary>
-
-![网页对话原图。对照 SVG 与 XML 中的颜色、透明度和边框。](docs/chat/explore-colors.png)
-
-</details>
-
-<details>
-<summary>原图 3、4 · 什么是 DIL？DIL 有哪些组件？</summary>
-
-![网页对话原图。询问 DIL 的含义，并比较 Markdown、HTML、SVG 和 JSX。](docs/chat/explore-dil.png)
-
-![网页对话原图。追问组件分类时，回答又对 DIL 这个名称作了修正。](docs/chat/explore-components.png)
-
-</details>
-
-这几次回答里还有个值得保留的矛盾。一次回答把 DIL 说成 ChatGPT 使用的标记语言，另一次又提醒我，OpenAI 公开介绍的是 **Intelligent UI**。我把这些对话当作设计线索。本文所说的 **DIL 2.0** 指的是留白自己实现的协议，具体语法和运行方式可以在[架构文档](docs/architecture.md)里查看。
 
 ## 如何部署
 
@@ -169,7 +138,9 @@ F12 能让我看到浏览器最后渲染了什么，却看不到模型最初收�
 
 需要 Python 3.10 或更高版本。FastAPI 在同一个端口提供页面和 API，前端使用原生 ES 模块及仓库内的依赖，运行应用无需安装 Node.js 或执行前端构建。
 
-**Windows** 用户可直接运行 [start.cmd](start.cmd)。脚本会检查依赖，必要时创建虚拟环境并安装依赖，然后在本机的 8000 端口启动服务。
+本版应用使用 MySQL 8.0 和同步 SQLAlchemy。启动前先完成[正式库准备和数据迁移](docs/mysql-phase2.md)。旧版 SQLite 文件保留作迁移快照。缺少业务库或原分组密钥时服务会停止启动。
+
+**Windows** 用户完成数据库准备后可运行 [start.cmd](start.cmd)。脚本会检查依赖，必要时创建虚拟环境并安装依赖，然后在本机的 8000 端口启动服务。
 
 **手动启动**时，在项目根目录运行以下命令。
 
@@ -219,9 +190,101 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8000
 
 ### 4. 备份与发布
 
-- **本地存储**使用 `data/chat.db` 保存消息、草稿、设置和调用分组。分组 API Key 通过 Fernet 加密，密钥文件为 `data/chat.key`。这项加密只覆盖分组密钥，聊天内容与图片仍需自行保护。
-- **升级与备份**时请分别妥善保管数据库和匹配的密钥文件，恢复分组需要两者。升级旧数据库时会迁移分组密钥并清除旧设置中的明文副本，较早的备份仍可能含明文。请勿提交 `.env` 或 `data/`。
+- **本地存储**使用 MySQL 业务库 `chatprism` 保存消息、草稿、设置和调用分组。分组 API Key 通过 Fernet 加密，密钥文件为 `data/chat.key`。这项加密只覆盖分组密钥，聊天内容与图片仍需自行保护。
+- **升级与备份**时请分别妥善保管数据库和匹配的密钥文件，恢复分组需要两者。迁移要求旧库分组已加密。较早的备份仍可能含明文。迁移后新增消息只写入 MySQL。请勿提交 `.env` 或 `data/`。
 
 默认只监听本机地址。使用云端模型时，所需对话内容会发送到选定的上游。若需多人访问，请先配置访问控制并评估会话与配置的共享范围。
 
-在源码仓库中运行 `python package.py` 生成 `dist/chatBox-release.zip`。发布包按 `package.py` 中的文件清单收录应用、组件图鉴和文档配图，不包含个人配置、数据库和密钥。
+在源码仓库中运行 `python package.py` 生成 `dist/ChatPrism-release.zip`。发布包按 `package.py` 中的文件清单收录应用、组件图鉴和文档配图，不包含个人配置、数据库和密钥。
+
+## 我是怎么一步步摸索出来的
+
+<details>
+<summary>展开探索记录 · 从 F12 到 DIL 2.0</summary>
+
+### 第一步，翻出以前的聊天记录，按下 F12
+
+我把以前和 ChatGPT 聊过的内容翻了出来，专挑那些带图、带卡片、能操作的回答。打开浏览器开发者工具，用元素选择器点到对应的位置，看看每一块到底是怎么显示出来的。
+
+看起来都像一张图，点进去却很不一样。有些能直接找到 `<svg>`，有些是由文字、图标和容器排出来的 HTML 元素，还有些用 `<iframe>` 嵌入了一个小网页。遇到能输入、能点击的模拟器，还能看到 HTML、CSS 和 JavaScript 如何配合。
+
+F12 能让我看到浏览器最后渲染了什么，却看不到模型最初收到了什么指令。网页版也没有给出内部系统提示词。于是我换了个问法，把想弄清楚的机制藏进具体任务里，拿一张图、一段代码、一个操作去追问，再对照页面上实际出现的元素。最开始，我只摸清了几种常见的展示形式。
+
+### 第一版，给每种视觉内容分配一个代码围栏
+
+当时我的想法很直接。既然能分辨出几种展示形式，就让模型在 Markdown 里标明类型，前端读到对应的围栏，再交给各自的渲染器。
+
+| 我想显示的内容 | 当时约定的围栏开头 | 浏览器负责的事 |
+| --- | --- | --- |
+| 结构图、路径图 | <code>```svg-render</code> | 校验并绘制 SVG |
+| 图文卡片、参数面板 | <code>```html-render</code> | 解析布局和控件 |
+| 可操作的小应用 | <code>```app-render</code> | 在隔离环境中运行页面 |
+| 联网图片 | <code>```image-render</code> | 按检索词取图并排列 |
+
+这套方案很快就能出图，但越做越别扭。每增加一种表现形式，我都要再补一套格式、属性和使用规则。**我当时测下来，最高一次消耗了 1 万多个 token。**
+
+更麻烦的是布局。拿一份手冲配方来说，我想把粉量滑块放在左边，注水清单放在右边，再在下面接一张曲线图。分开写，各块很难共享一个粉量值。全塞进一个小应用，模型又得重新写一遍布局和交互逻辑。我明明只想让几个元素配合起来，却得先决定整段回答该装进哪个围栏。
+
+### 转折点，开始研究一条回答内部怎样组合
+
+我又回到网页版继续追问。图片搜索回来后，谁决定它们怎么排列？画面里的字是图的一部分，还是旁边的文本组件？滑块和图表又如何共享一个值？[后面保留了当时的提问和截图。](#我在网页版里追问了什么)
+
+后来读到 OpenAI 的[《我们如何构建 ChatGPT 的智能界面》](https://openai.com/zh-Hans-CN/index/how-we-built-intelligent-ui/)。打开原文，点一下 **「显示结构」**，再点 **「重播构建过程」**，就能看到一条回答从源码到界面的过程。
+
+<details>
+<summary>查看 OpenAI 官方演示 · ChatGPT 如何在图表和表格之间切换</summary>
+
+<p align="center">
+  <a href="https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt"><img width="620" src="https://images.ctfassets.net/j22is2dtoxu1/lbas_img_YAqHArhfgBWGOEsGu8Lyo5X6PPAvhjhQt5_2-ODwPVQ/2a600ce9583711886e7791dc4a68dd8c/lbas_img_YAqHArhfgBWGOEsGu8Lyo5X6PPAvhjhQt5_2-ODwPVQ.gif" alt="ChatGPT 中的交互图表。悬停查看每天的收入，再从图表菜单切换到表格视图。"></a>
+  <br>
+  <sub>ChatGPT 的图表交互演示，来自 <a href="https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt">OpenAI 帮助中心</a>。</sub>
+</p>
+
+</details>
+
+原文里最打动我的地方，是模型可以用熟悉的 Markdown、JavaScript 和 JSX 组合基础组件。再看手冲配方，我首先考虑的就变成了**哪些元素需要共享同一个粉量值**。
+
+我把这个思路用在 ChatPrism 的 DIL 2.0 里。正文讲规则，状态保存粉量，组件负责显示和接收输入。后面的内容还在生成时，浏览器会尽量复用已有控件，保留刚刚调好的数值。
+
+<p align="center">
+  <img src="docs/chat/reply-source.svg" width="410" alt="回复源码节选。Markdown 解释粉水比，DIL 声明咖啡粉用量并计算水量，JSX 风格组件绑定滑块和读数。">
+  <img src="docs/chat/reply-preview.svg" width="410" alt="渲染效果示意。咖啡粉从 20 克调到 24 克，总注水量从 300 克变为 360 克。">
+</p>
+
+同一份手冲配方，把咖啡粉从 **20 克**调到 **24 克**，注水量就从 **300 克**变成 **360 克**。这次计算发生在浏览器里，模型不用重新回答。
+
+### 我在网页版里追问了什么
+
+有一次，ChatGPT 给我画了一张 Redis 结构图。我让它给出对应的 XML，结果发现，**代码里的颜色和刚才看到的图对不上**。屏幕上的效果有多少写在图里，又有多少来自外面的界面？我开始留意这个区别。
+
+我把那段时间围绕 DIL 的六次追问整理到同一页，省略了中间的回答，方便顺着问题看下去。
+
+<p align="center">
+  <img src="docs/chat/explore-questions.svg" width="680" alt="六次追问的整理图。什么是 DIL？写 HTML 做可视化也用 DIL 吗？有哪些组件？这张图的 DIL 是什么样的？图片搜索结果如何布局？交互组件怎么画？">
+</p>
+
+#### 当时的四张原始截图
+
+我把开发者工具里看到的结构和两份 HTML 源码拿去讨论。下面这次回答把 SVG、原生 HTML 组件和交互应用并排列了出来，正好能看出我最初为什么会想到分开渲染。
+
+[![网页对话原图。根据页面元素与两份 HTML 源码讨论 SVG、原生组件和交互应用。](docs/chat/explore-rendering.png)](docs/chat/explore-rendering.png)
+
+<details>
+<summary>原图 2 · Redis 图里的颜色为什么和 XML 对不上？</summary>
+
+![网页对话原图。对照 SVG 与 XML 中的颜色、透明度和边框。](docs/chat/explore-colors.png)
+
+</details>
+
+<details>
+<summary>原图 3、4 · 什么是 DIL？DIL 有哪些组件？</summary>
+
+![网页对话原图。询问 DIL 的含义，并比较 Markdown、HTML、SVG 和 JSX。](docs/chat/explore-dil.png)
+
+![网页对话原图。追问组件分类时，回答又对 DIL 这个名称作了修正。](docs/chat/explore-components.png)
+
+</details>
+
+这几次回答里还有个值得保留的矛盾。一次回答把 DIL 说成 ChatGPT 使用的标记语言，另一次又提醒我，OpenAI 公开介绍的是 **Intelligent UI**。我把这些对话当作设计线索。本文所说的 **DIL 2.0** 指的是 ChatPrism 实现的协议，具体语法和运行方式可以在[架构文档](docs/architecture.md)里查看。
+
+</details>

@@ -12,12 +12,12 @@
 dist
 # testing
 /coverage
-.idea
+.idea/
+.claude/
 # next.js
 /.next/
 /.vinext/
 /out/
-
 # misc
 .DS_Store
 *.pem

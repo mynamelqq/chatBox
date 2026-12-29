@@ -367,34 +367,54 @@ module.exports = async function testVisual(page) {
   }
   await frame.locator("body").evaluate(b=>b.style.minHeight="200px");
   await page.waitForFunction(()=>document.querySelector("iframe").clientHeight<500);
-  // Retry an earlier question with identical app source. The new live
-  // version must move before question 2 without replacing the first app.
+  const edit = page.locator(".message-edit").last();
+  await edit.click();
+  const field = page.locator(".message-editor textarea");
+  assert.equal(await field.inputValue(), "第二个问题");
+  await field.fill("取消这个修改");
+  await page.locator(".message-editor button").first().click();
+  assert.equal(await page.locator(".message-user .message-content").last().innerText(), "第二个问题");
+  // Regenerate the earlier answer in place, preserving the later turn.
   await page.locator(".message-retry").first().evaluate(b=>b.click());
   await page.waitForFunction(()=>requests.length===1);
   const reply = fence+"app-render\n"+app+"\n"+fence+"\n";
   await send(reply);
-  await page.waitForFunction(()=>document.querySelectorAll("iframe").length===2);
+  assert.equal(await page.locator(".message-assistant").count(), 2);
   await page.waitForSelector(".is-streaming .app-card iframe:not([data-staging]):not([data-preview])");
   const retryFrame = page.frameLocator(".app-card iframe:not([data-staging]):not([data-preview])").last();
   await retryFrame.locator("input").fill("75");
   await retryFrame.locator("button").press("Enter");
   assert.equal(await retryFrame.locator("output").innerText(),"75","before reorder");
-  messages.splice(2,0,{id:5,role:"assistant",content:reply,reply_to:1});
+  messages[1].content = reply;
   await page.evaluate(()=>stop(true));
   await page.waitForFunction(()=>!document.querySelector(".is-streaming"));
   assert.equal(await retryFrame.locator("output").innerText(),"75");
-  assert.equal(await page.frameLocator(".app-card iframe").first().locator("output").innerText(),"10");
+  assert.equal(await page.locator(".message-assistant .message-content").last().innerText(),"第二个回答");
   await retryFrame.locator("body").evaluate(()=>{location.href="https://test.invalid/nav";});
-  await page.waitForFunction(()=>document.querySelectorAll("iframe").length===1);
+  await page.waitForFunction(()=>!document.querySelector("iframe"));
   const tail = fence + "app-render\n" + app + "\n" + fence;
   await page.locator(".message-retry").first().evaluate(b=>b.click());
   await page.waitForFunction(()=>requests.length===2);
   await send(tail);
   await page.locator(".is-streaming iframe[data-preview]").waitFor();
   assert.equal(await page.locator(".is-streaming iframe:not([data-preview])").count(),0);
-  messages.splice(3,0,{id:6,role:"assistant",content:tail,reply_to:1});
+  messages[1].content = tail;
   await page.evaluate(()=>stop(true));
-  await page.waitForFunction(()=>!document.querySelector(".is-streaming") && document.querySelectorAll("iframe:not([data-preview])").length===2);
+  await page.waitForFunction(()=>!document.querySelector(".is-streaming") && document.querySelectorAll("iframe:not([data-preview])").length===1);
+  await page.locator(".message-edit").first().click();
+  await field.fill("更新的问题");
+  await page.locator(".message-editor button").last().click();
+  await page.waitForFunction(()=>requests.length===3);
+  const editedRequest = await page.evaluate(()=>requests.at(-1));
+  assert.equal(editedRequest.edit_message, true);
+  assert.equal(editedRequest.retry_of_message_id, 1);
+  assert.equal(editedRequest.content, "更新的问题");
+  await send("更新的回答");
+  messages[0].content = editedRequest.content;
+  messages.splice(1, messages.length - 1, {id:5,role:"assistant",content:"更新的回答",reply_to:1});
+  await page.evaluate(()=>stop(true));
+  await page.waitForFunction(()=>!document.querySelector(".is-streaming, .message-thinking"));
+  assert.equal(await page.locator(".message-assistant .message-content").innerText(), "更新的回答");
   await page.locator("#reset-button").evaluate(b=>b.click());
   await page.waitForFunction(()=>!document.querySelector("iframe"));
   await page.evaluate(async ()=>{

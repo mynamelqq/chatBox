@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 306" width="800" height="306" role="img" aria-labelledby="title desc">
+  <title id="title">旋转如何变成往复运动？</title>
+  <desc id="desc">曲柄半径 58 毫米，连杆长 230 毫米。曲柄每旋转一周，滑块在两个止点之间往返一次，单程 116 毫米。</desc>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#283e56"/>
+    </pattern>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#f4faff"/><stop offset=".45" stop-color="#b1c7de"/><stop offset="1" stop-color="#7c95b6"/>
+    </linearGradient>
+    <linearGradient id="slide" x2="0" y2="1">
+      <stop stop-color="#99ffe5"/><stop offset=".4" stop-color="#3cd3b2"/><stop offset="1" stop-color="#098077"/>
+    </linearGradient>
+    <g id="pin"><circle r="10" fill="#172e47" stroke="#f0f6ff" stroke-width="2"/><circle r="4" fill="#d8e6fa"/></g>
+    <g id="hole"><circle cx="0" cy="-48" r="17" fill="#122136" stroke="#5777a7"/></g>
+  </defs>
+  <style>
+    text{font:17px "Segoe UI","Microsoft YaHei",sans-serif;fill:#e1ecff;text-anchor:middle}
+    .piston{transform:translateX(72.5px)}
+    /* At 1.25 px/mm the crank and rod measure 72.5 and 287.5 px.
+       For angle a, x = r cos(a) + sqrt(L² - (r sin(a))²). */
+    @media(prefers-reduced-motion:no-preference){
+      .drive{animation:turn 4s linear infinite}
+      .piston{animation:travel 4s linear infinite}
+      .rod{animation:tilt 4s linear infinite}
+      @keyframes turn{to{transform:rotate(360deg)}}
+      @keyframes travel{
+        0%{transform:translateX(72.50px)}
+        3.125%{transform:translateX(70.76px)}
+        6.25%{transform:translateX(65.64px)}
+        9.375%{transform:translateX(57.45px)}
+        12.5%{transform:translateX(46.66px)}
+        15.625%{transform:translateX(33.89px)}
+        18.75%{transform:translateX(19.83px)}
+        21.875%{transform:translateX(5.21px)}
+        25%{transform:translateX(-9.29px)}
+        28.125%{transform:translateX(-23.08px)}
+        31.25%{transform:translateX(-35.66px)}
+        34.375%{transform:translateX(-46.67px)}
+        37.5%{transform:translateX(-55.87px)}
+        40.625%{transform:translateX(-63.12px)}
+        43.75%{transform:translateX(-68.32px)}
+        46.875%{transform:translateX(-71.46px)}
+        50%{transform:translateX(-72.50px)}
+        53.125%{transform:translateX(-71.46px)}
+        56.25%{transform:translateX(-68.32px)}
+        59.375%{transform:translateX(-63.12px)}
+        62.5%{transform:translateX(-55.87px)}
+        65.625%{transform:translateX(-46.67px)}
+        68.75%{transform:translateX(-35.66px)}
+        71.875%{transform:translateX(-23.08px)}
+        75%{transform:translateX(-9.29px)}
+        78.125%{transform:translateX(5.21px)}
+        81.25%{transform:translateX(19.83px)}
+        84.375%{transform:translateX(33.89px)}
+        87.5%{transform:translateX(46.66px)}
+        90.625%{transform:translateX(57.45px)}
+        93.75%{transform:translateX(65.64px)}
+        96.875%{transform:translateX(70.76px)}
+        100%{transform:translateX(72.50px)}
+      }
+      @keyframes tilt{
+        0%{transform:rotate(0deg)}
+        3.125%{transform:rotate(-2.82deg)}
+        6.25%{transform:rotate(-5.538deg)}
+        9.375%{transform:rotate(-8.054deg)}
+        12.5%{transform:rotate(-10.272deg)}
+        15.625%{transform:rotate(-12.103deg)}
+        18.75%{transform:rotate(-13.472deg)}
+        21.875%{transform:rotate(-14.319deg)}
+        25%{transform:rotate(-14.606deg)}
+        28.125%{transform:rotate(-14.319deg)}
+        31.25%{transform:rotate(-13.472deg)}
+        34.375%{transform:rotate(-12.103deg)}
+        37.5%{transform:rotate(-10.272deg)}
+        40.625%{transform:rotate(-8.054deg)}
+        43.75%{transform:rotate(-5.538deg)}
+        46.875%{transform:rotate(-2.82deg)}
+        50%{transform:rotate(0deg)}
+        53.125%{transform:rotate(2.82deg)}
+        56.25%{transform:rotate(5.538deg)}
+        59.375%{transform:rotate(8.054deg)}
+        62.5%{transform:rotate(10.272deg)}
+        65.625%{transform:rotate(12.103deg)}
+        68.75%{transform:rotate(13.472deg)}
+        71.875%{transform:rotate(14.319deg)}
+        75%{transform:rotate(14.606deg)}
+        78.125%{transform:rotate(14.319deg)}
+        81.25%{transform:rotate(13.472deg)}
+        84.375%{transform:rotate(12.103deg)}
+        87.5%{transform:rotate(10.272deg)}
+        90.625%{transform:rotate(8.054deg)}
+        93.75%{transform:rotate(5.538deg)}
+        96.875%{transform:rotate(2.82deg)}
+        100%{transform:rotate(0deg)}
+      }
+    }
+  </style>
+  <rect width="800" height="306" rx="18" fill="#102138"/>
+  <rect width="800" height="306" rx="18" fill="url(#grid)"/>
+  <path d="M296 96H625V196H296Z" fill="#0d192b"/>
+  <path d="M296 96H625M296 196H625" stroke="#91aac6" stroke-width="6"/>
+  <path d="M38 146H660" fill="none" stroke="#6684a8" stroke-dasharray="8 6"/>
+  <g transform="translate(172 146)">
+    <circle r="95" fill="#213f70" stroke="#638eda" stroke-width="3"/>
+    <g class="drive">
+      <circle r="85" fill="none" stroke="#88b7ff" stroke-width="4" stroke-dasharray="2 9.126"/>
+      <circle r="72.5" fill="none" stroke="#74a4f7" stroke-dasharray="4 4"/>
+      <use href="#hole"/><use href="#hole" transform="rotate(60)"/><use href="#hole" transform="rotate(120)"/><use href="#hole" transform="rotate(180)"/><use href="#hole" transform="rotate(240)"/><use href="#hole" transform="rotate(300)"/>
+      <path d="M0 0H72.5" stroke="#70acff" stroke-width="27" stroke-linecap="round"/>
+      <use href="#pin"/>
+    </g>
+  </g>
+  <g transform="translate(459.5 146)">
+    <g class="piston">
+      <rect x="-32" y="-44" width="103" height="88" rx="7" fill="url(#slide)"/>
+      <path d="M46 -44V44M57 -44V44" stroke="#145359" stroke-width="6"/>
+      <g class="rod">
+        <rect x="-302.5" y="-13" width="317.5" height="26" rx="13" fill="url(#steel)"/>
+        <rect x="-257" y="-5" width="226" height="10" rx="5" fill="#536d91"/>
+        <circle cx="-287.5" r="11" fill="#ffb95c" stroke="#132439" stroke-width="3"/>
+      </g>
+      <use href="#pin"/>
+    </g>
+  </g>
+  <g fill="none" stroke="#65e6d1" stroke-width="1.6">
+    <path d="M387 203V241M532 203V241M387 231H532M397 226L387 231L397 236M522 226L532 231L522 236"/>
+  </g>
+  <text x="172" y="275">曲柄半径 58 mm</text>
+  <text x="459.5" y="275" style="fill:#76eed7">滑块行程 116 mm</text>
+  <text x="459.5" y="68">连杆 230 mm</text>
+  <text x="706" y="137" style="fill:#76eed7">滑块</text>
+  <path d="M671 160H741M681 154L671 160L681 166M731 154L741 160L731 166" fill="none" stroke="#65e6d1" stroke-width="2"/>
+</svg>
