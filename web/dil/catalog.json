@@ -16,7 +16,7 @@
         "props": ["id", "key", "columns", "minWidth", "gap", "align"]
       },
       "grid-item": {
-        "props": ["id", "key", "colSpan", "rowSpan"]
+        "props": ["id", "key", "colSpan", "rowSpan", "align"]
       },
       "card": {
         "props": ["id", "key", "padding", "gap", "tone", "border", "radius", "background", "variant", "interactive"]
@@ -54,10 +54,10 @@
         "props": ["key", "color", "title", "icon"]
       },
       "metric": {
-        "props": ["key", "label", "value", "delta", "color", "variant"]
+        "props": ["key", "label", "value", "unit", "delta", "color", "variant", "align"]
       },
       "progress": {
-        "props": ["key", "value", "max", "color", "variant", "label"]
+        "props": ["key", "value", "max", "color", "variant", "size", "showValue", "label"]
       }
     },
     "controls": {
@@ -74,7 +74,7 @@
         "props": ["key", "label", "description", "checked", "onChange", "color", "size", "disabled"]
       },
       "button": {
-        "props": ["key", "onClick", "action", "actionParams", "color", "variant", "size", "block", "disabled"]
+        "props": ["key", "onClick", "action", "actionParams", "icon", "color", "variant", "size", "block", "disabled"]
       },
       "input": {
         "props": ["key", "type", "value", "onChange", "placeholder", "min", "max", "step", "label", "disabled"]
@@ -83,7 +83,7 @@
         "props": ["key", "options", "value", "onChange", "label", "disabled"]
       },
       "tabs": {
-        "props": ["key", "value", "defaultValue", "onChange"]
+        "props": ["key", "value", "defaultValue", "variant", "onChange"]
       },
       "tab": {
         "props": ["key", "value", "label"]

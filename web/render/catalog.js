@@ -1,5 +1,9 @@
 async function loadCatalog() {
   try {
+    if (typeof window === "undefined" && typeof process !== "undefined" && process.versions?.node) {
+      const { readFile } = await import("node:fs/promises");
+      return JSON.parse(await readFile(new URL("./catalog.json", import.meta.url), "utf8"));
+    }
     const response = await fetch(new URL("./catalog.json", import.meta.url));
     if (!response.ok) throw Error("能力清单缺失");
     const value = await response.json();

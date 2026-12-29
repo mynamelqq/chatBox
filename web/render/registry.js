@@ -6,7 +6,7 @@ import { createCode } from "./markdown.js";
 import { createChart } from "./chart.js?v=2";
 import { createThree } from "./three.js?v=2";
 import { createImageCard, prepareGallery } from "./image.js?v=gallery-6";
-import { createDilBlock } from "../dil/components.js?v=dil-17";
+import { createDilBlock } from "../dil/components.js?v=dil-20";
 export { prepareGallery };
 
 const factories = new Map([["html", createLayout], ["app", createAppFrame],

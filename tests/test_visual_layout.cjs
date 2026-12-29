@@ -64,13 +64,31 @@ async function testVisualLayout(page) {
   <box padding={6} gap={7}><text>兼容</text></box>
 </card>
 
+<card variant="soft" border>
+  <col>
+    <row><icon name="folder"/><text>文件信息</text></row>
+    <caption>文件属性</caption>
+    <grid columns={2} minWidth={360}>
+      <text>created_at</text><text color="muted">创建时间</text>
+      <text>last_modified_timestamp</text><text color="muted">修改时间</text>
+    </grid>
+  </col>
+</card>
+
 | 数量 | 左对齐 | 居中 | 不同单位 | 混合 |
 | --- | :--- | :---: | --- | --- |
 ${rows}`, messages);
   for (const width of [280, 320, 360, 640, 900]) {
     const stats = await measure(page, message, width);
     assert.equal(stats.width, width);
-    assert.deepEqual(stats.columns, [width < 300 ? 1 : 2, width <= 360 ? 1 : 2]);
+    assert.deepEqual(stats.columns, [width < 300 ? 1 : 2, width <= 360 ? 1 : 2, 2]);
+    const cells = message.locator(".dil-grid").last();
+    assert.ok(await cells.evaluate(grid => {
+      const [key, value, nextKey, nextValue] = grid.children;
+      return grid.scrollWidth <= grid.clientWidth &&
+        key.offsetTop === value.offsetTop && nextKey.offsetTop === nextValue.offsetTop &&
+        value.offsetLeft === nextValue.offsetLeft && value.offsetLeft > key.offsetLeft;
+    }));
     assert.deepEqual(stats.align.slice(0, 4), ["start", "right", "right", "center"]);
     assert.deepEqual(stats.align.slice(4), ["right", "left", "center", "start", "start"]);
     assert.equal(await message.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
@@ -78,6 +96,11 @@ ${rows}`, messages);
   const style = (locator, prop) => locator.evaluate((el, key) => getComputedStyle(el)[key], prop);
   const first = message.locator(".dil-card").first();
   const second = message.locator(".dil-card").nth(1);
+  const details = message.locator(".dil-card").last();
+  assert.equal(await style(details, "borderTopWidth"), "1px");
+  assert.equal(await style(details.locator(".dil-row .dil-text"), "fontWeight"), "600");
+  assert.ok(await details.evaluate(card =>
+    card.querySelector(".dil-caption").offsetLeft === card.querySelector(".dil-row .dil-text").offsetLeft));
   assert.equal(await style(first.locator(".dil-svg-wrap"), "borderTopWidth"), "0px");
   assert.equal(await style(first.locator(".dil-metric").first(), "borderTopWidth"), "0px");
   assert.equal(await style(second, "paddingTop"), "16px");

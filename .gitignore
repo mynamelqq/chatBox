@@ -17,7 +17,7 @@ dist
 /.next/
 /.vinext/
 /out/
-
+.idea/workspace.xml
 # misc
 .DS_Store
 *.pem

@@ -476,11 +476,17 @@ module.exports = async function testDilE2E(page) {
       customWins: Boolean(customTarget && customTarget.querySelector("path")?.getAttribute("fill") === "#dc2626"),
       captionText: svgWraps[0].querySelector(".dil-svg-caption")?.textContent,
     };
+    // This isolated adapter fixture doesn't load the block's theme stylesheet.
+    host.style.setProperty("--svg-line", "#7b818c");
     const repeated = '{@body const [pos,setPos]=DIL.useState(0)}' +
       '<button onClick={() => setPos(1)}>切换</button>' +
       '<svg viewBox="0 0 360 120" strokeLinecap="butt">' +
       '<g stroke="red">{#each [1,2] as n, i}<line x1={20+i*60} x2={55+i*60} y1="25" y2="25"/>{/each}</g>' +
       '<path d="M20 30 V60 H120" markerEnd="url(#dil-arrow)"/>' +
+      '<path d="M120 60 H150 M150 30 V90"/>' +
+      '<path d="M150 30 H180" arrow/>' +
+      '<path d="M150 90 H180" stroke="none"/>' +
+      '<path d="M200 30 H230 V60 Z"/>' +
       '<g stroke="blue" fill="none" strokeWidth="3"><path d="M20 70 H100" markerEnd="url(#dil-arrow)"/></g>' +
       '<text x={20+pos*60} y="100" textAnchor="middle">{pos}</text></svg>';
     ctrl.update(repeated, {streaming:true});
@@ -489,12 +495,17 @@ module.exports = async function testDilE2E(page) {
     ctrl.update(repeated + '<text>阶段 {pos}</text>');
     const scene = root.querySelector("svg");
     const edge = scene.querySelector(":scope > path");
+    const [, trunk, branch, hidden, shape] = scene.querySelectorAll(":scope > path");
     const styled = getComputedStyle(scene.querySelector("g > path"));
     result.repeated = {
       cap: getComputedStyle(scene).strokeLinecap,
       width: getComputedStyle(scene.querySelector("line")).strokeWidth,
       coords: [...scene.querySelectorAll("line")].map(line => line.getAttribute("x1")),
       arrow: [edge.getAttribute("stroke"), edge.getAttribute("fill")],
+      trunk: [getComputedStyle(trunk).stroke === getComputedStyle(branch).stroke,
+        getComputedStyle(trunk).stroke !== "none", getComputedStyle(trunk).fill, trunk.hasAttribute("marker-end")],
+      hidden: getComputedStyle(hidden).stroke,
+      filled: getComputedStyle(shape).fill !== "none" && getComputedStyle(shape).stroke === "none",
       inherited: [styled.stroke, styled.strokeWidth],
       label: [scene.querySelector("text").getAttribute("x"), root.querySelector(".dil-text").textContent],
       retained: root.querySelector("button") === advance,
@@ -562,7 +573,7 @@ module.exports = async function testDilE2E(page) {
       separated:boxes.length === 2 && (boxes[0].bottom <= boxes[1].top || boxes[1].bottom <= boxes[0].top),
       boxStyle:[outerBox.style.borderRadius, outerBox.style.padding, outerBox.style.gap],
     };
-    const { createDilBlock } = await import("/static/dil/components.js?v=dil-17");
+    const { createDilBlock } = await import("/static/dil/components.js?v=dil-18");
     const blockRenderer = createDilBlock();
     document.body.append(blockRenderer.element);
     blockRenderer.update({
@@ -573,9 +584,15 @@ module.exports = async function testDilE2E(page) {
       source:
         '{@body const [enabled, setEnabled] = DIL.useState(false)}\n' +
         '<card padding={16} gap={12}>' +
-        '  <row justify="between" align="center"><title size="md">默认设计语言</title><badge color="success">推荐默认</badge></row>' +
+        '  <row justify="between" align="center"><title size="md">默认设计语言</title><badge color="success" size="xs">推荐默认</badge></row>' +
         '  <switch label="开启自动缓存" description="命中时跳过上游请求" checked={enabled} onChange={setEnabled} color="success" />' +
         '  <text>{enabled ? "开关已开" : "开关已关"}</text>' +
+        '  <divider spacing="lg" />' +
+        '  <row gap={8}><input placeholder="过滤关键字"/><button icon="refresh-ccw" color="purple" size="xs">重置</button></row>' +
+        '  <row><icon name="lucide-database"/><icon name="lucide-code-2"/><icon name="unknown-icon"/></row>' +
+        '  <metric label="命中率" value={92} unit="%" align="center" />' +
+        '  <progress value={42} label="进度" size="sm" showValue={false} />' +
+        '  <tabs variant="pills"><tab label="一">A</tab><tab label="二">B</tab></tabs>' +
         '  <grid columns={2} gap={12}>' +
         '    <card tone="neutral"><title size="xl">Aa</title><text size="sm" color="secondary">简洁排版</text><title size="md">清晰的信息层级</title></card>' +
         '    <card tone="info"><icon name="git-branch" size="xl" color="info"/><text size="sm" color="info">模块化</text><title size="md" color="info">卡片与分组布局</title></card>' +
@@ -599,6 +616,10 @@ module.exports = async function testDilE2E(page) {
     const badgeEl = styledRoot.querySelector(".dil-row > .dil-badge");
     const gitIcon = styledRoot.querySelector('.dil-icon[data-name="git-branch"]');
     const aliasIcon = styledRoot.querySelector('.dil-icon[data-name="alert-triangle"]');
+    const iconStyle = name => getComputedStyle(styledRoot.querySelector(`.dil-icon[data-name="${name}"]`));
+    result.iconMasks = ["lucide-database", "lucide-code-2"].map(name =>
+      iconStyle(name).maskImage.includes("data:image/svg+xml"));
+    result.unknownIcon = iconStyle("unknown-icon").display;
     result.cardGrid = {
       tones: [...styledRoot.querySelectorAll(".dil-card[data-tone]")].map(c => c.dataset.tone),
       rowFullWidth: headerRow.style.width === "100%" && headerRow.style.justifyContent === "space-between",
@@ -608,6 +629,14 @@ module.exports = async function testDilE2E(page) {
       fullLucideLoaded: getComputedStyle(gitIcon).getPropertyValue("--icon").includes("data:image/svg+xml"),
       aliasResolved: getComputedStyle(aliasIcon).getPropertyValue("--icon").includes("data:image/svg+xml"),
       switchToggled: beforeSw === "false" && afterSw === "true" && sw.classList.contains("is-checked") && swText === "开关已开",
+      propConsistency: [
+        styledRoot.querySelector(".dil-divider").dataset.spacing === "lg",
+        badgeEl.dataset.size === "xs",
+        styledRoot.querySelector(".dil-metric-value").textContent === "92%",
+        styledRoot.querySelector(".dil-progress .dil-slider-head").textContent === "进度",
+        Boolean(styledRoot.querySelector('.dil-button[data-color="purple"] .dil-icon[data-name="refresh-ccw"]')),
+        styledRoot.querySelector(".dil-tabs").dataset.variant === "pills",
+      ].every(Boolean),
     };
     blockRenderer.destroy();
     blockRenderer.element.remove();
@@ -619,10 +648,12 @@ module.exports = async function testDilE2E(page) {
   assert.deepEqual(checks, {
     palette: ["rgb(255, 241, 230)", "rgb(237, 240, 243)"], enlarged: true, readable: true,
     wrapped: 2, afterWrap: "结束",
+    iconMasks: [true, true], unknownIcon: "none",
     repeated: {cap:"butt", width:"1.6px", coords:["20","80"], arrow:["var(--svg-line)","none"],
+      trunk:[true,true,"none",false], hidden:"none", filled:true,
       inherited:["rgb(0, 0, 255)","3px"], label:["80","阶段 1"], retained:true},
     bindings: {label:"确认", code:["b",'"b"'], emphasis:2, note:"b", separated:true, boxStyle:["12px","12px","10px"]},
-    cardGrid: {tones:["neutral","info","success","purple"], rowFullWidth:true, badgeCentered:true, purpleBg:true, purpleBorderless:true, fullLucideLoaded:true, aliasResolved:true, switchToggled:true},
+    cardGrid: {tones:["neutral","info","success","purple"], rowFullWidth:true, badgeCentered:true, purpleBg:true, purpleBorderless:true, fullLucideLoaded:true, aliasResolved:true, switchToggled:true, propConsistency:true},
     focus: true, controls: ["中文测试", "73", true], references: true,
     seriesCount: 1, reused: true, recovered: true, disposed: true,
     duplicate: [true,true,"one","two","1","9","2"], reset: ["","",0,"0"], numeric: "3",

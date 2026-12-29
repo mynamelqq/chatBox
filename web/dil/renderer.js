@@ -67,6 +67,17 @@ const straightLink = new RegExp(
   "^M\\s*(" + coord + ")" + sep + "(" + coord + ")\\s*([LlHhVv])\\s*(" + coord + ")(?:" + sep + "(" + coord + "))?$"
 );
 
+function matchStraightLink(part) {
+  const match = straightLink.exec(part.trim());
+  if (!match || (match[3].toUpperCase() === "L") !== (match[5] !== undefined)) return null;
+  return match;
+}
+
+// Only infer line paint when every subpath is a single straight segment.
+export function isStraightConnector(d) {
+  return d.split(/(?=M)/).every(matchStraightLink);
+}
+
 function separateLinks(node) {
   const p = node.props;
   if (node.tag !== "path" || node.children.length || p.id != null ||
@@ -77,11 +88,10 @@ function separateLinks(node) {
   if (parts.length < 2 || parts.length > 64) return node;
   const links = [];
   for (const part of parts) {
-    const match = straightLink.exec(part.trim());
+    const match = matchStraightLink(part);
     if (!match) return node;
     const [, x, y, op, a, b] = match;
     const command = op.toUpperCase();
-    if ((command === "L") !== (b !== undefined)) return node;
     const relative = op !== command;
     const x2 = command === "V" ? +x : +a + (relative ? +x : 0);
     const y2 = command === "H" ? +y : Number(b ?? a) + (relative ? +y : 0);

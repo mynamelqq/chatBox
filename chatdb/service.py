@@ -112,9 +112,10 @@ class ChatService:
             if (content, images, title) == (row.draft_content, row.draft_has_images, row.title):
                 return
             changed = title != row.title
+            previous_time = row.updated_at
             row.draft_content, row.draft_has_images, row.title = content, images, title
             row.updated_at = repo.now() if content else latest or row.created_at
-            if changed:
+            if changed or row.updated_at != previous_time:
                 mark_changed(db, row)
 
     def delete(self, sid):

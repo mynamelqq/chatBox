@@ -10,14 +10,16 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="/static/favicon.svg" />
     <link rel="stylesheet" href="/static/style.css?v=prism-2" />
     <script defer src="/static/vendor/markdown-it.min.js"></script>
-    <script type="module" src="/static/app.js?v=visual-80"></script>
+    <link rel="stylesheet" href="/static/search.css" />
+    <script type="module" src="/static/app.js?v=search-3"></script>
   </head>
   <body>
     <main class="app-shell home">
       <aside id="history" class="sidebar" aria-label="历史对话">
         <div class="brand" aria-label="ChatPrism 对话"><img class="brand-mark" src="/static/chatprism.svg" width="32" height="32" alt="" /><span>ChatPrism</span></div>
         <button id="reset-button" class="new-chat-button" type="button">＋ 新对话</button>
-        <div class="history-heading"><span>历史对话</span><span id="session-count">0</span></div>
+        <button id="find-chat" type="button" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>搜索会话 <kbd>Ctrl K</kbd></button>
+        <div class="history-heading">历史对话</div>
         <nav id="session-list" class="session-list" aria-label="历史对话"></nav>
       </aside>
 
@@ -25,6 +27,7 @@
         <header class="topbar">
           <button type="button" id="open-history" aria-haspopup="dialog">历史</button>
           <span id="current-title">新对话</span>
+          <button id="find-mobile" type="button" aria-haspopup="dialog">搜索</button>
           <button type="button" id="open-outline" aria-haspopup="dialog">目录</button>
           <button type="button" id="open-settings" aria-haspopup="dialog">设置</button>
         </header>
@@ -68,6 +71,25 @@
         <nav id="jump-list" class="jump-list" aria-label="本会话消息导航"></nav>
       </aside>
     </main>
+    <dialog id="chat-search" aria-label="搜索会话">
+      <div class="find-field">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="find-query" type="search" maxlength="160" autocomplete="off" placeholder="搜索标题、提问、回答或代码" aria-label="搜索关键词" autofocus />
+        <button id="find-clear" hidden>清空</button>
+        <button id="find-close" aria-label="关闭搜索">×</button>
+      </div>
+      <div id="find-terms" aria-label="搜索词补全"></div>
+      <div class="find-info"><span id="find-status" role="status">用空格分隔多个关键词，可跨消息匹配。</span><button id="find-refresh" hidden>刷新结果</button></div>
+      <div id="find-list" aria-label="匹配会话"></div>
+      <footer><span>↑ ↓ 选择　 Enter 打开　 Esc 关闭</span><span id="find-engine"></span></footer>
+    </dialog>
+    <nav id="find-nav" aria-label="会话内匹配位置" hidden>
+      <button id="find-return">← 返回搜索</button>
+      <span id="find-count" aria-live="polite"></span>
+      <button id="find-prev" aria-label="上一处匹配">↑</button>
+      <button id="find-next" aria-label="下一处匹配">↓</button>
+      <button id="find-end" aria-label="结束定位">×</button>
+    </nav>
     <dialog id="navigation" class="drawer">
       <button class="drawer-close" type="button" aria-label="关闭导航">×</button>
     </dialog>

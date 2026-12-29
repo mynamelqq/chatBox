@@ -1,5 +1,6 @@
 import { messageText, splitMessageBlocks } from "./render/protocol.js";
-import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-74";
+import { setupSearch } from "./search.js";
+import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-76";
 import { readData } from "./render/normalize.js";
 import { renderProse } from "./render/markdown.js";
 // Use the same module URLs as the DIL renderer, especially its capability store.
@@ -45,7 +46,6 @@ const uploadImageButton = document.querySelector("#upload-image-button");
 const imagePreviews = document.querySelector("#image-previews");
 const resetButton = document.querySelector("#reset-button");
 const sessionList = document.querySelector("#session-list");
-const sessionCount = document.querySelector("#session-count");
 const currentTitle = document.querySelector("#current-title");
 const emptyState = document.querySelector("#empty-state");
 const providerFormat = document.querySelector("#provider-format");
@@ -799,6 +799,7 @@ function appendError(text) {
 }
 
 function render(preserveExisting = false) {
+  searchUI.sessionChanged(currentSessionId, !preserveExisting);
   const loading = isLoading();
   const liveMessage = generations.get(currentSessionId)?.liveMessage;
   const previousScrollTop = conversation.scrollTop;
@@ -1078,7 +1079,6 @@ function startThinkingTimer() {
 }
 
 function renderSessions() {
-  sessionCount.textContent = String(sessionTotal);
   if (!sessions.length) {
     const empty = document.createElement("p");
     empty.className = "session-empty";
@@ -1189,7 +1189,6 @@ async function fetchHistoryPage(offset = 0) {
       const added = page.filter(session => !known.has(session.id));
       sessions.push(...added);
       sessionList.append(...added.map(createSessionRow));
-      sessionCount.textContent = String(sessionTotal);
       if (added.length) requestAnimationFrame(checkHistoryScroll);
       return;
     }
@@ -1282,8 +1281,8 @@ async function flushDraft() {
   }
 }
 
-async function openSession(sessionId) {
-  const session = sessions.find((item) => item.id === sessionId);
+async function openSession(sessionId, searchResult) {
+  const session = sessions.find((item) => item.id === sessionId) || searchResult;
   if (!session) return;
   const navigation = navigationQueue.catch(() => {}).then(async () => {
     if (sessionId === currentSessionId) return;
@@ -1328,6 +1327,7 @@ async function deleteSession(sessionId) {
   const wasCurrent = sessionId === currentSessionId;
   if (wasCurrent) await flushDraft();
   await request(`/api/sessions/${sessionId}`, { method: "DELETE" });
+  searchUI.remove(sessionId);
   historyRequest++;
   historyLoading = false;
   sessionTotal--;
@@ -1701,4 +1701,14 @@ function formatDate(value) {
   return date.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
 }
 
+const searchUI = setupSearch({
+  request,
+  async open(result) {
+    navDrawer.close();
+    await openSession(result.id, result);
+    followConversationBottom = false;
+    lastAutoScrollTop = null;
+  },
+  closeDrawer: () => navDrawer.close(),
+});
 void Promise.all([loadSettings(), loadSessions()]).catch((error) => { errorMessage = error.message; render(); });
