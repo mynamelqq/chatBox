@@ -13,7 +13,7 @@
 
 ![DIL 组装与交互动画。组件从左侧飞入，依次拼成五个界面。鼠标拖动滑块调整手冲配方和光伏曲线，点击下一步完成二分查找，调整乘车人数更新票价，最后拖动任务卡片更新看板完成率。](docs/chat/composition.svg)
 
-**33 个组件 · 11 种图表 · 69 个可查看源码的示例**
+**35 个组件 · 11 种图表 · 73 个可查看源码的示例**
 
 [看实际效果](#dil-组件展示)　·　[读详细架构](docs/architecture.md)　·　[如何部署](#如何部署)　·　[看探索记录](#我是怎么一步步摸索出来的)
 
@@ -75,7 +75,7 @@
       <img src="docs/chat/dil-crank.gif" width="53%" alt="曲柄传动实录。橙色销轴绕圆心转动，连杆带动绿色滑块水平往复。">
     </picture>
   </a>
-  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=handshake">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=tcp-motion">
     <picture>
       <source media="(max-width: 640px)" srcset="docs/chat/dil-handshake.gif" width="800">
       <img src="docs/chat/dil-handshake.gif" width="45%" alt="TCP 三次握手实录。三个报文依次在客户端与服务端之间传递，两端状态随之改变。">
@@ -117,15 +117,60 @@
   </a>
 </p>
 
+### 步骤条与标签页 · 发布进度和阅读计划
+
+<p align="center">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=release-steps">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-release-steps.png" width="800">
+      <img src="docs/chat/dil-release-steps.png" width="49%" alt="发布进度 · 纵向步骤条与时间标记">
+    </picture>
+  </a>
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=reading">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-reading.png" width="800">
+      <img src="docs/chat/dil-reading.png" width="49%" alt="本月书单 · 标签页、进度条与折叠面板">
+    </picture>
+  </a>
+</p>
+
+<details>
+<summary>更多组件 · 单选组、开关、状态卡片、横向步骤条与轮播</summary>
+
+<p align="center">
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=notifications">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-notifications.png" width="800">
+      <img src="docs/chat/dil-notifications.png" width="55%" alt="消息通知 · 单选组与邮件开关">
+    </picture>
+  </a>
+  <a href="http://127.0.0.1:8000/static/dil-showcase.html?answer=status-cards">
+    <picture>
+      <source media="(max-width: 640px)" srcset="docs/chat/dil-status-cards.png" width="800">
+      <img src="docs/chat/dil-status-cards.png" width="43%" alt="提示、完成、注意与失败四种状态卡片">
+    </picture>
+  </a>
+</p>
+
+#### 横向步骤条 · 相册制作
+
+[![选片、排版、校对、印刷四个阶段](docs/chat/dil-album-steps.png)](http://127.0.0.1:8000/static/dil-showcase.html?answer=album-steps)
+
+#### 卡片轮播 · 一日行程
+
+[![按时间排列的活动与地点](docs/chat/dil-outing.png)](http://127.0.0.1:8000/static/dil-showcase.html?answer=outing)
+
+</details>
+
 ### 交互组件 · 手冲配方
 
 [![20 克咖啡粉，粉水比 1∶15。勾选闷蒸和第一段后已注水 135 克，占总量的 45%。折线图和清单对应四次注水。](docs/chat/dil-coffee.png)](http://127.0.0.1:8000/static/dil-showcase.html?answer=coffee)
 
-[浏览全部 69 个示例](http://127.0.0.1:8000/static/dil-showcase.html)
+[浏览全部 73 个示例](http://127.0.0.1:8000/static/dil-showcase.html)
 
 ## ChatPrism 还支持什么
 
-- **图文混排**。Markdown、公式、代码和表格可以穿插在 33 个 DIL 组件之间。内联 SVG 支持动画和放大查看，11 种图表覆盖趋势、分布、占比和流向等场景。
+- **图文混排**。Markdown、公式、代码和表格可以穿插在 35 个 DIL 组件之间。内联 SVG 支持动画和放大查看，11 种图表覆盖趋势、分布、占比和流向等场景。
 - **本地交互**。同一条消息里的控件可以共同驱动图形、读数和说明。拖动参数、切换选项、暂停演示都无需发起新一轮对话。
 - **多轮会话**。历史消息和草稿保存在本地。重新生成会覆盖当前回答，保留后续对话。编辑用户消息并发送后，新回答生成成功时会替换该消息之后的对话。重新打开会话时，浏览器用保存的回答源码重建界面。
 - **模型切换**。可保存多组模型、接口地址和密钥，也能连接本地 vLLM。联网配图按需开启。

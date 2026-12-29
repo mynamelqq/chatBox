@@ -78,11 +78,13 @@ function createNullObj() {
 
 const SAFE_MATH = (() => {
   const m = createNullObj();
-  for (const k of ["PI", "E", "LN2", "LN10", "SQRT2"]) m[k] = Math[k];
+  for (const k of ["PI", "E", "LN2", "LN10", "SQRT2", "SQRT1_2", "LOG2E", "LOG10E"]) m[k] = Math[k];
   for (const k of [
     "abs", "min", "max", "round", "floor", "ceil", "trunc",
     "pow", "sqrt", "cbrt", "log", "log2", "log10", "exp",
     "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sign", "hypot",
+    "expm1", "log1p", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
+    "imul", "clz32", "fround",
   ]) {
     m[k] = markHostFn((...args) => Math[k](...args.map(Number)), { name: `Math.${k}` });
   }
@@ -91,6 +93,13 @@ const SAFE_MATH = (() => {
 
 const SAFE_OBJECT = (() => {
   const o = createNullObj();
+  o.hasOwn = markHostFn((obj, key) => {
+    if (obj == null) return false;
+    const name = String(key);
+    if (FORBIDDEN_KEYS.has(name)) throw new DilDiagnosticError("runtime", "SECURITY_FORBIDDEN_KEY", `禁止访问属性 ${name}`);
+    return Object.hasOwn(obj, name);
+  }, { name: "Object.hasOwn" });
+  o.is = markHostFn((a, b) => Object.is(a, b), { name: "Object.is" });
   o.keys = markHostFn((obj) => (obj && typeof obj === "object" ? Object.keys(obj) : []), { name: "Object.keys" });
   o.values = markHostFn((obj) => (obj && typeof obj === "object" ? Object.values(obj) : []), { name: "Object.values" });
   o.entries = markHostFn((obj) => (obj && typeof obj === "object" ? Object.entries(obj) : []), { name: "Object.entries" });
@@ -111,6 +120,10 @@ const SAFE_OBJECT = (() => {
 const SAFE_ARRAY = (() => {
   const a = createNullObj();
   a.isArray = markHostFn((v) => Array.isArray(v), { name: "Array.isArray" });
+  a.of = markHostFn((ctx, ...items) => {
+    checkArrayLen(items.length, ctx);
+    return items;
+  }, { name: "Array.of", contextual: true });
   a.from = markHostFn((ctx, v, mapFn) => {
     if (typeof v === "string") v = Array.from(v);
     if (v && typeof v === "object" && Number.isInteger(v.length)) {
@@ -130,6 +143,10 @@ const SAFE_ARRAY = (() => {
 
 const SAFE_NUMBER = (() => {
   const n = createNullObj();
+  for (const k of ["EPSILON", "MAX_SAFE_INTEGER", "MIN_SAFE_INTEGER", "MAX_VALUE", "MIN_VALUE", "NaN", "POSITIVE_INFINITY", "NEGATIVE_INFINITY"]) {
+    n[k] = Number[k];
+  }
+  n.isSafeInteger = markHostFn(v => Number.isSafeInteger(v), { name: "Number.isSafeInteger" });
   n.isFinite = markHostFn((v) => Number.isFinite(v), { name: "Number.isFinite" });
   n.isNaN = markHostFn((v) => Number.isNaN(v), { name: "Number.isNaN" });
   n.isInteger = markHostFn((v) => Number.isInteger(v), { name: "Number.isInteger" });
@@ -137,6 +154,17 @@ const SAFE_NUMBER = (() => {
   n.parseFloat = markHostFn((s) => Number.parseFloat(String(s)), { name: "Number.parseFloat" });
   return Object.freeze(n);
 })();
+
+const SAFE_STRING = Object.freeze({
+  fromCodePoint: markHostFn((ctx, ...codes) => {
+    checkArrayLen(codes.length, ctx);
+    return checkStringLen(String.fromCodePoint(...codes), ctx);
+  }, { name: "String.fromCodePoint", contextual: true }),
+  fromCharCode: markHostFn((ctx, ...codes) => {
+    checkArrayLen(codes.length, ctx);
+    return checkStringLen(String.fromCharCode(...codes), ctx);
+  }, { name: "String.fromCharCode", contextual: true }),
+});
 
 const SAFE_GLOBALS = Object.freeze(Object.assign(createNullObj(), {
   Math: SAFE_MATH,
@@ -165,7 +193,7 @@ const SAFE_GLOBALS = Object.freeze(Object.assign(createNullObj(), {
     return checkStringLen(JSON.stringify(copy(value, 0)), ctx);
   }, { name: "JSON.stringify", contextual: true }) }),
   Number: markHostFn((v) => Number(v), { name: "Number", props: SAFE_NUMBER }),
-  String: markHostFn((v) => String(v), { name: "String" }),
+  String: markHostFn((v) => String(v), { name: "String", props: SAFE_STRING }),
   Boolean: markHostFn((v) => Boolean(v), { name: "Boolean" }),
   parseInt: markHostFn((s, r) => Number.parseInt(String(s), r), { name: "parseInt" }),
   parseFloat: markHostFn((s) => Number.parseFloat(String(s)), { name: "parseFloat" }),
@@ -633,6 +661,39 @@ function readMember(obj, keyRaw, ctx) {
         return markHostFn((v) => obj.includes(v), { name: "Array.includes" });
       case "indexOf":
         return markHostFn((v) => obj.indexOf(v), { name: "Array.indexOf" });
+      case "lastIndexOf":
+        return markHostFn((v, from = obj.length - 1) => obj.lastIndexOf(v, from), { name: "Array.lastIndexOf" });
+      case "toReversed":
+        return markHostFn((ctx) => {
+          checkArrayLen(obj.length, ctx);
+          return obj.slice().reverse();
+        }, { name: "Array.toReversed", contextual: true });
+      case "toSorted":
+        return markHostFn((ctx, compare) => {
+          checkArrayLen(obj.length, ctx);
+          const copy = obj.slice();
+          if (compare === undefined) {
+            // Avoid implicit traversal of nested arrays during string conversion.
+            if (copy.some(value => Array.isArray(value))) {
+              throw new DilDiagnosticError("runtime", "SORT_COMPARATOR_REQUIRED", "嵌套数组排序需要比较函数");
+            }
+            return copy.sort();
+          }
+          return copy.sort((a, b) => Number(invokeCallable(compare, [a, b], ctx)));
+        }, { name: "Array.toSorted", contextual: true });
+      case "flatMap":
+        return markHostFn((ctx, fn) => {
+          checkArrayLen(obj.length, ctx);
+          const out = [];
+          for (let i = 0; i < obj.length; i++) {
+            tick(ctx);
+            const item = invokeCallable(fn, [obj[i], i, obj], ctx);
+            const values = Array.isArray(item) ? item : [item];
+            checkArrayLen(out.length + values.length, ctx);
+            out.push(...values);
+          }
+          return out;
+        }, { name: "Array.flatMap", contextual: true });
       case "join":
         return markHostFn((sep = ",") => checkStringLen(obj.join(String(sep)), ctx), { name: "Array.join" });
       case "slice":
@@ -644,11 +705,24 @@ function readMember(obj, keyRaw, ctx) {
           return res;
         }, { name: "Array.concat" });
       case "flat":
-        return markHostFn((depth = 1) => {
-          const res = obj.flat(Math.min(4, Math.max(0, Number(depth))));
-          checkArrayLen(res.length, ctx);
-          return res;
-        }, { name: "Array.flat" });
+        return markHostFn((ctx, depth = 1) => {
+          const out = [];
+          const append = (items, remaining) => {
+            checkArrayLen(items.length, ctx);
+            for (let i = 0; i < items.length; i++) {
+              tick(ctx);
+              if (!(i in items)) continue;
+              const item = items[i];
+              if (remaining > 0 && Array.isArray(item)) append(item, remaining - 1);
+              else {
+                checkArrayLen(out.length + 1, ctx);
+                out.push(item);
+              }
+            }
+          };
+          append(obj, Math.min(4, Math.trunc(Number(depth))));
+          return out;
+        }, { name: "Array.flat", contextual: true });
       case "map":
         return markHostFn((fn) => {
           checkArrayLen(obj.length, ctx);
@@ -727,6 +801,13 @@ function readMember(obj, keyRaw, ctx) {
     if (key === "length") return obj.length;
     if (/^\d+$/.test(key)) return obj[Number(key)];
     switch (key) {
+      case "at": return markHostFn(i => obj.at(i), { name: "String.at" });
+      case "charAt": return markHostFn(i => obj.charAt(i), { name: "String.charAt" });
+      case "charCodeAt": return markHostFn(i => obj.charCodeAt(i), { name: "String.charCodeAt" });
+      case "codePointAt": return markHostFn(i => obj.codePointAt(i), { name: "String.codePointAt" });
+      case "lastIndexOf": return markHostFn((s, i) => obj.lastIndexOf(String(s), i), { name: "String.lastIndexOf" });
+      case "trimStart": return markHostFn(() => obj.trimStart(), { name: "String.trimStart" });
+      case "trimEnd": return markHostFn(() => obj.trimEnd(), { name: "String.trimEnd" });
       case "trim": return markHostFn(() => obj.trim(), { name: "String.trim" });
       case "toLowerCase": return markHostFn(() => obj.toLowerCase(), { name: "String.toLowerCase" });
       case "toUpperCase": return markHostFn(() => obj.toUpperCase(), { name: "String.toUpperCase" });
@@ -753,6 +834,8 @@ function readMember(obj, keyRaw, ctx) {
   // 3. Number safe methods
   if (typeof obj === "number") {
     switch (key) {
+      case "toExponential":
+        return markHostFn(d => obj.toExponential(d), { name: "Number.toExponential" });
       case "toFixed":
         return markHostFn((d = 0) => obj.toFixed(Math.max(0, Math.min(20, Number(d)))), { name: "Number.toFixed" });
       case "toPrecision":

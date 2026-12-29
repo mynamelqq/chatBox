@@ -75,8 +75,8 @@ export function getAllowedPropsForTag(catalog, tag) {
 // Synchronous default tag sets for zero-latency protocol splitting before async fetch settles.
 export const DEFAULT_DIL_TAGS = new Set([
   "box", "row", "col", "grid", "grid-item", "card", "carousel", "divider", "spacer", "scope",
-  "title", "text", "caption", "badge", "icon", "callout", "metric", "progress",
-  "segmented-control", "slider", "checkbox", "switch", "button", "input", "select", "tabs", "tab",
+  "title", "text", "caption", "badge", "icon", "metric", "progress", "steps", "step",
+  "segmented-control", "radio-group", "slider", "checkbox", "switch", "button", "input", "select", "tabs", "tab",
   "accordion", "accordion-item",
   "svg", "AsyncImage", "AsyncImageGroup", "Chart",
 ]);

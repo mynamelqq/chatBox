@@ -1,5 +1,5 @@
 import { messageText, splitMessageBlocks } from "./render/protocol.js";
-import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-74";
+import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-76";
 import { readData } from "./render/normalize.js";
 import { renderProse } from "./render/markdown.js";
 // Use the same module URLs as the DIL renderer, especially its capability store.
@@ -45,7 +45,6 @@ const uploadImageButton = document.querySelector("#upload-image-button");
 const imagePreviews = document.querySelector("#image-previews");
 const resetButton = document.querySelector("#reset-button");
 const sessionList = document.querySelector("#session-list");
-const sessionCount = document.querySelector("#session-count");
 const currentTitle = document.querySelector("#current-title");
 const emptyState = document.querySelector("#empty-state");
 const providerFormat = document.querySelector("#provider-format");
@@ -419,6 +418,22 @@ function updateMessageInfo(article, message) {
   article.messageInfo.thinking.textContent = messageInfoValue(message.thinking_level);
 }
 
+function previewMessageImage(picture) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "diagram-viewer message-image-viewer";
+  dialog.setAttribute("aria-label", picture.alt);
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "关闭";
+  const full = picture.cloneNode();
+  full.loading = "eager";
+  dialog.append(close, full);
+  dialog.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function createMessage(message, streaming = false) {
   const article = document.createElement("article");
   article.className = `message message-${message.role}${streaming ? " is-streaming" : ""}`;
@@ -434,6 +449,7 @@ function createMessage(message, streaming = false) {
     article.dataset.renderedContent = message.content;
   }
   else content.textContent = message.content;
+  article.append(role);
   if (message.images?.length) {
     const images = document.createElement("div");
     images.className = "message-images";
@@ -442,11 +458,17 @@ function createMessage(message, streaming = false) {
       picture.src = `data:${image.media_type};base64,${image.data}`;
       picture.alt = image.name || "上传的图片";
       picture.loading = "lazy";
-      images.append(picture);
+      const zoom = document.createElement("button");
+      zoom.type = "button";
+      zoom.setAttribute("aria-label", "放大查看 " + picture.alt);
+      zoom.onclick = () => previewMessageImage(picture);
+      zoom.append(picture);
+      images.append(zoom);
     });
-    content.append(images);
+    if (message.role === "user") article.append(images);
+    else content.append(images);
   }
-  article.append(role, content);
+  article.append(content);
   const actions = document.createElement("div");
   actions.className = "message-actions";
   const copy = document.createElement("button");
@@ -1084,7 +1106,6 @@ function startThinkingTimer() {
 }
 
 function renderSessions() {
-  sessionCount.textContent = String(sessionTotal);
   if (!sessions.length) {
     const empty = document.createElement("p");
     empty.className = "session-empty";
@@ -1195,7 +1216,6 @@ async function fetchHistoryPage(offset = 0) {
       const added = page.filter(session => !known.has(session.id));
       sessions.push(...added);
       sessionList.append(...added.map(createSessionRow));
-      sessionCount.textContent = String(sessionTotal);
       if (added.length) requestAnimationFrame(checkHistoryScroll);
       return;
     }
@@ -1600,8 +1620,6 @@ function editMessage(article) {
     }
   };
   editor.append(field);
-  const images = article.querySelector(".message-images");
-  if (images) editor.append(images.cloneNode(true));
   const hint = document.createElement("small");
   hint.textContent = "发送后将替换此后的对话";
   editor.append(hint, cancel, send);

@@ -109,12 +109,13 @@ demo('自适应网格 · 按可用宽度换行',`
 demo('横向轮播 · 滑动查看后续卡片',`
 <carousel itemWidth="185px">
   {#each ["清晨散步","湖边午餐","林间骑行","山顶日落"] as event,i}
-    <card>
-      <badge color="info">{[7,12,15,18][i]+":00"}</badge>
-      <title>{event}</title>
+    <card tone={["teal","info","success","warning"][i]}>
+      <caption align="center">{["07:00","12:00","15:00","18:00"][i]}</caption>
+      <title align="center">{event}</title>
+      <caption align="center">{["沿河步道","湖心公园","水杉绿道","西侧观景台"][i]}</caption>
     </card>
   {/each}
-</carousel>`)
+</carousel>`,'','outing')
 demo('标签页 · 切换同一位置的内容',`
 <tabs defaultValue="today">
   <tab value="today" label="今天">
@@ -130,6 +131,25 @@ demo('折叠附录 · 点击展开',`
   <accordion-item title="更新时间"><text>每天早上八点汇总前一天的记录。</text></accordion-item>
 </accordion>`)
 group='展示'
+demo('阅读计划 · 标签页与折叠面板',`
+<card gap={3}>
+  <row><title size="xl">本月书单</title><spacer/><badge color="purple">共 5 本</badge></row>
+  <tabs defaultValue="reading">
+    <tab value="reading" label="在读 · 2">
+      <progress label="海底两万里" value={72} color="teal"/>
+      <progress label="小王子" value={35} color="purple"/>
+    </tab>
+    <tab value="finished" label="已读 · 3">
+      {#each ["昆虫记","绿野仙踪","秘密花园"] as book}
+        <row><icon name="circle-check" color="teal"/><text>{book}</text></row>
+      {/each}
+    </tab>
+  </tabs>
+  <accordion>
+    <accordion-item title="下一次共读" defaultOpen><text>周六 14:00 · 图书馆二楼</text></accordion-item>
+    <accordion-item title="讨论提纲"><text>如果你是尼摩船长，会选择在哪里停靠？</text></accordion-item>
+  </accordion>
+</card>`,'','reading')
 demo('标题、正文和图注的字号',`
 <title size="2xl">海岸观察笔记</title>
 <title size="lg">潮汐与礁石</title>
@@ -144,11 +164,11 @@ demo('徽章 · 颜色与描边',`
     {/each}
   </row>
 {/each}`)
-demo('提示框 · 四种语义色',`
-<callout color="info" title="提示">支持拖放多个文件。</callout>
-<callout color="success" title="完成">文件已全部导入。</callout>
-<callout color="warning" title="注意">有两条重复记录。</callout>
-<callout color="danger" title="失败">文件格式无法识别。</callout>`)
+demo('提示卡片 · 四种语义色',`
+<card tone="info" gap={1}><title size="md">提示</title><text>支持拖放多个文件。</text></card>
+<card tone="success" gap={1}><title size="md">完成</title><text>文件已全部导入。</text></card>
+<card tone="warning" gap={1}><title size="md">注意</title><text>有两条重复记录。</text></card>
+<card tone="danger" gap={1}><title size="md">失败</title><text>文件格式无法识别。</text></card>`,'','status-cards')
 demo('指标 · 主值与变化量',`
 <grid columns={2}>
   <metric label="本月访问" value="12,840" delta="环比 +18%" color="success"/>
@@ -165,7 +185,31 @@ demo('图标与对应的 name 值',`
     <row><icon name={name} size="lg" color="info"/><text size="sm">{name}</text></row>
   {/each}
 </grid>`)
+demo('发布流程 · 纵向步骤条',`
+<card gap={4}>
+  <row><title size="xl">发布进度</title><spacer/><badge color="info">验证中</badge></row>
+  <steps current={2} color="teal">
+    <step title="构建完成" meta="09:30" description="生成候选版本 v2.4.0"/>
+    <step title="自动化测试" meta="09:36" description="128 项测试全部通过"/>
+    <step title="灰度验证" meta="09:42" description="已向 10% 的用户开放"/>
+    <step title="全量发布" meta="待确认"/>
+  </steps>
+</card>`,'','release-steps')
+demo('横向步骤条 · 相册制作',`
+<steps direction="horizontal" current={1} color="purple">
+  <step title="选片"/><step title="排版"/><step title="校对"/><step title="印刷"/>
+</steps>`,'','album-steps')
 group='控件'
+demo('通知设置 · 单选组与开关',`
+{@body const [mode,setMode] = DIL.useState("mentions")}
+{@body const [mail,setMail] = DIL.useState(true)}
+<card gap={3}>
+  <row><title size="xl">消息通知</title><spacer/><badge color={mail?"success":"neutral"}>{mail?"邮件已开启":"仅站内"}</badge></row>
+  <radio-group label="接收范围" direction="vertical" options={[{label:"全部消息",value:"all"},{label:"仅提到我时",value:"mentions"},{label:"仅私信",value:"direct"}]} value={mode} onChange={setMode}/>
+  <divider/>
+  <switch label="邮件摘要" description="每天上午 9 点汇总未读消息" color="teal" checked={mail} onChange={setMail}/>
+  <caption>{["全部消息","提到我的消息","私信"][["all","mentions","direct"].indexOf(mode)]+(mail?" · 站内与邮件":" · 仅站内")}</caption>
+</card>`,'','notifications')
 demo('按钮 · 四种外观，点击查看选中值',`
 {@body const [v,setV] = DIL.useState("solid")}
 <row>
@@ -290,7 +334,7 @@ group='图表'
 function chart(type,title,labels,series,extra=''){
   demo(title,`<Chart type="${type}" height={238} ${extra}
   labels={${JSON.stringify(labels)}}
-  series={${JSON.stringify(series)}}/>`)
+  series={${JSON.stringify(series)}}/>`,'','chart-'+type)
 }
 const days=['周一','周二','周三','周四','周五']
 const parts=[{name:'时间',data:[45,25,18,12]}]
@@ -313,11 +357,11 @@ demo('响应式图表 · 拖动改变两项占比',`
 group='图片'
 demo('单图检索 · 实物',`<AsyncImage query="古典吉他" type="web" caption="古典吉他"/>`,'web')
 for(const layout of ['grid','carousel']){
-  demo(layout==='grid'?'图片组 · 双列网格':'图片组 · 横向轮播',`<AsyncImageGroup layout="${layout}" columns={2}>
-  <AsyncImage query="晨雾森林" type="stock" caption="森林"/>
-  <AsyncImage query="海边日落" type="stock" caption="海岸"/>
-  <AsyncImage query="沙漠沙丘" type="stock" caption="沙漠"/>
-</AsyncImageGroup>`,'stock')
+  demo(layout==='grid'?'图片组 · 三列网格':'图片组 · 横向轮播',`<AsyncImageGroup layout="${layout}" columns={3} gap={4}>
+  <AsyncImage query="晨雾森林" type="stock" aspect="1/1" title="雾林" subtitle="冷调 · 层次与纵深"/>
+  <AsyncImage query="海边日落" type="stock" aspect="1/1" title="暮色海岸" subtitle="暖调 · 天空与水面"/>
+  <AsyncImage query="golden sand dunes patterns" type="stock" aspect="1/1" title="沙丘" subtitle="低角度光 · 纹理与阴影"/>
+</AsyncImageGroup>`,'stock','photos-'+layout)
 }
 group='组合展示'
 demo('屋顶光伏 · 调整时间和天气，观察供电缺口',`
@@ -409,7 +453,7 @@ demo('城际列车 · 选站、计价与行程单',`
     <segmented-control block options={["二等座","一等座"]} value={seat} onChange={setSeat}/>
     <slider label="同行人数" min={1} max={6} value={count} onChange={setCount} showValue unit=" 人"/>
     {#if a===b}
-      <callout color="warning" title="起终点相同">请重新选择其中一站。</callout>
+      <card tone="warning" gap={1}><title size="md">起终点相同</title><text>请重新选择其中一站。</text></card>
     {:else}
       <grid columns={2}><metric label="里程" value={km+" km"}/><metric label="合计" value={"¥ "+fare*count} delta={fare+" 元 / 人"}/></grid>
       <text>{ticket}</text>
@@ -495,7 +539,7 @@ demo('抛体实验 · 改变发射角度，逐帧查看运动',`
       <metric label="当前时刻" value={(time*f).toFixed(2)+" s"}/>
       <metric label="当前高度" value={(4*peak*f*(1-f)).toFixed(1)+" m"}/>
     </grid>
-    <callout title="试一试"><text>{"保持初速度，换成 "+(angle===45?"30° 和 60°":(90-angle)+"°")+" 比较射程和最高点。"}</text></callout>
+    <card tone="info" gap={1}><title size="md">试一试</title><text>{"保持初速度，换成 "+(angle===45?"30° 和 60°":(90-angle)+"°")+" 比较射程和最高点。"}</text></card>
   </col>
 </grid>`)
 
@@ -532,7 +576,7 @@ demo('手冲配方 · 换算水量、分段注水与操作清单',`
       </row>
       <divider/>
     {/each}
-    {#if used===water}<callout color="success" title="注水完成">四段水量均已记录。</callout>
+    {#if used===water}<card tone="success" gap={1}><title size="md">注水完成</title><text>四段水量均已记录。</text></card>
     {:else}<caption>勾选对应步骤记录水量。更改配方会按新比例重算已勾选的步骤。</caption>{/if}
   </card>
 </grid>`,'','coffee')
@@ -570,9 +614,9 @@ demo('二分查找 · 选择目标，逐步缩小搜索区间',`
 </svg>
 <caption>下方数字为索引。蓝色为候选区间，灰色已排除，三角形标出当前比较位置。选择 50 可以观察查找失败的过程。</caption>
 <grid minWidth={265}>
-  <callout color={found?"success":"info"} title={"第 "+n+" 次比较"}>
+  <card tone={found?"success":"info"} gap={1}><title size="md">{"第 "+n+" 次比较"}</title>
     <text>{found?"找到 "+target+"，索引为 "+mid:n===last?"区间已空，数组里没有 "+target:values[mid]+" "+(values[mid]<target?"小于":"大于")+" "+target+"，下一步检查索引 "+steps[n].lo+" 到 "+steps[n].hi}</text>
-  </callout>
+  </card>
   <col>
     <progress label="比较进度" value={n} max={last}/>
     <row>
@@ -615,9 +659,9 @@ demo('Redis 对象结构 · robj 的 16 字节怎样分配？',`
   {/each}
 </svg>
 <segmented-control options={names} value={field} onChange={setField} block/>
-<callout title={field}>
+<card tone="info" gap={1}><title size="md">{field}</title>
   <text>{field==="位域"?"type 标识对象类型，encoding 标识内部编码。lru 的 24 位可记录访问时间，或在 LFU 策略下拆分为时间和频率计数。":field==="refcount"?"偏移 4 至 7 字节。通常记录引用数，部分特殊对象使用保留值。":"偏移 8 至 15 字节。通常指向底层数据，整数编码也可直接利用这个字段保存数值。"}</text>
-</callout>
+</card>
 <caption>上方刻度为字节偏移，16 是结束边界。图中只计对象头，不含外部数据。版本、编译器和 ABI 会影响布局，不能由此推断位域的物理排列。</caption>`)
 
 demo('B+ 树索引 · 如何定位一条记录？',`
@@ -682,9 +726,9 @@ demo('冒泡排序 · 每次比较后数组怎样变化？',`
 </svg>
 <row><badge color="warning">需要交换</badge><badge color="info">保持顺序</badge><badge color="success">已归位</badge><spacer/><text>{pos+" / 15 次已执行"}</text></row>
 <progress value={pos} max={15}/>
-<callout color={done?"success":swap?"warning":"info"} title={done?"排序完成":"第"+["一","二","三","四","五"][current.r]+"轮 · "+(i+1)+"/"+(5-current.r)}>
+<card tone={done?"success":swap?"warning":"info"} gap={1}><title size="md">{done?"排序完成":"第"+["一","二","三","四","五"][current.r]+"轮 · "+(i+1)+"/"+(5-current.r)}</title>
   <text>{done?"升序结果为 "+arr.join("、"):"比较 "+arr[i]+" 和 "+arr[i+1]+"，"+(swap?arr[i]+" 较大，需要交换。":"左值不大于右值，保持顺序。")}</text>
-</callout>
+</card>
 <row>
   <button variant="outline" disabled={pos===0} onClick={()=>go(pos-1)}>上一步</button>
   <button variant="ghost" onClick={()=>go(0)}>重置</button>
@@ -749,9 +793,9 @@ demo('哈希表负载因子 · 扩容后冲突会减少吗？',`
   <slider label="元素数量" min={1} max={16} value={n} onChange={setN} showValue/>
   <col><caption>桶数量</caption><segmented-control block options={[4,8,16]} value={b} onChange={setB}/></col>
 </grid>
-<callout color={alpha>0.75?"warning":"success"} title={alpha>0.75?"较高负载":"较低负载"}>
+<card tone={alpha>0.75?"warning":"success"} gap={1}><title size="md">{alpha>0.75?"较高负载":"较低负载"}</title>
   <text>{"α = "+n+" ÷ "+b+" = "+alpha.toFixed(2)+"。"+(n>b?"当前有 "+(n-b)+" 个元素追加到已有链中，可尝试增加桶数。":"这组连续整数目前没有冲突。")}</text>
-</callout>
+</card>
 <caption>教学模型用整数键对桶数取余，每个桶用链表处理冲突。0.75 仅为演示阈值，不代表 Redis 的实际扩容规则。</caption>`)
 
 demo('TCP 拥塞窗口 · 如何识别慢启动与拥塞响应？',`
@@ -809,7 +853,7 @@ demo('Redis 数据类型 · 搜索、筛选与排序',`
   </box>
   <divider/>
 {/each}
-{#if rows.length===0}<callout title="没有匹配项">试试清空筛选或搜索 HSET。</callout>{/if}
+{#if rows.length===0}<card tone="info" gap={1}><title size="md">没有匹配项</title><text>试试清空筛选或搜索 HSET。</text></card>{/if}
 <caption>{"显示 "+rows.length+" / "+data.length+" 条记录。列出 Redis 7.2 的常见编码，具体取决于版本、配置与数据内容。"}</caption>`)
 const adapted='布局适配'
 group=adapted
@@ -848,7 +892,7 @@ demo('发布控制台 · 语义色随发布阶段联动',`
     <metric variant="soft" color="teal" label="稳定版本流量" value={(100-config[1])+"%"}/>
   </grid>
   <progress label="新版本覆盖率" value={config[1]} color={config[0]}/>
-  <callout color={config[0]} title={stage}><text>{config[2]}</text></callout>
+  <card tone={config[0]} gap={1}><title size="md">{stage}</title><text>{config[2]}</text></card>
 </card>`)
 demo('设计交付 · 跨列摘要与配对面板',`
 <card>
@@ -878,7 +922,7 @@ demo('设计交付 · 跨列摘要与配对面板',`
       </card>
     </grid-item>
   </grid>
-</card>`)
+</card>`,'','delivery')
 const motion='动态效果'
 group=motion
 // Each sample expands to standalone DIL, including the playback controls.
@@ -981,7 +1025,7 @@ animate('通信时序 · TCP 三次握手的发送与到达',9000,`
     <text x="464" y="265">{t>=7.4?"ESTABLISHED":t>=2.2?"SYN-RECEIVED":"LISTEN"}</text>
   </g>
 </svg>
-<caption>时间向下，圆点表示在途报文。最后一次确认抵达后，服务端进入已建立状态。</caption>`)
+<caption>时间向下，圆点表示在途报文。最后一次确认抵达后，服务端进入已建立状态。</caption>`,true,'tcp-motion')
 
 animate('信号叠加 · 调整相位，观察相长与相消',6000,`
 {@body const [phase,setPhase] = DIL.useState(90)}
@@ -1168,7 +1212,8 @@ const combo='组合展示'
 const tech='技术问答'
 const techIds=['memory','tree','bubble','handshake','hash','reno','table']
 const techLinks=['内存布局','B+ 树','冒泡排序','三次握手','哈希表','拥塞窗口','编码表']
-const selected=location.hash.slice(1)
+const requested=new URLSearchParams(location.search).get('answer')
+const selected=location.hash.slice(1) || requested || ''
 const linkedSample=samples.find(s=>s.id && s.id===selected)
 let active=linkedSample?.group || (selected==='layout'?adapted:selected==='motion'?motion:selected==='tech'||techIds.includes(selected)?tech:selected==='combined'?combo:'全部')
 function add(parent,tag,text='',className=''){
@@ -1181,8 +1226,10 @@ function add(parent,tag,text='',className=''){
 for(const category of ['全部',adapted,combo,tech,motion,...groups.filter(g=>![adapted,combo,tech,motion].includes(g))]){
   const btn=add(nav,'button',category)
   btn.onclick=()=>{
+    focused=null
     active=category
-    history.replaceState(null,'',category===adapted?'#layout':category===motion?'#motion':category===combo?'#combined':category===tech?'#tech':location.pathname+location.search)
+    const hash=category===adapted?'#layout':category===motion?'#motion':category===combo?'#combined':category===tech?'#tech':''
+    history.replaceState(null,'',location.pathname+hash)
     search.value=''
     filter()
     window.scrollTo(0,0)
@@ -1265,15 +1312,18 @@ for(const category of groups){
     }
   }
 }
+let focused=requested && samples.find(s=>s.article.id===requested)
 function filter(){
   const q=search.value.trim().toLowerCase().replace(/^<|>$/g,'')
+  main.style.maxWidth=focused?'850px':''
   for(const btn of nav.children)btn.setAttribute('aria-pressed',String(btn.textContent===active))
   for(const s of samples){
-    s.article.hidden=q ? !(s.title+' '+s.source+' '+s.group).toLowerCase().includes(q) : active!=='全部' && active!==s.group && !(active===combo&&s.group===tech)
+    s.article.hidden=focused ? s!==focused : q ? !(s.title+' '+s.source+' '+s.group).toLowerCase().includes(q) : active!=='全部' && active!==s.group && !(active===combo&&s.group===tech)
   }
   for(const section of main.querySelectorAll('section')){
     const n=section.querySelectorAll('article:not([hidden])').length
     section.hidden=!n
+    for(const child of section.children)if(!child.classList.contains('examples'))child.hidden=!!focused
     section.querySelector('small').textContent=n+' 个示例'
   }
   for(const s of samples){
@@ -1293,11 +1343,11 @@ expand.onclick=()=>{
   for(const s of samples)if(!s.article.hidden)s.details.open=open
   syncExpand()
 }
-search.oninput=()=>{active='全部';history.replaceState(null,'',location.pathname+location.search);filter();window.scrollTo(0,0)}
+search.oninput=()=>{focused=null;active='全部';history.replaceState(null,'',location.pathname);filter();window.scrollTo(0,0)}
 main.addEventListener('toggle',syncExpand,true)
 document.querySelector('#count').textContent=groups.length+' 类 · '+samples.length+' 个独立示例 · 11 种图表 · 数据均为演示数据'
 filter()
-if(linkedSample || techIds.includes(selected)){
+if(!focused && (linkedSample || techIds.includes(selected))){
   const target=document.getElementById(selected)
   const observer=new ResizeObserver(()=>target.scrollIntoView())
   observer.observe(main)

@@ -98,10 +98,38 @@ async function main() {
     const calc = code => exprMod.evaluateExpression(code, []);
     assert.equal(calc("Math.hypot(3,4)"), 5);
     assert.equal(calc("Math.max(2,7,-1)"), 7);
+    assert.equal(calc("String.fromCharCode(65, 66)"), "AB");
+    assert.equal(calc('[0,1].map(i => String.fromCharCode(65+i)).join("")'), "AB");
+    assert.throws(() => calc("String.fromCharCode.constructor"), err => err.code.startsWith("SECURITY_"));
+    assert.throws(() => exprMod.evaluateExpression("String.fromCharCode(65,66)", [],
+      { limits: { maxStringLength: 1 } }), err => err.code === "STRING_LIMIT_EXCEEDED");
     assert.equal(calc("[1,2,3].reduce((a,b)=>a+b)"), 6);
     assert.equal(calc("[1,2,3].slice(1).join()"), "2,3");
     assert.equal(calc("JSON.stringify(Array.from([1,2], x=>x*2))"), "[2,4]");
     assert.equal(calc("Array.from([3,4]).concat([5]).join()"), "3,4,5");
+    assert.equal(calc("String.fromCodePoint(128512).codePointAt(0)"), 128512);
+    assert.equal(calc('" ababa ".trimStart().trimEnd().lastIndexOf("a")'), 4);
+    assert.equal(calc('"abc".at(-1) + "abc".charAt(0) + "abc".charCodeAt(1)'), "ca98");
+    assert.equal(calc("Number.isSafeInteger(Number.MAX_SAFE_INTEGER)"), true);
+    assert.equal(calc("(123).toExponential(1)"), "1.2e+2");
+    assert.equal(calc("Math.log1p(Math.expm1(1))"), 1);
+    assert.equal(calc('Object.hasOwn({x:1},"x") && Object.is(NaN,NaN)'), true);
+    assert.equal(calc("Array.of(1,2,1).lastIndexOf(1)"), 2);
+    assert.equal(calc("[1,2].flatMap(x=>[x,x*2]).join()"), "1,2,2,4");
+    assert.equal(calc("[[1,[2]],3].flat(2).join()"), "1,2,3");
+    const items = [10, 2, 1];
+    assert.deepEqual(exprMod.evaluateExpression("items.toSorted((a,b)=>a-b).toReversed()", [{items}]), [10,2,1]);
+    assert.deepEqual(items, [10,2,1]);
+    assert.deepEqual(calc("[3,1,2].toSorted()"), [1,2,3]);
+    assert.throws(() => calc("[[1],[2]].toSorted()"), err => err.code === "SORT_COMPARATOR_REQUIRED");
+    for (const code of ["[1,2].flatMap(x=>[x,x])", "[[1,2],[3,4]].flat()", "Array.of(1,2,3)"]) {
+      assert.throws(() => exprMod.evaluateExpression(code, [], {limits:{maxArrayItems:2}}),
+        err => err.code === "ARRAY_LIMIT_EXCEEDED");
+    }
+    assert.throws(() => exprMod.evaluateExpression("items.toSorted((a,b)=>a-b)", [{items}],
+      {limits:{maxStepsPerEval:8}}), err => err.code === "STEP_LIMIT_EXCEEDED");
+    assert.throws(() => calc('Object.hasOwn({},"constructor")'), err => err.code === "SECURITY_FORBIDDEN_KEY");
+    assert.throws(() => calc("[1,2].sort()"), err => err.code === "NOT_CALLABLE");
   }
 
   // Side-effect host function blocked during render evaluation, allowed in event invoker

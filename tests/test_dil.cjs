@@ -436,6 +436,42 @@ module.exports = async function testDilE2E(page) {
     typed.selectedIndex = 1;
     typed.dispatchEvent(new Event("change"));
     result.numeric = root.querySelector(".dil-text").textContent;
+    const theme = document.createElement("style");
+    theme.textContent = await (await fetch("/static/dil/theme.css")).text();
+    ctrl.update('<card padding="lg"><col gap="md"><text color="muted">说明</text><divider /><text weight="normal">正文</text></col></card>');
+    root.append(theme);
+    const [firstLine, secondLine] = root.querySelectorAll(".dil-text");
+    result.cardSpacing = [getComputedStyle(root.querySelector(".dil-card")).paddingLeft,
+      Math.round(secondLine.getBoundingClientRect().top - firstLine.getBoundingClientRect().top)];
+    result.textWeights = [...root.querySelectorAll(".dil-text")].map(el => getComputedStyle(el).fontWeight);
+    const paletteSvg = '<svg viewBox="0 0 240 80"><rect width="80" height="60" tone="blue"/>' +
+      '<text x="10" y="30" fill="var(--svg-blue-ink)">A</text>' +
+      '<line x1="90" y1="10" x2="220" y2="10" stroke="var(--svg-blue-accent)"/>' +
+      '<path d="M90 40H220" arrow="blue"/></svg>';
+    function paints(svg) {
+      const style = selector => getComputedStyle(svg.querySelector(selector));
+      return [style("rect").fill, style("rect").stroke, style("text").fill, style("line").stroke,
+        style(":scope > path").stroke, style('marker[id$="dil-arrow-blue"] path').stroke];
+    }
+    const background = document.body.style.backgroundColor;
+    result.tones = [];
+    try {
+      for (const color of ["white", "black"]) {
+        document.body.style.backgroundColor = color;
+        ctrl.update(paletteSvg);
+        root.append(theme);
+        const inline = paints(root.querySelector("svg"));
+        root.querySelector(".dil-svg-zoom").click();
+        const dialog = document.querySelector("dialog.diagram-viewer[open]");
+        const enlarged = paints(dialog.querySelector("svg"));
+        dialog.close();
+        result.tones.push([inline, inline.every((v, i) => v === enlarged[i])]);
+        ctrl.update("<text>下一张图</text>");
+      }
+    } finally {
+      document.body.style.backgroundColor = background;
+      theme.remove();
+    }
     // Built-in open arrowheads, missing-marker self-healing, custom-marker precedence, and clean theme default.
     ctrl.update(
       '<svg viewBox="0 0 560 120" width="100%" caption="内置箭头与缺失引用自愈">' +
@@ -472,7 +508,7 @@ module.exports = async function testDilE2E(page) {
       healedMissing: Boolean(m2 && m2 === m1),
       balancedClipped: Boolean(t1.getAttribute("transform")?.startsWith("translate(0 -") && t1.getAttribute("transform") === t2.getAttribute("transform")),
       gutterCleared: Boolean(gutterLabel?.dataset.dilMoved === "left-gutter" && expandedVbX < 0),
-      barClarified: Boolean(overlayBar?.style.fill === "var(--svg-neutral-stroke)"),
+      barClarified: Boolean(overlayBar?.style.fill === "var(--svg-neutral-accent)"),
       customWins: Boolean(customTarget && customTarget.querySelector("path")?.getAttribute("fill") === "#dc2626"),
       captionText: svgWraps[0].querySelector(".dil-svg-caption")?.textContent,
     };
@@ -544,7 +580,7 @@ module.exports = async function testDilE2E(page) {
       '<box border radius padding={12} gap={10}><segmented-control value={choice} onChange={choose}>' +
       '<button value="a">A</button><button value="b">B</button></segmented-control>' +
       '<checkbox label="确认"/><text><strong>选择</strong>：`{choice}`</text>' +
-      '<callout>\n    <b>说明</b>\n    <br />\n    结果 `{JSON.stringify(choice)}`\n</callout>' +
+      '<card>\n    <b>说明</b>\n    <br />\n    结果 `{JSON.stringify(choice)}`\n</card>' +
       '<svg viewBox="0 0 320 120"><text x="12" y="35">{choice}</text>' +
       '<rect x="0" y="0" width="90" height="50" fill="white"/>' +
       '<text x="20" y="75">label one</text><text x="60" y="76">label two</text></svg>';
@@ -562,7 +598,7 @@ module.exports = async function testDilE2E(page) {
       separated:boxes.length === 2 && (boxes[0].bottom <= boxes[1].top || boxes[1].bottom <= boxes[0].top),
       boxStyle:[outerBox.style.borderRadius, outerBox.style.padding, outerBox.style.gap],
     };
-    const { createDilBlock } = await import("/static/dil/components.js?v=dil-17");
+    const { createDilBlock } = await import("/static/dil/components.js?v=dil-28");
     const blockRenderer = createDilBlock();
     document.body.append(blockRenderer.element);
     blockRenderer.update({
@@ -572,10 +608,24 @@ module.exports = async function testDilE2E(page) {
       dilRuntime: runtime,
       source:
         '{@body const [enabled, setEnabled] = DIL.useState(false)}\n' +
-        '<card padding={16} gap={12}>' +
+        '{@body const [stepIdx, setStepIdx] = DIL.useState(1)}\n' +
+        '{@body const [viewMode, setViewMode] = DIL.useState("standard")}\n' +
+        '<card border variant="flat" padding="lg" gap="md">' +
         '  <row justify="between" align="center"><title size="md">默认设计语言</title><badge color="success">推荐默认</badge></row>' +
         '  <switch label="开启自动缓存" description="命中时跳过上游请求" checked={enabled} onChange={setEnabled} color="success" />' +
         '  <text>{enabled ? "开关已开" : "开关已关"}</text>' +
+        '  <radio-group label="选择展示模式" value={viewMode} onChange={setViewMode} options={[{label:"标准模式",value:"standard"},{label:"紧凑模式",value:"compact"},{label:"详细模式",value:"detail"}]} />' +
+        '  <caption id="mode-out">当前选择: {viewMode}</caption>' +
+        '  <steps current={stepIdx} onChange={setStepIdx} color="info">' +
+        '    <step title="安装依赖" description="运行 pip install" meta="1 min" />' +
+        '    <step title="配置密钥" meta="2 min"><badge color="info">进行中</badge></step>' +
+        '    <step title="验证失败项" status="error" description="端口被占用" />' +
+        '    <step title="上线发布" />' +
+        '  </steps>' +
+        '  <steps direction="horizontal" current={1}>' +
+        '    <step title="准备" />' +
+        '    <step title="运行" />' +
+        '  </steps>' +
         '  <grid columns={2} gap={12}>' +
         '    <card tone="neutral"><title size="xl">Aa</title><text size="sm" color="secondary">简洁排版</text><title size="md">清晰的信息层级</title></card>' +
         '    <card tone="info"><icon name="git-branch" size="xl" color="info"/><text size="sm" color="info">模块化</text><title size="md" color="info">卡片与分组布局</title></card>' +
@@ -594,20 +644,40 @@ module.exports = async function testDilE2E(page) {
     sw.click();
     const afterSw = swInput.getAttribute("aria-checked");
     const swText = styledRoot.querySelector(".dil-card > .dil-text")?.textContent;
+    const [vSteps, hSteps] = styledRoot.querySelectorAll(".dil-steps");
+    const stepStatusesBefore = [...vSteps.querySelectorAll(".dil-step")].map(s => s.dataset.status);
+    const stepMeta = vSteps.querySelectorAll(".dil-step-meta")[0]?.textContent;
+    const stepBodyBadge = vSteps.querySelectorAll(".dil-step-body")[1]?.textContent;
+    vSteps.querySelectorAll(".dil-step-head")[3].click();
+    const stepStatusesAfter = [...vSteps.querySelectorAll(".dil-step")].map(s => s.dataset.status);
+    const radioItems = styledRoot.querySelectorAll(".dil-radio-item");
+    const radioBefore = styledRoot.querySelector(".dil-caption")?.textContent;
+    radioItems[1].click();
+    const radioAfter = styledRoot.querySelector(".dil-caption")?.textContent;
+    const radioChecked = radioItems[1].classList.contains("is-checked") && !radioItems[0].classList.contains("is-checked");
     const headerRow = styledRoot.querySelector(".dil-row");
     const purpleCard = styledRoot.querySelector('.dil-card[data-tone="purple"]');
     const badgeEl = styledRoot.querySelector(".dil-row > .dil-badge");
     const gitIcon = styledRoot.querySelector('.dil-icon[data-name="git-branch"]');
     const aliasIcon = styledRoot.querySelector('.dil-icon[data-name="alert-triangle"]');
+    const outerCard = styledRoot.querySelector(".dil-card");
     result.cardGrid = {
       tones: [...styledRoot.querySelectorAll(".dil-card[data-tone]")].map(c => c.dataset.tone),
       rowFullWidth: headerRow.style.width === "100%" && headerRow.style.justifyContent === "space-between",
       badgeCentered: getComputedStyle(badgeEl).alignSelf === "center",
-      purpleBg: getComputedStyle(purpleCard).backgroundColor === "rgb(244, 238, 251)",
+      flatBorderKept: getComputedStyle(outerCard).borderTopColor !== "rgba(0, 0, 0, 0)" && outerCard.style.padding === "10px" && outerCard.style.gap === "10px",
+      purpleBg: getComputedStyle(purpleCard).backgroundColor === "rgb(247, 243, 252)",
       purpleBorderless: getComputedStyle(purpleCard).borderTopColor === "rgba(0, 0, 0, 0)",
       fullLucideLoaded: getComputedStyle(gitIcon).getPropertyValue("--icon").includes("data:image/svg+xml"),
       aliasResolved: getComputedStyle(aliasIcon).getPropertyValue("--icon").includes("data:image/svg+xml"),
       switchToggled: beforeSw === "false" && afterSw === "true" && sw.classList.contains("is-checked") && swText === "开关已开",
+      stepsValid: JSON.stringify(stepStatusesBefore) === JSON.stringify(["done", "active", "error", "pending"]) &&
+        JSON.stringify(stepStatusesAfter) === JSON.stringify(["done", "done", "error", "active"]) &&
+        stepMeta === "1 min" && stepBodyBadge === "进行中" &&
+        hSteps.dataset.direction === "horizontal" &&
+        vSteps.classList.contains("is-interactive"),
+      radioValid: radioItems.length === 3 && radioBefore === "当前选择: standard" &&
+        radioAfter === "当前选择: compact" && radioChecked,
     };
     blockRenderer.destroy();
     blockRenderer.element.remove();
@@ -617,15 +687,23 @@ module.exports = async function testDilE2E(page) {
     return result;
   });
   assert.deepEqual(checks, {
+    tones: [
+      [["rgb(221, 234, 254)", "rgb(141, 175, 223)", "rgb(37, 78, 131)", "rgb(48, 91, 154)",
+        "rgb(70, 117, 181)", "rgb(70, 117, 181)"], true],
+      [["rgb(33, 53, 80)", "rgb(73, 106, 150)", "rgb(194, 218, 255)", "rgb(144, 184, 241)",
+        "rgb(128, 169, 224)", "rgb(128, 169, 224)"], true],
+    ],
     palette: ["rgb(255, 241, 230)", "rgb(237, 240, 243)"], enlarged: true, readable: true,
     wrapped: 2, afterWrap: "结束",
-    repeated: {cap:"butt", width:"1.6px", coords:["20","80"], arrow:["var(--svg-line)","none"],
+    repeated: {cap:"butt", width:"1.6px", coords:["20","80"], arrow:["var(--svg-arrow)","none"],
       inherited:["rgb(0, 0, 255)","3px"], label:["80","阶段 1"], retained:true},
     bindings: {label:"确认", code:["b",'"b"'], emphasis:2, note:"b", separated:true, boxStyle:["12px","12px","10px"]},
-    cardGrid: {tones:["neutral","info","success","purple"], rowFullWidth:true, badgeCentered:true, purpleBg:true, purpleBorderless:true, fullLucideLoaded:true, aliasResolved:true, switchToggled:true},
+    cardGrid: {tones:["neutral","info","success","purple"], rowFullWidth:true, badgeCentered:true, flatBorderKept:true, purpleBg:true, purpleBorderless:true, fullLucideLoaded:true, aliasResolved:true, switchToggled:true, stepsValid:true, radioValid:true},
     focus: true, controls: ["中文测试", "73", true], references: true,
     seriesCount: 1, reused: true, recovered: true, disposed: true,
     duplicate: [true,true,"one","two","1","9","2"], reset: ["","",0,"0"], numeric: "3",
+    textWeights: ["500", "400"],
+    cardSpacing: ["10px", 40],
     svgPreset: {
       theme: "clean",
       builtinResolved: true,

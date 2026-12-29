@@ -50,19 +50,25 @@
       "icon": {
         "props": ["key", "name", "size", "color"]
       },
-      "callout": {
-        "props": ["key", "color", "title", "icon"]
-      },
       "metric": {
         "props": ["key", "label", "value", "delta", "color", "variant"]
       },
       "progress": {
         "props": ["key", "value", "max", "color", "variant", "label"]
+      },
+      "steps": {
+        "props": ["key", "current", "direction", "color", "onChange"]
+      },
+      "step": {
+        "props": ["key", "title", "description", "status", "icon", "meta"]
       }
     },
     "controls": {
       "segmented-control": {
         "props": ["key", "options", "value", "onChange", "size", "block", "disabled"]
+      },
+      "radio-group": {
+        "props": ["key", "options", "value", "onChange", "label", "direction", "disabled"]
       },
       "slider": {
         "props": ["key", "min", "max", "step", "value", "onChange", "label", "unit", "showValue", "disabled"]
@@ -125,7 +131,7 @@
   "enums": {
     "radius": ["none", "sm", "md", "lg", "xl", "2xl", "full"],
     "size": ["xs", "sm", "md", "lg", "xl", "2xl"],
-    "color": ["primary", "secondary", "muted", "neutral", "info", "success", "warning", "danger", "purple", "teal"],
+    "color": ["info", "success", "warning", "danger", "purple", "teal", "primary", "secondary", "neutral", "muted"],
     "align": ["start", "center", "end", "stretch", "baseline", "left", "right"],
     "justify": ["start", "center", "end", "between", "around", "evenly"],
     "weight": ["normal", "medium", "semibold", "bold"],
@@ -133,6 +139,8 @@
     "cardVariant": ["flat", "soft"],
     "metricVariant": ["soft"],
     "spacing": ["xs", "sm", "md", "lg", "xl"],
+    "stepStatus": ["done", "active", "pending", "error"],
+    "stepDirection": ["vertical", "horizontal"],
     "aspect": ["16/9", "4/3", "3/2", "1/1", "auto"],
     "svgTheme": ["clean", "editorial", "ocean", "forest", "warm", "mono"],
     "imageType": ["web", "stock"],

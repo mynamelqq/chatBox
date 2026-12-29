@@ -118,13 +118,13 @@ MEDIA_GUIDE = (
     "• Markdown 正文（传递信息）：阅读文字即可理解时用正文；逐项核对数值或条件时用表格。"
 )
 VISUAL_COMPOSITION_GUIDE = (
-    "视觉编排：围绕当前讲解重点组织图文，图示就近呈现关系与变化，正文解释原因与结论，避免逐项复述。"
-    "相关内容可共享容器，跨图保持同一对象的颜色含义一致。并列项按相同字段对齐，突出关键差异。"
-    "优先用留白、对齐和字号区分主次，避免重复标题、层层套框和无意义装饰。"
+    "视觉编排：图能独立回答时可直接以图收尾。讲解时图文相邻，正文补充原因或结论，避免逐项复述。优先用空间、形态、比例和对齐表达结构，避免重复标题与层层套框。"
+    "画布和大容器以中性底色为主，用色突出关键差异，同一对象跨图同色。"
+    "配色优先级：领域惯例 > 数据语义 > 类别区分 > 装饰。类别色仅区分角色；状态用 info 提示、success 完成、warning 提醒、danger 风险。"
+    "连续数值用顺序色板，围绕有意义中点的双向变化用发散色板。关键区别辅以形态、线型或标签。"
 )
 SVG_CHOICE_GUIDE = (
-    "• 内联 SVG（解释关系）：需要理解空间布局、结构机制、连接路径、过程或比例时，在讲解旁配细致图示；"
-    "按内容选多样图式，画具体实例与数值；仅把段落装框时保留正文即可。"
+    "• 内联 SVG（解释关系）：用图呈现空间布局、结构机制、连接路径、过程或比例，按对象选图式，实例与数值按需标注；仅把段落装框时保留正文即可。"
 )
 INTERACTION_CHOICE = (
     "• 交互组件（探索与操作）：需要改变条件、观察结果、分步模拟或完成操作任务时提供交互界面。"
@@ -181,15 +181,15 @@ def runtime_capabilities() -> dict:
 
 
 DIL_SVG_GUIDE = (
-    '内联 <svg viewBox="0 0 W H">，配 caption 并按领域选 theme="clean|editorial|ocean|forest|warm|mono"。'
-    '用几何结构、空间关系、颜色和路径表现细节，如字段、刻度、剖面。'
+    '独立起行直接输出 <svg viewBox="0 0 W H">，禁止包裹 Markdown 代码围栏。按领域选 theme="clean|editorial|ocean|forest|warm|mono"。'
     '嵌套表包含、相邻表连续、对齐表对应、箭头表方向；图文名值一致。'
-    '图内只保留识别对象所必需的标签。原理解释、条件、结论放在 Markdown 正文或 caption。'
+    '图内只留必要的短标签和数值，按需用 caption 简述读图要点。'
     '整栏 viewBox 宽约 560，留边距字宽；标签避轮廓与连线，不足移外侧。'
     '<g> 共享样式，水平/垂直用 H/V，同样式无箭头线可合并 path，重复图元用循环。'
-    '优先简写（显式属性覆盖）：line/path/polyline 加 arrow 即 marker-end="url(#dil-arrow)"，默认 var(--svg-line) 无填充，单独连到目标边界。另有 #dil-arrow-blue|green|amber|muted|solid。'
-    'text/tspan 加 center 即 text-anchor="middle" dominant-baseline="central"，加 muted 为辅色。默认 16、var(--ink)，不随底色变色。'
-    '形状 tone="blue" 配 var(--svg-blue-fill) 和 -stroke，可换 neutral|green|teal|amber|orange|purple|rose。底用 var(--surface-subtle)，强调色 1–2 种，数据条用实色 -stroke。仅本地ID，禁脚本/事件/外链。'
+    '优先简写（显式属性覆盖）：line/path/polyline 加 arrow 即 marker-end="url(#dil-arrow)"，默认 var(--svg-arrow) 无填充，单独连到目标边界。另有 #dil-arrow-blue|green|amber|muted|solid。'
+    'text/tspan 加 center 即 text-anchor="middle" dominant-baseline="central"，加 muted 为辅色。默认 16、var(--ink)，不随底色变色。主标签加粗，辅助标注略小。'
+    '形状 tone="blue" 配 var(--svg-blue-fill) 和 -stroke，强调线用 -accent，文字用 -ink，普通连线用 var(--svg-line)。色系可换 green|teal|amber|orange|purple|rose|neutral。'
+    '普通结构用 neutral 或 var(--surface-subtle)，按需浅填充、轻描边；仅在边界有意义时加框。仅本地ID，禁脚本/事件/外链。'
 )
 INTERACTION_GUIDE = (
     "状态先声明 {@body const [v,setV] = DIL.useState(init)}，派生值 {@body const result = expr}。"
@@ -197,24 +197,27 @@ INTERACTION_GUIDE = (
     "图形和说明共享状态，动态文字写在 <text>{expr}</text> 内，外层 Markdown 是静态的。\n"
     "互斥分支 {#if cond}…{:else if other}…{:else}…{/if}，重复 {#each list as item, i}…{/each}，重排在 i 后加 (item.id)。"
     "限 JS 表达式，禁全局对象、网络、赋值和循环语句。"
+    "数组排序和倒序用 toSorted(compare) 和 toReversed()，数字转十进制文本用 String(n)。"
 )
 DIL_COMPACT_PROPS = (
     ("layout", (
         ("box", ("border", "radius", "background")),
-        ("card", ("tone", "border", "variant")),
+        ("card", ("border", "variant", "tone")),
         ("row", ("justify", "align")),
         ("grid", ("columns", "minWidth")),
         ("grid-item", ("colSpan", "rowSpan")),
         ("carousel", ("itemWidth",)),
     )),
     ("display", (
-        ("callout", ("title", "icon", "color")),
         ("metric", ("label", "value", "delta", "color", "variant")),
         ("progress", ("value", "max", "label")),
+        ("steps", ("current", "direction")),
+        ("step", ("title", "status", "meta")),
     )),
     ("controls", (
         ("slider", ("label", "min", "max", "step", "unit", "showValue")),
         ("segmented-control", ("options", "block")),
+        ("radio-group", ("options", "label", "direction")),
         ("checkbox", ("label", "checked", "lineThrough")),
         ("switch", ("label", "checked")),
         ("select", ("options",)),
@@ -239,12 +242,12 @@ def dil_instructions(dil_catalog: dict, mode: str = "compact", *, repair: bool =
             if caps["interactive"]:
                 lines.append(
                     "• 布局展示组件（组织信息）：需要分组、对齐、并列或突出层级时选用 "
-                    "<card>/<grid>/<callout>/<tabs>/<carousel>；<accordion> 仅放附录，勿套空框。"
+                    "<card>/<grid>/<steps>/<tabs>/<carousel>；<accordion> 仅放附录，勿套空框。"
                 )
             else:
                 lines.append(
                     "• 布局展示组件（组织信息）：需要分组、对齐、并列或突出层级时选用 "
-                    "<card>/<grid>/<callout>/<carousel>；以字号、muted、<caption> 分层次，勿套空框。"
+                    "<card>/<grid>/<steps>/<carousel>；以字号、muted、<caption> 分层次，勿套空框。"
                 )
         if caps["images"]["web"]:
             lines.append("• 图片搜索：了解真实外观时优先用真实图片。")
@@ -255,7 +258,7 @@ def dil_instructions(dil_catalog: dict, mode: str = "compact", *, repair: bool =
         if caps["interactive"]:
             lines.append(INTERACTION_CHOICE)
         lines.append(
-            "DIL 2.0：界面独立起行写 JSX，闭合后续写正文。不包代码围栏，不解释实现。"
+            "DIL 2.0：界面独立起行写 JSX，后续正文另起行。不包代码围栏，不解释实现。"
             "仅用所列能力，| 表示任选其一。沿用默认样式，适配窄屏。"
         )
     hints = {} if detailed else {group: dict(entries) for group, entries in DIL_COMPACT_PROPS}
@@ -272,7 +275,9 @@ def dil_instructions(dil_catalog: dict, mode: str = "compact", *, repair: bool =
     if not detailed:
         lines.append("常用属性：color=info|success|warning|danger|purple|teal|neutral|muted，title/text 的 size=xs|sm|md|lg|xl|2xl。"
                      + ("按钮 variant=solid|soft|outline|ghost。" if caps["interactive"] else ""))
-    lines.append("容器 padding/gap 优先用 xs|sm|md|lg|xl（4/8/12/16/24px）或明确写 px。"
+    lines.append("间距档位按 xs/sm/md/lg/xl 排列。card 内边距 padding 对应 4/6/8/10/14px，"
+                 "省略时桌面端默认上下 14px、左右 16px。gap 和其他容器的 padding 使用 4/6/10/14/18px，"
+                 "无边框和背景的 row/col 会进一步收紧内边距。需要精确指定卡片内边距时写 padding=\"12px\"（上限 32px）。"
                  "variant：card 用 flat|soft，metric 用 soft。grid 的 minWidth 为像素数，设置后按可用宽度自动分列。")
     if caps["interactive"]:
         lines.append(INTERACTION_GUIDE)

@@ -17,6 +17,15 @@ const movable = new Set(("x y x1 x2 y1 y2 cx cy fx fy r rx ry width height d poi
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+export const BUILTIN_SVG_MARKERS = [
+  { id: "dil-arrow", stroke: "var(--svg-arrow)", kind: "open" },
+  { id: "dil-arrow-muted", stroke: "var(--svg-line)", kind: "open" },
+  { id: "dil-arrow-blue", stroke: "var(--svg-arrow-blue)", kind: "open" },
+  { id: "dil-arrow-green", stroke: "var(--svg-arrow-green)", kind: "open" },
+  { id: "dil-arrow-amber", stroke: "var(--svg-arrow-amber)", kind: "open" },
+  { id: "dil-arrow-solid", stroke: "var(--svg-arrow)", kind: "solid" },
+];
+
 const shapeTones = new Set(["neutral","blue","green","teal","amber","orange","purple","rose"]);
 const enabled = value => value === true || value === "true" || value === "";
 
@@ -28,8 +37,10 @@ function expandSvgShorthands(tag, props) {
     props.fill ??= `var(--svg-${tone}-fill)`;
     props.stroke ??= `var(--svg-${tone}-stroke)`;
   }
-  if (enabled(arrow) && SVG_SHORTHANDS.arrow.includes(tag) && props.markerEnd == null) {
-    props["marker-end"] ??= "url(#dil-arrow)";
+  if (arrow != null && SVG_SHORTHANDS.arrow.includes(tag) && props.markerEnd == null && props["marker-end"] == null) {
+    const marker = enabled(arrow) ? BUILTIN_SVG_MARKERS[0]
+      : typeof arrow === "string" && BUILTIN_SVG_MARKERS.find(m => m.id === `dil-arrow-${arrow}`);
+    if (marker) props["marker-end"] = `url(#${marker.id})`;
   }
   if (enabled(center) && SVG_SHORTHANDS.center.includes(tag)) {
     if (props.textAnchor == null) props["text-anchor"] ??= "middle";
@@ -407,7 +418,7 @@ export function evaluateAstToVNodes(astChildren, runtime, {
         const childPrefix = node.isSvg ? `${nodeId}/svg:${node.tag}` : nodeId;
         const children = evalNodes(node.children, childScopeId, extras, childPrefix, depth + 1);
 
-        if (["tabs", "accordion-item", "slider", "checkbox", "switch", "input", "select", "segmented-control"].includes(node.tag)) {
+        if (["tabs", "accordion-item", "slider", "checkbox", "switch", "input", "select", "segmented-control", "radio-group"].includes(node.tag)) {
           activeWidgetKeys.add(nodeId);
         }
 
@@ -752,7 +763,7 @@ export function createTransactionalDilController({
 function hasInteractiveVNode(vnodes) {
   for (const v of vnodes) {
     if (v.vtype === "element") {
-      if (["slider", "segmented-control", "checkbox", "switch", "button", "input", "select", "tabs", "accordion"].includes(v.tag)) {
+      if (["slider", "segmented-control", "radio-group", "checkbox", "switch", "button", "input", "select", "tabs", "accordion"].includes(v.tag)) {
         return true;
       }
       if (v.children?.length && hasInteractiveVNode(v.children)) return true;

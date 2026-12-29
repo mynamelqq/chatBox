@@ -141,6 +141,11 @@ async function main() {
       '<text text-anchor="middle" dominant-baseline="central" fill="var(--muted)">ok</text>' +
       '<path d="M2 3H8" marker-end="url(#dil-arrow)"/>');
     assert.deepEqual(brief,verbose);
+    const arrows = drawNodes('<path d="M1 2H5V8H9" arrow="blue"/><line arrow="green"/>' +
+      '<polyline arrow="amber"/><path arrow="url(#bad)"/><line arrow="blue" marker-end="url(#own)"/>');
+    assert.deepEqual(arrows.map(n => n.props["marker-end"]), [
+      "url(#dil-arrow-blue)", "url(#dil-arrow-green)", "url(#dil-arrow-amber)", undefined, "url(#own)"
+    ]);
     const overrides = drawNodes('<rect fill="red" tone="green"/><text center textAnchor="end" muted fill="blue"/>' +
       '<line arrow markerEnd="url(#custom)"/><rect tone="url(#bad)"/><path arrow={false}/>');
     assert.deepEqual(overrides.map(n=>({...n.props})), [
@@ -344,6 +349,15 @@ async function main() {
 
     btnR.props.onClick();
     assert.equal(btnL.childNodes[0].text.trim(), "11", "left scope must remain isolated");
+    assert.equal(btnR.childNodes[0].text.trim(), "205");
+    const { createActionRegistry } = await import(modUrl("web/dil/actions.js"));
+    const actions = createActionRegistry();
+    runtime.ensureScope("nested", "left");
+    const ctx = { runtime, scopeId: "nested" };
+    await actions.dispatch("resetScope", { scopeId: "nested" }, ctx);
+    assert.equal(btnL.childNodes[0].text.trim(), "11");
+    await actions.dispatch("resetScope", null, ctx);
+    assert.equal(btnL.childNodes[0].text.trim(), "10");
     assert.equal(btnR.childNodes[0].text.trim(), "205");
     ctrl.destroy();
     runtime.destroy();

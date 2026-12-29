@@ -87,7 +87,7 @@ export function createActionRegistry({
     },
     async execute({ scopeId }, ctx) {
       const target = scopeId || ctx.scopeId || "root";
-      const ok = ctx.runtime?.resetScope?.(target) ?? false;
+      const ok = ctx.runtime?.resetScope?.(target, { inherit: !scopeId }) ?? false;
       return { reset: ok, scopeId: target };
     },
   });

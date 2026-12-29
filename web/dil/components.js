@@ -10,7 +10,7 @@ import { isSafeSvgAttr, isSafeSvgElement } from "../svg/validate.js";
 import { darkSurface, displayWidth } from "../svg/theme.js";
 import { dependency } from "../app-frame/dependencies.js";
 import { DEFAULT_DIL_TAGS, DEFAULT_SVG_TAGS } from "./catalog.js";
-import { createTransactionalDilController, SVG_NS } from "./renderer.js";
+import { BUILTIN_SVG_MARKERS, createTransactionalDilController, SVG_NS } from "./renderer.js";
 import { createDilRuntime } from "./runtime.js";
 import { MAX_MOTION_BINDINGS, transitionBinding } from "./animation.js";
 import { createResourceScheduler } from "./resources.js";
@@ -51,7 +51,7 @@ const ICON_ALIASES = {
 };
 
 function loadThemeSheet() {
-  return (themeSheetPromise ??= fetch(new URL("./theme.css?v=dil-22", import.meta.url))
+  return (themeSheetPromise ??= fetch(new URL("./theme.css?v=dil-33", import.meta.url))
     .then(res => {
       if (!res.ok) throw new Error("无法加载 DIL 样式表");
       return res.text();
@@ -117,6 +117,7 @@ const COLOR_TOKEN_MAP = {
   teal: "var(--dil-teal-ink)",
 };
 const BG_TOKEN_MAP = {
+  white: "var(--dil-white)",
   surface: "var(--dil-surface)",
   "surface-secondary": "var(--dil-surface-secondary)",
   subtle: "var(--dil-surface-subtle)",
@@ -133,6 +134,7 @@ const BG_TOKEN_MAP = {
   teal: "var(--dil-teal-soft)",
 };
 const TONE_ALIASES = {
+  white: "white",
   neutral: "neutral",
   subtle: "neutral",
   info: "info",
@@ -170,7 +172,8 @@ function safeRadius(val) {
   return "";
 }
 
-const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
+const spacing = { xs: 4, sm: 6, md: 10, lg: 14, xl: 18 };
+const cardPadding = { xs: 4, sm: 6, md: 8, lg: 10, xl: 14 };
 function spacePx(val) {
   if (typeof val === "string") {
     if (Object.hasOwn(spacing, val)) return `${spacing[val]}px`;
@@ -294,26 +297,13 @@ const SVG_THEME_VARS = [
   "--surface", "--surface-subtle", "--surface-secondary", "--edge", "--edge-strong",
   "--ink", "--soft", "--muted", "--accent", "--accent-soft", "--accent-ink",
   "--svg-bg", "--svg-border", "--svg-line",
-  "--svg-neutral-fill", "--svg-neutral-stroke", "--svg-neutral-ink",
-  "--svg-blue-fill", "--svg-blue-stroke", "--svg-blue-ink",
-  "--svg-teal-fill", "--svg-teal-stroke", "--svg-teal-ink",
-  "--svg-green-fill", "--svg-green-stroke", "--svg-green-ink",
-  "--svg-amber-fill", "--svg-amber-stroke", "--svg-amber-ink",
-  "--svg-orange-fill", "--svg-orange-stroke", "--svg-orange-ink",
-  "--svg-purple-fill", "--svg-purple-stroke", "--svg-purple-ink",
-  "--svg-rose-fill", "--svg-rose-stroke", "--svg-rose-ink",
+  "--svg-arrow", "--svg-arrow-blue", "--svg-arrow-green", "--svg-arrow-amber",
+  ...["neutral", "blue", "teal", "green", "amber", "orange", "purple", "rose"].flatMap(tone =>
+    ["soft", "fill", "stroke", "accent", "ink"].map(role => `--svg-${tone}-${role}`)),
 ];
 
 // Standard crisp open-chevron & solid markers injected per inline SVG so diagrams
 // share consistent neutral arrowheads without duplicating <defs> or breaking cross-SVG refs.
-const BUILTIN_SVG_MARKERS = [
-  { id: "dil-arrow", stroke: "var(--svg-line)", kind: "open" },
-  { id: "dil-arrow-muted", stroke: "var(--muted)", kind: "open" },
-  { id: "dil-arrow-blue", stroke: "var(--svg-blue-stroke)", kind: "open" },
-  { id: "dil-arrow-green", stroke: "var(--svg-green-stroke)", kind: "open" },
-  { id: "dil-arrow-amber", stroke: "var(--svg-amber-stroke)", kind: "open" },
-  { id: "dil-arrow-solid", stroke: "var(--svg-line)", kind: "solid" },
-];
 
 function buildBuiltinSvgDefs(prefix) {
   const defs = document.createElementNS(SVG_NS, "defs");
@@ -424,7 +414,7 @@ function balanceClippedRectLabels(svg) {
 }
 
 // Promote faint borderless `--svg-*-fill` bars overlaid on neutral tracks (e.g. horizontal
-// progress/bar charts without overlaid labels) to their matching `--svg-*-stroke` solid tone.
+// progress/bar charts without overlaid labels) to their matching accent.
 const OVERLAY_TRACK_FILLS = new Set([
   "var(--surface-subtle)",
   "var(--surface)",
@@ -479,7 +469,7 @@ function clarifyOverlayBars(svg) {
       return horiz || vert;
     });
     if (!sitsOnTrack) continue;
-    bar.el.style.fill = `var(--svg-${m[1]}-stroke)`;
+    bar.el.style.fill = `var(--svg-${m[1]}-accent)`;
     bar.el.dataset.dilBarTone = "1";
   }
 }
@@ -504,7 +494,7 @@ function openSvgLightbox(wrapEl, svgEl) {
     const val = cs.getPropertyValue(token).trim();
     if (val) clone.style.setProperty(token, val);
   }
-  clone.style.background = cs.getPropertyValue("--svg-bg").trim() || "#f8f8f9";
+  clone.style.background = cs.getPropertyValue("--svg-bg").trim() || "#fcfcfc";
   clone.style.color = sourceStyle.color;
   openLightbox(clone, null, svgEl.querySelector("title")?.textContent || "矢量图预览");
 }
@@ -526,8 +516,17 @@ export function createDomAdapter({ runtime, resize }) {
       if (r) el.style.borderRadius = r;
     }
     if (props.padding !== undefined) {
-      const p = spacePx(props.padding);
-      if (p) el.style.padding = p;
+      const p = el.classList.contains("dil-card") && Object.hasOwn(cardPadding, props.padding)
+        ? `${cardPadding[props.padding]}px` : spacePx(props.padding);
+      if (p) {
+        const plainLayout = (el.classList.contains("dil-col") || el.classList.contains("dil-row")) && !bordered && !props.background;
+        if (plainLayout) {
+          const px = parseInt(p, 10) || 0;
+          el.style.padding = `${Math.round(px * 0.35)}px ${Math.min(12, px)}px`;
+        } else {
+          el.style.padding = p;
+        }
+      }
     }
     if (props.gap !== undefined) {
       const g = spacePx(props.gap);
@@ -845,7 +844,12 @@ export function createDomAdapter({ runtime, resize }) {
       for (const [name, value] of Object.entries(svgDefaults)) preset(name, value);
     } else if (["line", "path", "polyline"].includes(vnode.tag) &&
                (nextAttrs.has("marker-end") || nextAttrs.has("marker-start"))) {
-      if (!hasStroke) preset("stroke", "var(--svg-line)");
+      if (!hasStroke) {
+        const ref = vnode.props["marker-end"] ?? vnode.props.markerEnd ??
+          vnode.props["marker-start"] ?? vnode.props.markerStart;
+        const marker = BUILTIN_SVG_MARKERS.find(m => ref === `url(#${m.id})`);
+        preset("stroke", marker?.stroke ?? "var(--svg-arrow)");
+      }
       if (!hasFill) preset("fill", "none");
     }
     for (const oldAttr of prevAttrs) {
@@ -944,6 +948,66 @@ export function createDomAdapter({ runtime, resize }) {
     });
   }
 
+  let radioGroupSeq = 0;
+  function syncRadioGroup(el, vnode) {
+    const props = vnode.props || {};
+    el.dataset.direction = props.direction === "horizontal" ? "horizontal" : "vertical";
+    el.classList.toggle("is-disabled", Boolean(props.disabled));
+    const groupLabel = props.label ? String(props.label) : "";
+    if (el.__label.textContent !== groupLabel) el.__label.textContent = groupLabel;
+    el.__label.hidden = !groupLabel;
+
+    const opts = Array.isArray(props.options)
+      ? props.options.map(o => (typeof o === "object" && o !== null
+        ? {
+            label: String(o.label ?? o.value ?? ""),
+            value: o.value,
+            description: o.description != null ? String(o.description) : "",
+            disabled: Boolean(o.disabled),
+          }
+        : { label: String(o), value: o, description: "", disabled: false }))
+      : [];
+
+    const list = el.__list;
+    while (list.children.length > opts.length) list.lastChild.remove();
+    opts.forEach((opt, idx) => {
+      let item = list.children[idx];
+      if (!item) {
+        item = document.createElement("label");
+        item.className = "dil-radio-item";
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.className = "dil-radio-input";
+        input.name = el.__radioName;
+        const textWrap = document.createElement("span");
+        textWrap.className = "dil-radio-text";
+        const label = document.createElement("span");
+        label.className = "dil-radio-label";
+        const desc = document.createElement("span");
+        desc.className = "dil-radio-desc";
+        desc.hidden = true;
+        textWrap.append(label, desc);
+        item.append(input, textWrap);
+        item.__input = input;
+        item.__label = label;
+        item.__desc = desc;
+        list.append(item);
+      }
+      const checked = opt.value === props.value;
+      const disabled = Boolean(props.disabled || opt.disabled);
+      item.__input.checked = checked;
+      item.__input.disabled = disabled;
+      item.classList.toggle("is-checked", checked);
+      item.classList.toggle("is-disabled", disabled);
+      if (item.__label.textContent !== opt.label) item.__label.textContent = opt.label;
+      if (item.__desc.textContent !== opt.description) item.__desc.textContent = opt.description;
+      item.__desc.hidden = !opt.description;
+      item.__input.onchange = () => {
+        if (item.__input.checked) props.onChange?.(opt.value);
+      };
+    });
+  }
+
   function syncSlider(el, vnode) {
     const props = vnode.props;
     const min = Number.isFinite(Number(props.min)) ? Number(props.min) : 0;
@@ -1011,6 +1075,172 @@ export function createDomAdapter({ runtime, resize }) {
 
     const activeTab = tabVNodes.find((t, idx) => (t.props.value ?? t.props.label ?? String(idx)) === activeValue) || tabVNodes[0];
     patchChildren(el.__panel, activeTab ? activeTab.children : []);
+  }
+
+  const STEP_STATUS_ALIASES = {
+    done: "done", completed: "done", complete: "done", finished: "done", success: "done",
+    active: "active", current: "active", process: "active", processing: "active", running: "active",
+    pending: "pending", wait: "pending", waiting: "pending", todo: "pending", upcoming: "pending",
+    error: "error", danger: "error", failed: "error", fail: "error",
+  };
+
+  function createStepGlyph(kind) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("width", "12");
+    svg.setAttribute("height", "12");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2.2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", kind === "error" ? "M4.5 4.5l7 7M11.5 4.5l-7 7" : "M3.5 8.5l3 3 6-6.5");
+    svg.append(path);
+    return svg;
+  }
+
+  function createStepElement() {
+    const li = document.createElement("li");
+    li.className = "dil-step";
+    const rail = document.createElement("div");
+    rail.className = "dil-step-rail";
+    const dot = document.createElement("span");
+    dot.className = "dil-step-dot";
+    const line = document.createElement("span");
+    line.className = "dil-step-line";
+    line.setAttribute("aria-hidden", "true");
+    rail.append(dot, line);
+
+    const content = document.createElement("div");
+    content.className = "dil-step-content";
+    const head = document.createElement("div");
+    head.className = "dil-step-head";
+    const title = document.createElement("span");
+    title.className = "dil-step-title";
+    const meta = document.createElement("span");
+    meta.className = "dil-step-meta";
+    meta.hidden = true;
+    head.append(title, meta);
+    const desc = document.createElement("div");
+    desc.className = "dil-step-desc";
+    desc.hidden = true;
+    const body = document.createElement("div");
+    body.className = "dil-step-body";
+    body.hidden = true;
+    content.append(head, desc, body);
+
+    li.append(rail, content);
+    li.__dot = dot;
+    li.__line = line;
+    li.__head = head;
+    li.__title = title;
+    li.__meta = meta;
+    li.__desc = desc;
+    li.__body = body;
+    return li;
+  }
+
+  function syncStepItem(item, stepVNode, idx, total, { hasCurrent, currentIdx, onChange }, patchChildren) {
+    const sp = stepVNode.props || {};
+    const explicit = sp.status ? STEP_STATUS_ALIASES[String(sp.status).trim().toLowerCase()] : "";
+    const status = explicit || (hasCurrent ? (idx < currentIdx ? "done" : idx === currentIdx ? "active" : "pending") : "default");
+    item.dataset.status = status;
+    item.classList.toggle("is-last", idx === total - 1);
+    item.__line.hidden = idx === total - 1;
+
+    const interactive = typeof onChange === "function";
+    if (interactive) {
+      item.__dot.setAttribute("role", "button");
+      item.__dot.tabIndex = 0;
+      item.__dot.setAttribute("aria-label", sp.title ? `步骤 ${idx + 1}：${sp.title}` : `步骤 ${idx + 1}`);
+      if (status === "active") item.__dot.setAttribute("aria-current", "step");
+      else item.__dot.removeAttribute("aria-current");
+      const activate = () => onChange(idx);
+      item.__dot.onclick = activate;
+      item.__head.onclick = activate;
+      item.__dot.onkeydown = e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          activate();
+        }
+      };
+    } else {
+      item.__dot.removeAttribute("role");
+      item.__dot.removeAttribute("tabindex");
+      item.__dot.removeAttribute("aria-label");
+      if (status === "active") item.__dot.setAttribute("aria-current", "step");
+      else item.__dot.removeAttribute("aria-current");
+      item.__dot.onclick = null;
+      item.__head.onclick = null;
+      item.__dot.onkeydown = null;
+    }
+
+    const iconName = sp.icon ? String(sp.icon).trim() : "";
+    if (iconName) ensureIconRule(iconName);
+    const hasCustomIcon = Boolean(iconName && injectedIcons.has(iconName));
+    const dotSig = hasCustomIcon ? `icon:${iconName}` : (status === "done" || status === "error" ? `glyph:${status}` : `num:${idx + 1}`);
+    if (item.__dotSig !== dotSig) {
+      item.__dotSig = dotSig;
+      if (hasCustomIcon) {
+        const iconEl = document.createElement("span");
+        iconEl.className = "dil-icon";
+        iconEl.dataset.name = iconName;
+        iconEl.dataset.size = "xs";
+        iconEl.setAttribute("aria-hidden", "true");
+        item.__dot.replaceChildren(iconEl);
+      } else if (status === "done" || status === "error") {
+        item.__dot.replaceChildren(createStepGlyph(status));
+      } else {
+        item.__dot.textContent = String(idx + 1);
+      }
+    }
+
+    const titleText = sp.title !== undefined && sp.title !== null ? String(sp.title) : "";
+    if (item.__title.textContent !== titleText) item.__title.textContent = titleText;
+    const metaText = sp.meta !== undefined && sp.meta !== null ? String(sp.meta) : "";
+    if (item.__meta.textContent !== metaText) item.__meta.textContent = metaText;
+    item.__meta.hidden = !metaText;
+    item.__head.hidden = !titleText && !metaText;
+
+    const descText = sp.description !== undefined && sp.description !== null ? String(sp.description) : "";
+    if (item.__desc.textContent !== descText) item.__desc.textContent = descText;
+    item.__desc.hidden = !descText;
+
+    const children = stepVNode.children || [];
+    patchChildren(item.__body, children);
+    item.__body.hidden = children.length === 0;
+  }
+
+  function syncSteps(el, vnode, patchChildren) {
+    const props = vnode.props || {};
+    el.dataset.direction = props.direction === "horizontal" ? "horizontal" : "vertical";
+    const color = props.color ? TONE_ALIASES[String(props.color).trim()] || String(props.color).trim() : "";
+    if (color) el.dataset.color = color;
+    else delete el.dataset.color;
+
+    const interactive = typeof props.onChange === "function";
+    el.classList.toggle("is-interactive", interactive);
+
+    const hasCurrent = props.current !== undefined && props.current !== null && props.current !== "" && Number.isFinite(Number(props.current));
+    const currentIdx = hasCurrent ? Math.floor(Number(props.current)) : -1;
+    const stepVNodes = (vnode.children || []).filter(c => c.vtype === "element" && c.tag === "step");
+
+    while (el.children.length > stepVNodes.length) {
+      const removed = el.lastChild;
+      if (removed.__body) patchChildren(removed.__body, []);
+      removed.remove();
+    }
+    const ctx = { hasCurrent, currentIdx, onChange: props.onChange };
+    stepVNodes.forEach((stepVNode, idx) => {
+      let item = el.children[idx];
+      if (!item) {
+        item = createStepElement();
+        el.append(item);
+      }
+      syncStepItem(item, stepVNode, idx, stepVNodes.length, ctx, patchChildren);
+    });
   }
 
   function renderMarkdownInto(el, text) {
@@ -1194,21 +1424,6 @@ export function createDomAdapter({ runtime, resize }) {
         el.setAttribute("aria-hidden", "true");
         return update(el, vnode, patchChildren);
       }
-      case "callout": {
-        const el = document.createElement("aside");
-        el.className = "dil-callout";
-        const head = document.createElement("div");
-        head.className = "dil-callout-title";
-        const icon = document.createElement("span");
-        icon.className = "dil-icon";
-        icon.setAttribute("aria-hidden", "true");
-        head.append(icon, document.createTextNode(""));
-        const body = document.createElement("div");
-        el.append(head, body);
-        el.__head = head;
-        el.__body = body;
-        return update(el, vnode, patchChildren);
-      }
       case "metric": {
         const el = document.createElement("div");
         el.className = "dil-metric";
@@ -1239,10 +1454,35 @@ export function createDomAdapter({ runtime, resize }) {
         el.__bar = bar;
         return update(el, vnode, patchChildren);
       }
+      case "steps": {
+        const el = document.createElement("ol");
+        el.className = "dil-steps";
+        return update(el, vnode, patchChildren);
+      }
+      case "step": {
+        const item = createStepElement();
+        syncStepItem(item, vnode, 0, 1, { hasCurrent: false, currentIdx: -1, onChange: null }, patchChildren);
+        return item;
+      }
       case "segmented-control": {
         const el = document.createElement("div");
         el.className = "dil-segmented";
         el.setAttribute("role", "group");
+        return update(el, vnode, patchChildren);
+      }
+      case "radio-group": {
+        const el = document.createElement("div");
+        el.className = "dil-radio-group";
+        el.setAttribute("role", "radiogroup");
+        const label = document.createElement("div");
+        label.className = "dil-radio-group-label";
+        label.hidden = true;
+        const list = document.createElement("div");
+        list.className = "dil-radio-list";
+        el.append(label, list);
+        el.__label = label;
+        el.__list = list;
+        el.__radioName = `dil-rg-${++radioGroupSeq}`;
         return update(el, vnode, patchChildren);
       }
       case "slider": {
@@ -1449,7 +1689,7 @@ export function createDomAdapter({ runtime, resize }) {
       return el;
     }
 
-    if (["slider", "checkbox", "switch", "input", "select", "segmented-control"].includes(vnode.tag)) {
+    if (["slider", "checkbox", "switch", "input", "select", "segmented-control", "radio-group"].includes(vnode.tag)) {
       vnode = withLocalControl(vnode);
     }
     const props = vnode.props || {};
@@ -1462,10 +1702,12 @@ export function createDomAdapter({ runtime, resize }) {
         const tone = props.tone ? TONE_ALIASES[String(props.tone).trim()] : "";
         if (tone) el.dataset.tone = tone;
         else delete el.dataset.tone;
-        el.classList.toggle("is-borderless", props.border === false || props.variant === "flat" || props.variant === "soft");
+        const explicitBorder = props.border === true || (props.border && typeof props.border === "object");
+        el.classList.toggle("is-flat", props.variant === "flat");
+        el.classList.toggle("is-borderless", props.border === false || (!explicitBorder && props.variant === "soft"));
         el.classList.toggle("is-default", props.border == null && !tone && !props.background && !props.variant);
         el.classList.toggle("is-soft", props.variant === "soft" && !tone);
-        applyBoxStyles(el, { ...props, border: false });
+        applyBoxStyles(el, { ...props, border: typeof props.border === "object" ? props.border : false });
         patchChildren(el, vnode.children);
         return el;
       }
@@ -1515,6 +1757,7 @@ export function createDomAdapter({ runtime, resize }) {
         return el;
       case "spacer": {
         const s = spacePx(props.size);
+        el.style.minWidth = el.style.minHeight = s || "";
         if (s) { el.style.flex = "0 0 auto"; el.style.width = s; el.style.height = s; }
         return el;
       }
@@ -1538,17 +1781,6 @@ export function createDomAdapter({ runtime, resize }) {
         el.dataset.size = props.size ? String(props.size) : "sm";
         el.style.color = safeColor(props.color, COLOR_TOKEN_MAP) || "";
         return el;
-      case "callout": {
-        el.dataset.color = props.color || "info";
-        const icon = el.__head.firstChild;
-        icon.dataset.name = String(props.icon || "").trim();
-        ensureIconRule(icon.dataset.name);
-        icon.hidden = !injectedIcons.has(icon.dataset.name);
-        el.__head.lastChild.data = String(props.title || "");
-        el.__head.hidden = !props.title && icon.hidden;
-        patchChildren(el.__body, vnode.children);
-        return el;
-      }
       case "metric":
         if (props.color) el.dataset.color = TONE_ALIASES[String(props.color).trim()] || String(props.color);
         else delete el.dataset.color;
@@ -1570,8 +1802,17 @@ export function createDomAdapter({ runtime, resize }) {
         el.__bar.style.width = `${pct}%`;
         return el;
       }
+      case "steps":
+        syncSteps(el, vnode, patchChildren);
+        return el;
+      case "step":
+        syncStepItem(el, vnode, 0, 1, { hasCurrent: false, currentIdx: -1, onChange: null }, patchChildren);
+        return el;
       case "segmented-control":
         syncSegmented(el, vnode);
+        return el;
+      case "radio-group":
+        syncRadioGroup(el, vnode);
         return el;
       case "slider":
         syncSlider(el, vnode);
@@ -1751,7 +1992,7 @@ export function createDilBlock(resize = () => {}) {
   let destroyed = false;
 
   async function ensureStyles(source) {
-    const needIcons = source.includes("<icon") || (source.includes("<callout") && /\sicon\s*=/.test(source));
+    const needIcons = source.includes("<icon") || (source.includes("<step") && /\sicon\s*=/.test(source));
     if (sheetsReady && (!needIcons || iconsLoaded)) return;
     const base = await loadThemeSheet();
     const sheets = [base];

@@ -203,13 +203,16 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("<extra-test-tag>", prompt)
             self.assertEqual("extra-test-prop" in prompt, mode == "full")
             self.assertEqual("常用属性：" in prompt, mode != "full")
+            self.assertIn("card 内边距 padding 对应 4/6/8/10/14px", prompt)
+            self.assertIn("gap 和其他容器的 padding 使用 4/6/10/14/18px", prompt)
             if mode == "compact":
                 for hint in ("<metric label value delta color variant>", "<slider label min max step unit showValue>",
-                             "<grid-item colSpan rowSpan>", "<callout title icon color>", "4/8/12/16/24px",
+                             "<grid-item colSpan rowSpan>", "<steps current direction>", "<step title status meta>",
                              "<carousel itemWidth>", "<checkbox label checked lineThrough>",
-                             "<switch label checked>",
+                             "<radio-group options label direction>", "<switch label checked>",
                              "布局展示组件（组织信息）", "<accordion> 仅放附录"):
                     self.assertIn(hint, prompt)
+                self.assertNotIn("<callout", prompt)
                 self.assertNotIn("细节进 <accordion>", prompt)
                 self.assertNotIn("<accordion-item title defaultOpen>", prompt)
             for tag in catalog["components"]["controls"]:
@@ -221,16 +224,29 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
                            "candlestick 为 [开,收,低,高]", "<icon name=", "完整 Lucide 图标库"):
                 self.assertIn(syntax, prompt)
 
+    def test_visual_hierarchy_and_color_roles(self):
+        for prompt in server.CHAT_CONTRACTS.values():
+            self.assertEqual(prompt.count(server.VISUAL_COMPOSITION_GUIDE), 1)
+            for rule in ("空间、形态、比例和对齐", "领域惯例 > 数据语义 > 类别区分 > 装饰",
+                         "类别色仅区分角色", "顺序色板", "发散色板"):
+                self.assertIn(rule, prompt)
+            self.assertNotIn("主动用彩色 tone", prompt)
+            self.assertIn("图能独立回答时可直接以图收尾", prompt)
+            self.assertIn("避免逐项复述", prompt)
+            self.assertNotIn("闭合后续写正文", prompt)
+
     def test_clean_svg_contract_presets_and_markers(self):
         for prompt in (*server.CHAT_CONTRACTS.values(), server.REPAIR_PROMPTS["dil"]):
+            self.assertIn('独立起行直接输出 <svg viewBox="0 0 W H">，禁止包裹 Markdown 代码围栏。', prompt)
             for syntax in ('tone="blue"', '加 arrow', '加 center', '加 muted', '{:else if ', 'H/V'):
                 self.assertIn(syntax, prompt)
         for contract in server.CHAT_CONTRACTS.values():
             self.assertEqual(contract.count(server.DIL_SVG_GUIDE), 1)
             for syntax in ('theme="clean|editorial|ocean|forest|warm|mono"', "url(#dil-arrow)",
                            "#dil-arrow-blue|green|amber|muted|solid", "var(--svg-line)",
+                           "var(--svg-arrow)", "强调线用 -accent", "文字用 -ink",
                            "var(--ink)", "var(--surface-subtle)", "不随底色变色",
-                           "图内只保留识别对象所必需的标签。原理解释、条件、结论放在 Markdown 正文或 caption。",
+                           "只留必要的短标签和数值", "按需用 caption", "主标签加粗，辅助标注略小", "仅在边界有意义时加框",
                            'dominant-baseline="central"', "<g>", "目标边界"):
                 self.assertIn(syntax, contract)
             self.assertNotIn("禁纯白填充", contract)

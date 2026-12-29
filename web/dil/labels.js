@@ -295,7 +295,7 @@ export function fitNodeLabels(svg) {
       if (frame.height >= size * scale * 2.65 &&
           !labels.some(other => other !== label && overlaps(frame, other.box)) &&
           wrapNodeLabel(el, frame, scale)) continue;
-      label.size = Math.min(size, Math.max(11/scale, size * (frame.width - Math.min(10, 10 * scale)) / box.width));
+      label.size = Math.min(size, Math.max(Math.min(11 / scale, size * 0.6), size * (frame.width - Math.min(10, 10 * scale)) / box.width));
       label.shrinking = true;
       continue;
     }

@@ -355,9 +355,22 @@ export function createDilRuntime({
     }
   }
 
-  function resetScope(scopeId = "root") {
+  function resetScope(scopeId = "root", { inherit = false } = {}) {
     const rec = scopes.get(scopeId);
     if (!rec) return false;
+    // An implicit reset inside a layout scope follows inherited state to its nearest owner.
+    if (inherit && !rec.varToSlot.size && rec.parentId) {
+      const visited = new Set([scopeId]);
+      let parent = scopes.get(rec.parentId);
+      while (parent && !visited.has(parent.id)) {
+        if (parent.varToSlot.size) {
+          resetScope(parent.id);
+          break;
+        }
+        visited.add(parent.id);
+        parent = scopes.get(parent.parentId);
+      }
+    }
     const frame = buildScopeFrame(scopeId);
     // Reset dependencies before dependent initializers even after a reorder.
     for (const name of rec.graph.order()) {
