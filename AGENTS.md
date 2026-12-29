@@ -1,8 +1,8 @@
-# chatBox 开发指南
+# ChatPrism 开发指南
 
 ## 项目目标与约束
 
-chatBox 是面向多种问题的通用聊天平台，交互体验参考 ChatGPT 网页版。优先保证回答准确、图示关系正确、内容易读、交互稳定。由模型根据上下文选择正文、图解和交互组件，浏览器负责可靠地呈现。
+ChatPrism 是面向多种问题的通用聊天平台，交互体验参考 ChatGPT 网页版。优先保证回答准确、图示关系正确、内容易读、交互稳定。由模型根据上下文选择正文、图解和交互组件，浏览器负责可靠地呈现。
 
 - 修改文件禁止使用终端工具。使用文件编辑或补丁工具，终端可用于只读检查。
 - 遇到坏例，先用最小样例复现，定位到协议、解析、状态、布局、资源或校验层，再修复通用机制并补回归测试。禁止针对单个问题微调提示词、堆示例或按用户问题关键词分流。发现此类特判时移除并恢复通用逻辑。协议标签识别、围栏解析和安全白名单应保留。
@@ -43,7 +43,7 @@ chatBox 是面向多种问题的通用聊天平台，交互体验参考 ChatGPT 
 | 开发服务 | `uvicorn server:app --reload --port 8000` |
 | Windows 一键启动 | `start.cmd` |
 | 本地 vLLM | `./start_vllm.ps1` |
-| 发布到 `dist/chatBox-release.zip` | `python package.py` |
+| 发布到 `dist/ChatPrism-release.zip` | `python package.py` |
 | DIL 服务端能力、预取、指标与修复 | `python -m unittest discover -s tests -p "test_dil_server.py"` |
 | DIL 核心回归 | `node tests/test_dil_p0.cjs` 和 `node tests/test_dil_p1.cjs` |
 | 浏览器端到端回归（需 Playwright 与 Chromium） | `node tests/test_dil.cjs` |

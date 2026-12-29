@@ -39,9 +39,12 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         spec = importlib.util.spec_from_file_location("test_app", path)
         self.app = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, ANTHROPIC_API_KEY="cloud-test", VLLM_API_KEY="", ANTHROPIC_MAX_TOKENS="32768",
-                        ANTHROPIC_BASE_URL="https://example.invalid", CHAT_PROVIDER_FORMAT="openai",
+                        ANTHROPIC_BASE_URL="https://example.invalid", ANTHROPIC_MODEL="claude-sonnet-4-20250514",
+                        CHAT_PROVIDER_FORMAT="openai",
                         UPSTREAM_PROXY_URL="http://proxy.invalid"), patch("dotenv.load_dotenv"), patch.object(Path, "mkdir"):
             spec.loader.exec_module(self.app)
+            from legacy_db import install
+            install(self.app, lambda: connect(uri, uri=True))
         self.app.DATA_DIR = path.parent
         self.sid = (await self.app.create_session())["id"]
         self.requests = []
@@ -459,7 +462,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("event: done", await self.send(retry=original["id"], repair=repair))
         messages = await s.session_messages(self.sid)
         self.assertEqual(messages[-1]["content"], prefix + self.answer + "\n结尾")
-        self.assertEqual(messages[-2]["content"], original["content"])
+        self.assertEqual(messages[-1]["id"], original["id"])
+        self.assertEqual(len(messages), 2)
         history = json.loads(self.requests[-1].content)["messages"]
         self.assertEqual(len(history), 2)
         self.assertEqual(history[0]["content"], s.REPAIR_PROMPTS["chart"])
@@ -698,10 +702,10 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         await self.send(retry=first["id"])
         self.assertEqual(self.history(), ["A"])
         rows = await s.session_messages(self.sid)
-        self.assertEqual([m["content"] for m in rows], ["A", "A1", "A2", "B", "B1"])
-        self.assertEqual(rows[2]["version"], 2)
+        self.assertEqual([m["content"] for m in rows], ["A", "A2", "B", "B1"])
+        self.assertEqual(rows[1]["id"], first["id"])
         self.answer = "A3"
-        await self.send(retry=rows[2]["id"])
+        await self.send(retry=rows[1]["id"])
         self.assertEqual(self.history(), ["A"])
         await self.send("C")
         self.assertEqual(self.history(), ["A", "A3", "B", "B1", "C"])
@@ -883,7 +887,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         for _ in range(44):
             await s.create_session()
         with s.db_connection() as db:
-            db.execute("UPDATE sessions SET created_at = '2026-01-01'")
+            db.execute("UPDATE sessions SET created_at = '2026-01-01', updated_at = '2026-01-01'")
             expected = [row[0] for row in db.execute("SELECT id FROM sessions ORDER BY id DESC")]
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=s.app), base_url="http://test") as api:
             ids = []

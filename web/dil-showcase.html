@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DIL 2.0 组件图鉴 · chatBox</title>
+<title>DIL 2.0 组件图鉴 · ChatPrism</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f7fa;color:#20283b;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
@@ -45,6 +46,22 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px 20px;background:#17
 [hidden]{display:none!important}
 #empty{padding:40px 0}
 @media(max-width:550px){header{padding:16px 0 4px}nav{gap:0}nav button{padding:7px 9px}.intro,.preview{padding:14px}h1{font-size:23px}.examples{gap:12px}}
+/* A direct link from the README opens one live example at reading width. */
+.answer{background:#fff}
+.answer header,.answer main{width:min(852px,100%)}
+.answer header{padding:22px 24px 0}
+.answer header a{display:inline-flex;align-items:center;gap:8px;color:#375276;text-decoration:none;font-size:14px}
+.answer header a::before{content:"";width:24px;height:24px;background:url("./chatprism.svg") center/contain no-repeat}
+.answer header a:hover{text-decoration:underline}
+.answer h1{font-size:clamp(22px,3.5vw,26px);letter-spacing:0;margin-top:18px}
+.answer header p{font-size:15px;margin-top:3px}
+.answer article{border:0;border-radius:0;overflow:visible}
+.answer .preview{padding:22px 24px}
+.answer #photos-carousel .preview{max-width:690px}
+.answer details{margin:0 24px}
+.answer summary{background:none;padding:12px 0}
+.answer pre{border-radius:12px}
+@media(max-width:550px){.answer header,.answer .preview{padding:16px 14px 0}.answer details{margin:18px 14px}}
 </style>
 <header>
 <div><h1><span>DIL 2.0</span> 组件图鉴</h1><p id="count"></p></div>
@@ -290,7 +307,7 @@ group='图表'
 function chart(type,title,labels,series,extra=''){
   demo(title,`<Chart type="${type}" height={238} ${extra}
   labels={${JSON.stringify(labels)}}
-  series={${JSON.stringify(series)}}/>`)
+  series={${JSON.stringify(series)}}/>`,'','chart-'+type)
 }
 const days=['周一','周二','周三','周四','周五']
 const parts=[{name:'时间',data:[45,25,18,12]}]
@@ -313,11 +330,11 @@ demo('响应式图表 · 拖动改变两项占比',`
 group='图片'
 demo('单图检索 · 实物',`<AsyncImage query="古典吉他" type="web" caption="古典吉他"/>`,'web')
 for(const layout of ['grid','carousel']){
-  demo(layout==='grid'?'图片组 · 双列网格':'图片组 · 横向轮播',`<AsyncImageGroup layout="${layout}" columns={2}>
-  <AsyncImage query="晨雾森林" type="stock" caption="森林"/>
-  <AsyncImage query="海边日落" type="stock" caption="海岸"/>
-  <AsyncImage query="沙漠沙丘" type="stock" caption="沙漠"/>
-</AsyncImageGroup>`,'stock')
+  demo(layout==='grid'?'风景摄影 · 三列网格':'风景摄影 · 横向轮播',`<AsyncImageGroup layout="${layout}" columns={3} gap={4}>
+  <AsyncImage query="晨雾森林" type="stock" aspect="1/1" title="雾林" subtitle="冷调 · 层次与纵深"/>
+  <AsyncImage query="海边日落" type="stock" aspect="1/1" title="暮色海岸" subtitle="暖调 · 天空与水面"/>
+  <AsyncImage query="golden sand dunes patterns" type="stock" aspect="1/1" title="沙丘" subtitle="低角度光 · 纹理与阴影"/>
+</AsyncImageGroup>`,'stock','photos-'+layout)
 }
 group='组合展示'
 demo('屋顶光伏 · 调整时间和天气，观察供电缺口',`
@@ -332,19 +349,21 @@ demo('屋顶光伏 · 调整时间和天气，观察供电缺口',`
 <grid minWidth={320} gap={5}>
   <col gap={3}>
     <svg viewBox="0 0 480 245" theme="ocean">
-      <rect width="480" height="245" fill={sky==="阴天"?"#dae3e9":"#d6eef9"}/>
+      <rect width="480" height="245" rx="9" fill={sky==="晴天"?"#c8eaff":sky==="多云"?"#d4e1f0":"#b6c1d0"}/>
       <path d="M48 146 Q240 -62 432 146" stroke="#fff" stroke-width="2" stroke-dasharray="5 5" fill="none"/>
       <g transform={"translate("+(48+32*(hour-6))+" "+(42+104*Math.pow((hour-12)/6,2))+")"}>
         <circle r="30" fill="#ffde87" opacity={factor}/>
         <circle r="21" fill="#ffb83f"/>
         {#if sky!=="晴天"}<path d="M-40 16 Q-52 -6 -27 -5 Q-8 -36 12 -9 Q40 -18 43 16Z" fill="#ffffff" opacity={1-factor/2}/>{/if}
       </g>
-      <path d="M0 164 Q92 96 220 172 T480 121 V245 H0Z" fill="#9ccdc3"/>
-      <path d="M0 187 Q170 134 300 186 T480 156 V245 H0Z" fill="#599d87"/>
+      <path d="M0 116L62 83L90 103L155 57L253 125L295 110L338 133L416 69L480 113V208H0Z" fill="#96bccd"/>
+      <path d="M119 83L155 57L192 83L164 75L152 85L145 74ZM384 95L416 69L450 92L421 82L412 92L404 86Z" fill="#f6fcff"/>
+      <path d="M0 146L106 100L219 161L352 123L480 94V222H0Z" fill="#73a9ad"/>
+      <path d="M0 171Q72 111 230 182T480 125V215H0Z" fill="#498a81"/>
       {#each [18,60,95,386,425,464] as x,i}
         <path d={"M"+x+" "+(108+26*(i%3))+"l-24 86h48Z"} fill="#30695f"/>
       {/each}
-      <rect y="195" width="480" height="50" fill="#35695f"/>
+      <path d="M0 181Q185 201 480 179V235Q480 245 470 245H10Q0 245 0 235Z" fill="#1e5150"/>
       <path d="M132 210 V146 L178 91 L224 146 V210Z" fill="#fff7df"/>
       <rect x="224" y="146" width="132" height="64" fill="#edc792"/>
       <path d="M120 148 L176 82 H319 L370 148 H220 L176 98 L133 148Z" fill="#384e68"/>
@@ -363,11 +382,11 @@ demo('屋顶光伏 · 调整时间和天气，观察供电缺口',`
   </col>
   <col gap={3}>
     <grid columns={2}>
-      <metric label="当前发电" value={kw+" kW"}/>
-      <metric label={net>=0?"富余功率":"电网补充"} value={Math.abs(net)+" kW"} color={net>=0?"success":"warning"}/>
+      <metric variant="soft" color="info" label="当前发电" value={kw+" kW"}/>
+      <metric variant="soft" label={net>=0?"富余功率":"电网补充"} value={Math.abs(net)+" kW"} color={net>=0?"success":"warning"}/>
     </grid>
     <Chart type="line" height={216} unit="kW" labels={hours} series={[{name:"发电",data:output},{name:"负载",data:hours.map(t=>load)}]}/>
-    <progress label="当前用电自给率" value={Math.min(100,kw/load*100)}/>
+    <progress label="当前用电自给率" value={Math.min(100,kw/load*100)} color={net>=0?"success":"warning"}/>
     <caption>模拟日照从 6 时到 18 时按正弦变化，峰值 5 kW。负载恒定，未计储能。</caption>
   </col>
 </grid>`,'','solar')
@@ -411,12 +430,12 @@ demo('城际列车 · 选站、计价与行程单',`
     {#if a===b}
       <callout color="warning" title="起终点相同">请重新选择其中一站。</callout>
     {:else}
-      <grid columns={2}><metric label="里程" value={km+" km"}/><metric label="合计" value={"¥ "+fare*count} delta={fare+" 元 / 人"}/></grid>
+      <grid columns={2}><metric label="里程" variant="soft" color="info" value={km+" km"}/><metric label="合计" variant="soft" color="teal" value={"¥ "+fare*count} delta={fare+" 元 / 人"}/></grid>
       <text>{ticket}</text>
       <button action="copyText" actionParams={{text:ticket}}><icon name="copy"/>复制行程单</button>
     {/if}
   </card>
-</grid>`)
+</grid>`,'','train')
 
 demo('迭代看板 · 添加任务、推进状态与实时统计',`
 {@body const [tasks,setTasks] = DIL.useState([{id:1,name:"访谈提纲",stage:0},{id:2,name:"原型评审",stage:1},{id:3,name:"导航设计",stage:1},{id:4,name:"需求整理",stage:2}])}
@@ -431,12 +450,12 @@ demo('迭代看板 · 添加任务、推进状态与实时统计',`
 <progress value={counts[2]} max={tasks.length} color="success"/>
 <row>
   <input placeholder="输入任务名称" value={draft} onChange={setDraft}/>
-  <button disabled={!draft.trim()||tasks.some(t=>t.name===draft.trim())} onClick={()=>setTasks(tasks.concat([{id:tasks.length+1,name:draft.trim(),stage:0}]))}>添加任务</button>
+  <button disabled={!draft.trim()||tasks.some(t=>t.name===draft.trim())} onClick={()=>{setTasks(tasks.concat([{id:tasks.length+1,name:draft.trim(),stage:0}]));setDraft("")}}>添加任务</button>
 </row>
 {#if tasks.some(t=>t.name===draft.trim())}<caption>该任务已在看板中，可换一个名称。</caption>{/if}
 <grid minWidth={212}>
   {#each stages as stage,i}
-    <box background="subtle" radius="lg" padding={3} gap={3}>
+    <box background={["warning","info","teal"][i]} radius="lg" padding={3} gap={3}>
       <row><title size="md">{stage}</title><spacer/><badge color={["neutral","info","success"][i]}>{counts[i]}</badge></row>
       {#each tasks.filter(t=>t.stage===i) as task,j (task.id)}
         <card>
@@ -453,7 +472,7 @@ demo('迭代看板 · 添加任务、推进状态与实时统计',`
     </box>
   {/each}
 </grid>
-<caption>演示状态仅在本页保留，刷新后恢复。</caption>`)
+<caption>演示状态仅在本页保留，刷新后恢复。</caption>`,'','board')
 demo('抛体实验 · 改变发射角度，逐帧查看运动',`
 {@body const [angle,setAngle] = DIL.useState(45)}
 {@body const [speed,setSpeed] = DIL.useState(20)}
@@ -508,6 +527,7 @@ demo('手冲配方 · 换算水量、分段注水与操作清单',`
 {@body const marks = [beans*2,Math.round(water*0.45),Math.round(water*0.75),water]}
 {@body const pours = marks.map((n,i)=>n-(i===0?0:marks[i-1]))}
 {@body const used = pours.reduce((total,n,i)=>total+(done[i]?n:0),0)}
+{@body const next = done.indexOf(false)}
 <grid minWidth={305} gap={5}>
   <col gap={3}>
     <row><icon name="droplet"/><title>粉水比</title><spacer/><badge>{beans+" g 粉 · "+water+" g 水"}</badge></row>
@@ -533,7 +553,7 @@ demo('手冲配方 · 换算水量、分段注水与操作清单',`
       <divider/>
     {/each}
     {#if used===water}<callout color="success" title="注水完成">四段水量均已记录。</callout>
-    {:else}<caption>勾选对应步骤记录水量。更改配方会按新比例重算已勾选的步骤。</caption>{/if}
+    {:else}<callout color="teal" title={"下一步 · "+names[next]}>{"再注入 "+pours[next]+" g，秤上读数到 "+(used+pours[next])+" g。"}</callout>{/if}
   </card>
 </grid>`,'','coffee')
 
@@ -878,7 +898,7 @@ demo('设计交付 · 跨列摘要与配对面板',`
       </card>
     </grid-item>
   </grid>
-</card>`)
+</card>`,'','delivery')
 const motion='动态效果'
 group=motion
 // Each sample expands to standalone DIL, including the playback controls.
@@ -981,7 +1001,7 @@ animate('通信时序 · TCP 三次握手的发送与到达',9000,`
     <text x="464" y="265">{t>=7.4?"ESTABLISHED":t>=2.2?"SYN-RECEIVED":"LISTEN"}</text>
   </g>
 </svg>
-<caption>时间向下，圆点表示在途报文。最后一次确认抵达后，服务端进入已建立状态。</caption>`)
+<caption>时间向下，圆点表示在途报文。最后一次确认抵达后，服务端进入已建立状态。</caption>`,true,'handshake')
 
 animate('信号叠加 · 调整相位，观察相长与相消',6000,`
 {@body const [phase,setPhase] = DIL.useState(90)}
@@ -1150,9 +1170,9 @@ demo('叶脉图鉴 · 三种不同的分枝方式',`
 
 demo('客流热力图 · 哪个时段最安静？',`
 <grid minWidth={210} gap="md">
-  <metric label="抽样时段合计" value="1,260 人次"/>
-  <metric label="最高 · 周五 16 时" value="120 人次" color="info"/>
-  <metric label="最低 · 周二 10 时" value="12 人次" color="teal"/>
+  <metric label="抽样时段合计" value="1,260 人次" variant="soft" color="purple"/>
+  <metric label="最高 · 周五 16 时" value="120 人次" variant="soft" color="info"/>
+  <metric label="最低 · 周二 10 时" value="12 人次" variant="soft" color="teal"/>
 </grid>
 <Chart type="heatmap" height={245} labels={["周一","周二","周三","周四","周五"]}
   series={[{name:"10 时",data:[21,12,23,30,40]},{name:"12 时",data:[60,45,57,72,85]},{name:"14 时",data:[82,62,78,90,114]},{name:"16 时",data:[58,53,68,90,120]}]}/>
@@ -1169,6 +1189,7 @@ const tech='技术问答'
 const techIds=['memory','tree','bubble','handshake','hash','reno','table']
 const techLinks=['内存布局','B+ 树','冒泡排序','三次握手','哈希表','拥塞窗口','编码表']
 const selected=location.hash.slice(1)
+const answerId=new URLSearchParams(location.search).get('answer')
 const linkedSample=samples.find(s=>s.id && s.id===selected)
 let active=linkedSample?.group || (selected==='layout'?adapted:selected==='motion'?motion:selected==='tech'||techIds.includes(selected)?tech:selected==='combined'?combo:'全部')
 function add(parent,tag,text='',className=''){
@@ -1265,6 +1286,22 @@ for(const category of groups){
     }
   }
 }
+const answer=answerId && samples.find(s=>s.article.id===answerId)
+if(answer){
+  document.body.classList.add('answer')
+  document.querySelector('aside').hidden=true
+  const header=document.querySelector('header')
+  header.replaceChildren()
+  const heading=add(header,'div')
+  add(heading,'a','ChatPrism 组件图鉴').href=location.pathname+'#'+answerId
+  const [name,description]=answer.title.split(' · ')
+  add(heading,'h1',name)
+  if(description)add(heading,'p',description)
+  document.title=answer.title+' · ChatPrism'
+  answer.article.querySelector('.intro').hidden=true
+  main.replaceChildren(answer.article)
+  answer.mount?.()
+}
 function filter(){
   const q=search.value.trim().toLowerCase().replace(/^<|>$/g,'')
   for(const btn of nav.children)btn.setAttribute('aria-pressed',String(btn.textContent===active))
@@ -1295,9 +1332,11 @@ expand.onclick=()=>{
 }
 search.oninput=()=>{active='全部';history.replaceState(null,'',location.pathname+location.search);filter();window.scrollTo(0,0)}
 main.addEventListener('toggle',syncExpand,true)
-document.querySelector('#count').textContent=groups.length+' 类 · '+samples.length+' 个独立示例 · 11 种图表 · 数据均为演示数据'
-filter()
-if(linkedSample || techIds.includes(selected)){
+if(!answer){
+  document.querySelector('#count').textContent=groups.length+' 类 · '+samples.length+' 个独立示例 · 11 种图表 · 数据均为演示数据'
+  filter()
+}
+if(!answer && (linkedSample || techIds.includes(selected))){
   const target=document.getElementById(selected)
   const observer=new ResizeObserver(()=>target.scrollIntoView())
   observer.observe(main)

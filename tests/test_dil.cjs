@@ -767,11 +767,33 @@ module.exports = async function testDilE2E(page) {
   await switchPage.evaluate(() => window.streams.get("s").finish(true));
   await live.waitFor({ state: "detached" });
   await switchPage.close();
+  await testShowcase(page);
   assert.deepEqual(errors, []);
   console.log("test_dil.cjs: ALL E2E PASSED", JSON.stringify(metrics));
 };
 
+async function testShowcase(page) {
+  const url = "http://localhost/static/dil-showcase.html?answer=";
+  await page.goto(url + "board");
+  await page.locator("main article#board").waitFor();
+  assert.equal(await page.locator("main article").count(), 1);
+  const preview = page.locator(".preview");
+  const input = preview.getByRole("textbox");
+  await input.fill("更新组件文档");
+  await preview.getByRole("button", { name: "添加任务" }).click();
+  await preview.getByText("更新组件文档", { exact: true }).waitFor();
+  assert.equal(await input.inputValue(), "");
+  await input.fill("更新组件文档");
+  assert.ok(await preview.getByRole("button", { name: "添加任务" }).isDisabled());
+  await page.goto(url + "coffee");
+  for (const label of ["闷蒸", "第一段"]) await preview.getByText(label, { exact: true }).first().click();
+  await preview.getByText("再注入 90 g，秤上读数到 225 g。").waitFor();
+  await page.locator("article > details > summary").click();
+  assert.ok(await page.locator("pre").isVisible());
+}
+
 module.exports.setupMockPage = setupMockPage;
+module.exports.testShowcase = testShowcase;
 
 if (require.main === module) {
   (async () => {

@@ -43,6 +43,8 @@ def isolated_server():
     keeper = connect(uri, uri=True)
     with patch.object(sqlite3, "connect", lambda path: connect(uri, uri=True)):
         import server
+        from legacy_db import install
+        install(server, lambda: connect(uri, uri=True))
     server.DB_PATH = ":memory:"
     # Keep the connection redirect local to this process and the server module.
     class MemoryDB:

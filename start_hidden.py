@@ -1,4 +1,4 @@
-"""Run the chatBox server without a console, keeping errors in a local log."""
+"""Run the ChatPrism server without a console, keeping errors in a local log."""
 
 import os
 import sys

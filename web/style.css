@@ -1,5 +1,5 @@
 /* ————————————————————————————————
-   留白 · 现代主义社论风
+   ChatPrism · 现代主义社论风
    中性白 / 墨色 / 信号红 · 锐利几何 · 网格
 ———————————————————————————————— */
 
@@ -99,38 +99,20 @@ button { color: inherit; }
   overflow: hidden;
 }
 
-/* 品牌：方与圆的构成 */
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 9px;
   padding: 0 4px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
 }
 
 .brand-mark {
-  position: relative;
-  width: 12px;
-  height: 12px;
-  background: var(--ink);
+  display: block;
   flex: none;
 }
-
-.brand-mark::after {
-  content: "";
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--red);
-  border: 1.5px solid var(--paper-2);
-}
-
-
 
 .new-chat-button {
   margin: 14px 0;

@@ -12,6 +12,8 @@ src.backup(db)
 src.close()
 sqlite3.connect=lambda path,*a,**kw:connect(uri,uri=True) if Path(path).name=='chat.db' else connect(path,*a,**kw)
 import server as s
+from legacy_db import install
+install(s, lambda: connect(uri, uri=True))
 st=s.runtime_settings
 assert st['model']=='gpt-6.2-sol' and st['provider_format']=='openai' and not st['local_enabled']
 st['thinking_level']='medium'

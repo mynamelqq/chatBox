@@ -1,4 +1,4 @@
-# chatBox 消息渲染原理
+# ChatPrism 消息渲染原理
 
 **模型决定用什么方式表达，服务端传输并保存回答，浏览器负责把回答变成可阅读、可交互的内容。** 从 **DIL 2.0（AI Native UI Runtime）** 起，助手回复以无围栏 Markdown + DIL 声明式组件混排为主力，可直接在正文中自由组合布局容器、响应式 `<svg>`、`<Chart>`、`<AsyncImage>` 与交互控件；同时保留 `app-render` / `three-render` 作为重型 Canvas/3D 逃生舱，并完全兼容历史会话中的旧 6 类 `-render` 围栏。
 

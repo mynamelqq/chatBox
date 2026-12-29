@@ -8,12 +8,10 @@ import logging
 import math
 import os
 import re
-import sqlite3
-import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 from collections import Counter, deque
-from contextlib import aclosing, contextmanager
+from contextlib import aclosing, asynccontextmanager
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Literal
@@ -21,6 +19,10 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
+from chatdb.database import create_pool, factory, profile_key
+from chatdb.service import ChatService, Conflict
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse, StreamingResponse
@@ -656,35 +658,6 @@ def parse_stored_content(value: str, has_images: bool | None = None) -> tuple[st
     return (text, safe_images) if len(images) == len(safe_images) else (value, [])
 
 
-def conversation_rows(connection: sqlite3.Connection, session_id: str, *, latest_only=False) -> list[dict]:
-    """Group answers by question. Older databases only recorded chronological order."""
-    rows = connection.execute(
-        "SELECT * FROM messages WHERE session_id = ? ORDER BY id", (session_id,)
-    )
-    turns = {}
-    previous = None
-    for row in rows:
-        item = dict(row)
-        if item["role"] == "user":
-            previous = item["id"]
-            turns[previous] = [item]
-        else:
-            question = item["reply_to"] or previous
-            item["reply_to"] = question
-            turns.setdefault(question, []).append(item)
-    result = []
-    for turn in turns.values():
-        if latest_only and len(turn) > 2:
-            result.extend((turn[0], turn[-1]))
-        else:
-            if len(turn) > 2:
-                for version, answer in enumerate(turn[1:], 1):
-                    answer["version"] = version
-                    answer["version_count"] = len(turn) - 1
-            result.extend(turn)
-    return result
-
-
 def provider_history(rows: list[dict], provider_format: ProviderFormat) -> list[dict[str, object]]:
     history: list[dict[str, object]] = []
     for row in rows:
@@ -982,7 +955,40 @@ class FrontendFiles(StaticFiles):
         return response
 
 
-app = FastAPI(title="留白 Chat API", version="0.1.0")
+service: ChatService | None = None
+profile_cipher: Fernet | None = None
+settings_lock = asyncio.Lock()
+
+
+@asynccontextmanager
+async def lifespan(application):
+    global service, profile_cipher
+    engine = create_pool()
+    try:
+        profile_cipher = profile_key()
+        service = ChatService(factory(engine), profile_cipher)
+        runtime_settings.update(await run_in_threadpool(service.load_settings, runtime_settings))
+        yield
+    finally:
+        await run_in_threadpool(engine.dispose)
+        service = None
+
+
+async def transaction(method, *args, **kwargs):
+    try:
+        return await run_in_threadpool(method, *args, **kwargs)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except Conflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except SQLAlchemyError as exc:
+        logger.error("Database transaction failed: %s", type(exc).__name__)
+        raise HTTPException(503, "数据库暂时不可用，请稍后重试。") from None
+
+
+app = FastAPI(title="ChatPrism API", version="0.1.0", lifespan=lifespan)
 app.post("/api/images/search")(search_images)
 app.mount("/static", FrontendFiles(directory=WEB_DIR), name="static")
 
@@ -991,184 +997,11 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-@contextmanager
-def db_connection():
-    DATA_DIR.mkdir(exist_ok=True)
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    try:
-        with connection:
-            yield connection
-    finally:
-        connection.close()
-
-
-def load_profile_cipher(has_encrypted_keys: bool) -> Fernet:
-    key_path = DB_PATH.with_suffix(".key")
-    try:
-        key = key_path.read_bytes()
-    except FileNotFoundError:
-        if has_encrypted_keys:
-            raise RuntimeError(f"找不到分组加密密钥 {key_path}，请恢复原密钥文件。") from None
-        key = Fernet.generate_key()
-        # The startup transaction serializes creation for this database. Publish
-        # the complete key before any ciphertext can be committed.
-        temporary = tempfile.NamedTemporaryFile(dir=key_path.parent, delete=False)
-        temporary_path = Path(temporary.name)
-        try:
-            with temporary:
-                temporary.write(key)
-                temporary.flush()
-                os.fsync(temporary.fileno())
-            temporary_path.replace(key_path)
-        finally:
-            temporary_path.unlink(missing_ok=True)
-    try:
-        return Fernet(key)
-    except (ValueError, TypeError):
-        raise RuntimeError(f"分组加密密钥文件 {key_path} 格式无效。") from None
-
-
 def decrypt_profile_key(cipher: Fernet, token: bytes) -> str:
     try:
         return cipher.decrypt(token).decode("utf-8")
     except (InvalidToken, TypeError, UnicodeDecodeError):
         raise RuntimeError("无法解密分组 API Key，请确认 data/chat.key 与数据库匹配。") from None
-
-
-def initialize_database() -> None:
-    global profile_cipher
-    saved_settings = runtime_settings.copy()
-    with db_connection() as connection:
-        connection.execute("PRAGMA secure_delete = ON")
-        connection.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS sessions (
-                id TEXT PRIMARY KEY,
-                title TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                draft_content TEXT NOT NULL DEFAULT '',
-                title_edited INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE TABLE IF NOT EXISTS messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-                role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
-                content TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                model TEXT,
-                provider_format TEXT,
-                thinking_level TEXT
-            );
-            CREATE INDEX IF NOT EXISTS idx_messages_session
-                ON messages(session_id, id);
-            CREATE INDEX IF NOT EXISTS idx_messages_session_created
-                ON messages(session_id, created_at);
-            CREATE TABLE IF NOT EXISTS settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS api_profiles (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                api_key TEXT NOT NULL,
-                model TEXT NOT NULL,
-                base_url TEXT NOT NULL DEFAULT '',
-                provider_format TEXT NOT NULL DEFAULT 'openai'
-            );
-            """
-        )
-        connection.execute("BEGIN IMMEDIATE")
-        if "draft_content" not in {row["name"] for row in connection.execute("PRAGMA table_info(sessions)")}:
-            connection.execute("ALTER TABLE sessions ADD COLUMN draft_content TEXT NOT NULL DEFAULT ''")
-        message_columns = {row["name"] for row in connection.execute("PRAGMA table_info(messages)")}
-        for column in ("model", "provider_format", "thinking_level"):
-            if column not in message_columns:
-                connection.execute(f"ALTER TABLE messages ADD COLUMN {column} TEXT")
-        if "title_edited" not in {row["name"] for row in connection.execute("PRAGMA table_info(sessions)")}:
-            connection.execute("ALTER TABLE sessions ADD COLUMN title_edited INTEGER NOT NULL DEFAULT 0")
-        if "draft_has_images" not in {row["name"] for row in connection.execute("PRAGMA table_info(sessions)")}:
-            connection.execute("ALTER TABLE sessions ADD COLUMN draft_has_images INTEGER")
-        for column in ("has_images", "reply_to"):
-            if column not in message_columns:
-                connection.execute(f"ALTER TABLE messages ADD COLUMN {column} INTEGER")
-        profile_columns = {row["name"] for row in connection.execute("PRAGMA table_info(api_profiles)")}
-        if "base_url" not in profile_columns:
-            connection.execute("ALTER TABLE api_profiles ADD COLUMN base_url TEXT")
-        if "provider_format" not in profile_columns:
-            connection.execute("ALTER TABLE api_profiles ADD COLUMN provider_format TEXT")
-
-        # Legacy values are SQLite TEXT. Fernet tokens are stored as BLOBs, so
-        # even a plaintext key that resembles a token is migrated verbatim.
-        profiles = connection.execute("SELECT id, api_key FROM api_profiles").fetchall()
-        cipher = load_profile_cipher(any(isinstance(row["api_key"], bytes) for row in profiles))
-        old_setting = connection.execute("SELECT value FROM settings WHERE key = 'api_key'").fetchone()
-        legacy_keys = []
-        for row in profiles:
-            if isinstance(row["api_key"], str):
-                legacy_keys.append((cipher.encrypt(row["api_key"].encode("utf-8")), row["id"]))
-            else:
-                decrypt_profile_key(cipher, row["api_key"])
-        connection.executemany("UPDATE api_profiles SET api_key = ? WHERE id = ?", legacy_keys)
-        if old_setting is not None or legacy_keys:
-            connection.execute("DELETE FROM settings WHERE key = 'api_key'")
-            connection.execute("INSERT OR IGNORE INTO settings VALUES ('profile_key_cleanup_pending', '1')")
-
-        defaults = {
-            key: str(value) for key, value in saved_settings.items() if key != "api_key"
-        }
-        for key, value in defaults.items():
-            connection.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (key, value))
-        stored = connection.execute("SELECT key, value FROM settings").fetchall()
-        for row in stored:
-            if row["key"] in defaults:
-                saved_settings[row["key"]] = (
-                    row["value"] == "True" if row["key"] == "local_enabled" else row["value"]
-                )
-        connection.execute(
-            "UPDATE api_profiles SET base_url = ? WHERE base_url IS NULL OR base_url = ''",
-            (saved_settings["base_url"],),
-        )
-        connection.execute(
-            "UPDATE api_profiles SET provider_format = ? "
-            "WHERE provider_format IS NULL OR provider_format NOT IN ('anthropic', 'openai', 'openai-response', 'gemini')",
-            (saved_settings["provider_format"],),
-        )
-        connection.execute(
-            "INSERT OR IGNORE INTO api_profiles (id, name, api_key, model, base_url, provider_format) VALUES (?, ?, ?, ?, ?, ?)",
-            ("default", "默认分组", cipher.encrypt((old_setting["value"] if old_setting else API_KEY).encode("utf-8")),
-             saved_settings["model"], saved_settings["base_url"], saved_settings["provider_format"]),
-        )
-        active = connection.execute(
-            "SELECT api_key, model, base_url, provider_format FROM api_profiles WHERE id = ?",
-            (saved_settings["active_profile_id"],),
-        ).fetchone()
-        if active is None:
-            saved_settings["active_profile_id"] = "default"
-            active = connection.execute(
-                "SELECT api_key, model, base_url, provider_format FROM api_profiles WHERE id = 'default'"
-            ).fetchone()
-        saved_settings["api_key"] = decrypt_profile_key(cipher, active["api_key"])
-        saved_settings["model"] = active["model"]
-        saved_settings["base_url"] = active["base_url"] or saved_settings["base_url"]
-        saved_settings["provider_format"] = active["provider_format"] or saved_settings["provider_format"]
-        cleanup_pending = connection.execute(
-            "SELECT 1 FROM settings WHERE key = 'profile_key_cleanup_pending'"
-        ).fetchone()
-        if cleanup_pending:
-            connection.commit()
-            # Rebuild free pages that may contain older copies of credentials.
-            connection.execute("VACUUM")
-            if connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
-                raise RuntimeError("分组密钥迁移需要清理 SQLite 日志，请关闭其他数据库连接后重启。")
-            connection.execute("DELETE FROM settings WHERE key = 'profile_key_cleanup_pending'")
-    profile_cipher = cipher
-    runtime_settings.update(saved_settings)
-
-
-initialize_database()
 
 
 @app.get("/", include_in_schema=False)
@@ -1221,15 +1054,19 @@ async def get_settings() -> SettingsView:
 async def quick_settings(request: QuickSettings) -> SettingsView:
     # Only update the preference that changed, never overwrite credentials from a stale tab.
     changes = request.model_dump(exclude_none=True)
-    with db_connection() as connection:
-        for key, value in changes.items():
-            connection.execute("UPDATE settings SET value = ? WHERE key = ?", (str(value), key))
-    runtime_settings.update(changes)
+    async with settings_lock:
+        await transaction(service.preferences, changes)
+        runtime_settings.update(changes)
     return settings_view()
 
 
 @app.put("/api/settings", response_model=SettingsView)
 async def update_settings(request: SettingsUpdate) -> SettingsView:
+    async with settings_lock:
+        return await _update_settings(request)
+
+
+async def _update_settings(request: SettingsUpdate) -> SettingsView:
     if not request.model.strip():
         raise HTTPException(status_code=422, detail="模型不能为空。")
     if request.api_key and not request.api_key.startswith("••••") and not request.api_key.strip():
@@ -1251,27 +1088,14 @@ async def update_settings(request: SettingsUpdate) -> SettingsView:
     api_key = runtime_settings["api_key"]
     if request.api_key and not request.api_key.startswith("••••"):
         api_key = request.api_key.strip()
-    with db_connection() as connection:
-        connection.execute(
-            "UPDATE api_profiles SET api_key = ?, model = ?, base_url = ?, provider_format = ? WHERE id = ?",
-            (profile_cipher.encrypt(api_key.encode("utf-8")), saved_settings["model"], saved_settings["base_url"],
-             saved_settings["provider_format"], runtime_settings["active_profile_id"]),
-        )
-        for key, value in saved_settings.items():
-            connection.execute(
-                "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (key, str(value)),
-            )
+    await transaction(service.preferences, saved_settings, runtime_settings["active_profile_id"], api_key)
     runtime_settings.update(saved_settings, api_key=api_key)
     return settings_view()
 
 
 @app.get("/api/profiles", response_model=list[ProfileView])
 async def list_profiles() -> list[ProfileView]:
-    with db_connection() as connection:
-        rows = connection.execute(
-            "SELECT id, name, api_key, model, base_url, provider_format FROM api_profiles ORDER BY rowid"
-        ).fetchall()
+    rows = await transaction(service.profiles)
     return [ProfileView(id=row["id"], name=row["name"], model=row["model"],
                         api_key_masked=masked_key(decrypt_profile_key(profile_cipher, row["api_key"])),
                         base_url=row["base_url"],
@@ -1290,41 +1114,16 @@ async def create_profile(request: ProfileCreate) -> ProfileView:
     if not api_key and not (loopback and provider_format in ("openai", "openai-response")):
         raise HTTPException(status_code=422, detail="仅本机 OpenAI 兼容接口可留空 API Key。")
     profile_id = str(uuid.uuid4())
-    with db_connection() as connection:
-        connection.execute(
-            "INSERT INTO api_profiles (id, name, api_key, model, base_url, provider_format) VALUES (?, ?, ?, ?, ?, ?)",
-            (profile_id, name, profile_cipher.encrypt(api_key.encode("utf-8")), model, base_url, provider_format),
-        )
+    await transaction(service.create_profile, id=profile_id, name=name, api_key=api_key,
+                      model=model, base_url=base_url, provider_format=provider_format)
     return ProfileView(id=profile_id, name=name, model=model, api_key_masked=masked_key(api_key),
                        base_url=base_url, provider_format=provider_format, active=False)
 
 
 @app.put("/api/profiles/{profile_id}/activate", response_model=SettingsView)
 async def activate_profile(profile_id: str, cloud: bool = False) -> SettingsView:
-    with db_connection() as connection:
-        row = connection.execute(
-            "SELECT api_key, model, base_url, provider_format FROM api_profiles WHERE id = ?", (profile_id,)
-        ).fetchone()
-        if row is None:
-            raise HTTPException(status_code=404, detail="分组不存在。")
-        api_key = decrypt_profile_key(profile_cipher, row["api_key"])
-        connection.execute(
-            "INSERT INTO settings (key, value) VALUES ('active_profile_id', ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (profile_id,),
-        )
-        for key in ("model", "base_url", "provider_format"):
-            if row[key]:
-                connection.execute("UPDATE settings SET value = ? WHERE key = ?", (row[key], key))
-        if cloud:
-            connection.execute("UPDATE settings SET value = 'False' WHERE key = 'local_enabled'")
-    if cloud:
-        runtime_settings["local_enabled"] = False
-    runtime_settings["active_profile_id"] = profile_id
-    runtime_settings["api_key"], runtime_settings["model"] = api_key, row["model"]
-    if row["base_url"]:
-        runtime_settings["base_url"] = row["base_url"]
-    if row["provider_format"]:
-        runtime_settings["provider_format"] = row["provider_format"]
+    async with settings_lock:
+        runtime_settings.update(await transaction(service.switch_profile, profile_id, cloud))
     return settings_view()
 
 
@@ -1332,12 +1131,8 @@ async def activate_profile(profile_id: str, cloud: bool = False) -> SettingsView
 async def delete_profile(profile_id: str) -> dict[str, str]:
     if profile_id == "default":
         raise HTTPException(status_code=400, detail="默认分组不能删除。")
-    with db_connection() as connection:
-        cursor = connection.execute("DELETE FROM api_profiles WHERE id = ?", (profile_id,))
-        if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="分组不存在。")
-    if profile_id == runtime_settings["active_profile_id"]:
-        await activate_profile("default")
+    async with settings_lock:
+        runtime_settings.update(await transaction(service.switch_profile, profile_id, delete=True))
     return {"status": "ok"}
 
 
@@ -1345,49 +1140,22 @@ async def delete_profile(profile_id: str) -> dict[str, str]:
 async def list_sessions(
     response: Response, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=20),
 ) -> list[dict[str, object]]:
-    with db_connection() as connection:
-        response.headers["X-Total-Count"] = str(connection.execute("SELECT COUNT(*) FROM sessions").fetchone()[0])
-        rows = connection.execute(
-            """
-            WITH page AS (
-                SELECT s.id, s.title, s.created_at,
-                       CASE WHEN s.draft_content <> '' THEN s.updated_at
-                            ELSE COALESCE((SELECT MAX(created_at) FROM messages WHERE session_id = s.id),
-                                          s.created_at) END AS updated_at
-                FROM sessions s
-                ORDER BY updated_at DESC, s.created_at DESC, s.id DESC
-                LIMIT ? OFFSET ?
-            )
-            SELECT page.*, (SELECT COUNT(*) FROM messages WHERE session_id = page.id) AS message_count
-            FROM page
-            ORDER BY updated_at DESC, created_at DESC, id DESC
-            """, (limit, offset)
-        ).fetchall()
-    return [dict(row) for row in rows]
+    total, rows = await transaction(service.list_sessions, offset, limit)
+    response.headers["X-Total-Count"] = str(total)
+    return rows
 
 
 @app.post("/api/sessions")
 async def create_session(request: SessionCreate | None = None) -> dict[str, str]:
     session_id = str(uuid.uuid4())
-    timestamp = now_iso()
     title = request.title.strip() if request else "新对话"
-    with db_connection() as connection:
-        connection.execute(
-            "INSERT INTO sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
-            (session_id, title or "新对话", timestamp, timestamp),
-        )
+    await transaction(service.create, session_id, title or "新对话")
     return {"id": session_id, "title": title or "新对话"}
 
 
 @app.get("/api/sessions/{session_id}/messages")
 async def session_messages(session_id: str) -> list[dict[str, object]]:
-    with db_connection() as connection:
-        session = connection.execute(
-            "SELECT id FROM sessions WHERE id = ?", (session_id,)
-        ).fetchone()
-        if session is None:
-            raise HTTPException(status_code=404, detail="会话不存在。")
-        rows = conversation_rows(connection, session_id)
+    rows = await transaction(service.history, session_id)
     for message in rows:
         flag = message.pop("has_images")
         message["content"], message["images"] = parse_stored_content(
@@ -1401,23 +1169,14 @@ async def rename_session(session_id: str, request: SessionRename) -> dict[str, s
     title = request.title.strip()
     if not title:
         raise HTTPException(status_code=422, detail="标题不能为空。")
-    with db_connection() as connection:
-        result = connection.execute(
-            "UPDATE sessions SET title = ?, title_edited = 1 WHERE id = ?",
-            (title, session_id),
-        )
-        if result.rowcount == 0:
-            raise HTTPException(status_code=404, detail="会话不存在。")
+    await transaction(service.rename, session_id, title)
     return {"id": session_id, "title": title}
 
 
 @app.get("/api/sessions/{session_id}/draft", response_model=SessionDraft)
 async def get_session_draft(session_id: str) -> SessionDraft:
-    with db_connection() as connection:
-        row = connection.execute("SELECT draft_content, draft_has_images FROM sessions WHERE id = ?", (session_id,)).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="会话不存在。")
-    content, images = parse_stored_content(row["draft_content"], row["draft_has_images"])
+    value, flag = await transaction(service.draft, session_id)
+    content, images = parse_stored_content(value, flag)
     return SessionDraft(content=content, images=images)
 
 
@@ -1425,30 +1184,14 @@ async def get_session_draft(session_id: str) -> SessionDraft:
 async def update_session_draft(session_id: str, draft: SessionDraft) -> SessionDraft:
     validate_images(draft.images)
     stored_content = serialize_user_content(draft.content, draft.images)
-    with db_connection() as connection:
-        row = connection.execute(
-            "SELECT title, title_edited, draft_content, draft_has_images, (SELECT COUNT(*) FROM messages WHERE session_id = ?) AS message_count "
-            "FROM sessions WHERE id = ?", (session_id, session_id),
-        ).fetchone()
-        if row is None:
-            raise HTTPException(status_code=404, detail="会话不存在。")
-        title = row["title"]
-        if row["message_count"] == 0 and not row["title_edited"]:
-            title = (draft.content.strip() or (draft.images[0].name if draft.images else "新对话"))[:32]
-        if stored_content != row["draft_content"] or title != row["title"] or row["draft_has_images"] != bool(draft.images):
-            connection.execute(
-                "UPDATE sessions SET draft_content = ?, draft_has_images = ?, title = ?, updated_at = ? WHERE id = ?",
-                (stored_content, bool(draft.images), title, now_iso(), session_id),
-            )
+    title = (draft.content.strip() or (draft.images[0].name if draft.images else "新对话"))[:32]
+    await transaction(service.save_draft, session_id, stored_content, bool(draft.images), title)
     return draft
 
 
 @app.delete("/api/sessions/{session_id}")
 async def delete_session(session_id: str) -> dict[str, bool]:
-    with db_connection() as connection:
-        result = connection.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
-        if result.rowcount == 0:
-            raise HTTPException(status_code=404, detail="会话不存在。")
+    await transaction(service.delete, session_id)
     return {"deleted": True}
 
 
@@ -1582,7 +1325,7 @@ class ReplayStream:
             except asyncio.CancelledError:
                 if not self.stopping:
                     raise
-                on_stop()
+                await on_stop()
                 self.publish('event: done\ndata: {"cancelled":true}\n\n')
         except Exception:
             logger.exception("Chat stream interrupted")
@@ -1606,6 +1349,7 @@ class ReplayStream:
                 await self.changed.wait()
 
 
+preparing: set[tuple[str, uuid.UUID]] = set()
 streams: dict[tuple[str, uuid.UUID], ReplayStream] = {}
 
 
@@ -1796,7 +1540,7 @@ async def chat(request: ChatRequest) -> StreamingResponse:
         if not stream or not stream.start <= request.resume_from <= stream.start + len(stream.frames):
             raise HTTPException(status_code=410, detail="无法续传，请查看历史或重试。")
         return sse_response(stream.read(request.resume_from))
-    if stream:
+    if stream or key in preparing:
         raise HTTPException(status_code=409, detail="本次生成已经开始。")
     if request.request_id and len(streams) >= 32:
         oldest = next((k for k, item in streams.items() if item.finished), None)
@@ -1829,61 +1573,23 @@ async def chat(request: ChatRequest) -> StreamingResponse:
     if request.retry_of_message_id is None:
         validate_images(request.images)
 
-    with db_connection() as connection:
-        session = connection.execute(
-            "SELECT id, title, title_edited FROM sessions WHERE id = ?", (request.session_id,)
-        ).fetchone()
-        if session is None:
-            raise HTTPException(status_code=404, detail="会话不存在，请新建会话。")
-        if request.retry_of_message_id is not None:
-            target = connection.execute(
-                "SELECT id, role, reply_to, content FROM messages WHERE session_id = ? AND id = ?",
-                (request.session_id, request.retry_of_message_id),
-            ).fetchone()
-            if target is None:
-                raise HTTPException(status_code=404, detail="要重试的消息不存在。")
-            if repair:
-                if target["role"] != "assistant":
-                    raise HTTPException(status_code=422, detail="只能修复助手消息。")
-                original, _ = parse_stored_content(target["content"], False)
-                span = component_span(original, repair)
-            question_id = target["id"] if target["role"] == "user" else target["reply_to"]
-            if question_id is None:
-                question_id = connection.execute(
-                    "SELECT MAX(id) FROM messages WHERE session_id = ? AND role = 'user' AND id < ?",
-                    (request.session_id, target["id"]),
-                ).fetchone()[0]
-            if question_id is None:
-                raise HTTPException(status_code=422, detail="找不到对应的用户提问。")
-        else:
-            timestamp = now_iso()
-            question_id = connection.execute(
-                "INSERT INTO messages (session_id, role, content, created_at, has_images) VALUES (?, 'user', ?, ?, ?)",
-                (request.session_id, serialize_user_content(request.content.strip(), request.images),
-                 timestamp, bool(request.images)),
-            ).lastrowid
-            # A new draft may arrive before the chat request reaches the server.
-            connection.execute(
-                "UPDATE sessions SET draft_content = '', draft_has_images = 0 WHERE id = ? AND draft_content = ?",
-                (request.session_id, serialize_user_content(request.content, request.images)),
-            )
-            if session["title"] == "新对话" and not session["title_edited"]:
-                connection.execute(
-                    "UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?",
-                    ((request.content.strip() or request.images[0].name)[:32], timestamp, request.session_id),
-                )
-            else:
-                connection.execute(
-                    "UPDATE sessions SET updated_at = ? WHERE id = ?",
-                    (timestamp, request.session_id),
-                )
-        history_rows = []
-        for row in conversation_rows(connection, request.session_id, latest_only=True):
-            history_rows.append(row)
-            if row["id"] == question_id:
-                break
-        else:
-            raise HTTPException(status_code=422, detail="找不到对应的用户提问。")
+    if request.request_id:
+        preparing.add(key)
+    try:
+        generation = await transaction(
+            service.prepare, request.session_id, request.retry_of_message_id,
+            serialize_user_content(request.content.strip(), request.images),
+            serialize_user_content(request.content, request.images), bool(request.images),
+            (request.content.strip() or (request.images[0].name if request.images else "新对话"))[:32],
+        )
+    finally:
+        preparing.discard(key)
+    history_rows = generation.history
+    if repair:
+        if not generation.previous or generation.previous["id"] != request.retry_of_message_id:
+            raise HTTPException(422, "只能修复助手消息。")
+        original = generation.previous["content"]
+        span = component_span(original, repair)
 
     active_mode = request.visual_mode or runtime_settings["visual_mode"]
     if active_mode == "auto":
@@ -1935,18 +1641,13 @@ async def chat(request: ChatRequest) -> StreamingResponse:
 
     full_content = ""
 
-    def save_answer(content):
-        with db_connection() as connection:
-            connection.execute(
-                "INSERT INTO messages (session_id, role, content, created_at, model, provider_format, thinking_level, reply_to) "
-                "VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?)",
-                (request.session_id, content, now_iso(), model, "local" if is_local else provider_format, thinking_level, question_id),
-            )
-            connection.execute("UPDATE sessions SET updated_at = ? WHERE id = ?", (now_iso(), request.session_id))
+    async def save_answer(content):
+        await transaction(service.save_answer, generation, content, model,
+                          "local" if is_local else provider_format, thinking_level)
 
-    def save_stopped_answer():
-        if not repair and full_content.strip():
-            save_answer(full_content)
+    async def save_stopped_answer():
+        if not request.retry_of_message_id and full_content.strip():
+            await save_answer(full_content)
 
     async def event_stream():
         nonlocal full_content
@@ -2031,13 +1732,17 @@ async def chat(request: ChatRequest) -> StreamingResponse:
                 if limit:
                     raise StreamFailure("修复结果不完整。")
                 full_content = repaired_answer(original, span, repair.kind, full_content)
-            save_answer(full_content)
+            if limit and request.retry_of_message_id:
+                raise StreamFailure("回答被截断，保留原回答。")
+            await save_answer(full_content)
             result = {}
             if omitted:
                 result["notice"] = f"为保留最大输出额度，本次未发送最早的 {omitted} 轮对话，历史记录仍保留。"
             if limit:
                 result["warning"] = f"{limit}，已保存部分回答。可发送“继续”让模型接着写，或精简上下文后重试。"
             yield f"event: done\ndata: {json.dumps(result, ensure_ascii=False)}\n\n"
+        except HTTPException as exc:
+            yield f"event: error\ndata: {json.dumps({'detail': exc.detail}, ensure_ascii=False)}\n\n"
         except StreamFailure as exc:
             detail = f"{exc} 本次回答未保存，请重试。"
             yield f"event: error\ndata: {json.dumps({'detail': detail}, ensure_ascii=False)}\n\n"

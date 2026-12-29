@@ -1485,7 +1485,7 @@ async function runGeneration({ content = "", images = [], retryId = null, repair
     const questionId = target?.reply_to ?? retryId;
     const index = !cancelled && stored && target
       ? stored.findLastIndex(message => message.reply_to === questionId &&
-          (!repair || !generation.messages.some(previous => previous.id === message.id)))
+          (!repair || message.id === retryId))
       : -1;
     if (index >= 0) followConversationBottom = false;
     render(true);

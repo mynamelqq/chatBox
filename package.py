@@ -5,21 +5,28 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT / "dist" / "chatBox-release.zip"
+OUTPUT = ROOT / "dist" / "ChatPrism-release.zip"
 FILES = (
     "README.md",
     "docs/architecture.md",
     "docs/svg-rendering.md",
     "docs/gc-references.svg",
-    "docs/chat/dil-solar.png",
+    "docs/chat/dil-photos-grid.png",
+    "docs/chat/dil-chart-bar.png",
+    "docs/chat/dil-chart-donut.png",
+    "docs/chat/dil-chart-radar.png",
+    "docs/chat/dil-chart-sankey.png",
+    "docs/chat/dil-delivery.png",
     "docs/chat/dil-distance.png",
-    "docs/chat/dil-leaves.png",
+    "docs/chat/dil-crank.gif",
+    "docs/chat/dil-redis.png",
     "docs/chat/dil-visits.png",
-    "docs/chat/dil-chat.png",
+    "docs/chat/dil-handshake.gif",
     "docs/chat/dil-coffee.png",
-    "docs/chat/dil-tree.png",
-    "docs/chat/dil-crank.png",
     "docs/chat/reply-source.svg",
+    "docs/chat/render-flow.svg",
+    "docs/chat/composition.svg",
+    "docs/chat/render-flow-mobile.svg",
     "docs/chat/reply-preview.svg",
     "docs/chat/explore-questions.svg",
     "docs/chat/explore-rendering.png",
@@ -29,6 +36,23 @@ FILES = (
     "docs/visual-rendering.md",
     "docs/rendering-principles.md",
     "requirements.txt",
+    "requirements-mysql.txt",
+    "alembic.ini",
+    "migrations/env.py",
+    "migrations/script.py.mako",
+    "migrations/versions/0001_mysql.py",
+    "chatdb/__init__.py",
+    "chatdb/database.py",
+    "chatdb/schema_v1.py",
+    "chatdb/history.py",
+    "chatdb/repository.py",
+    "chatdb/service.py",
+    "chatdb/rename.py",
+    "chatdb/local_test.py",
+    "chatdb/migrate.py",
+    "chatdb/preflight.py",
+    "docs/mysql-phase1.md",
+    "docs/mysql-phase2.md",
     ".env.example",
     "server.py",
     "image_search.py",
@@ -36,6 +60,8 @@ FILES = (
     "start_hidden.py",
     "start_vllm.ps1",
     "web/index.html",
+    "web/chatprism.svg",
+    "web/favicon.svg",
     "web/dil-showcase.html",
     "web/style.css",
     "web/app.js",
@@ -119,7 +145,7 @@ def main() -> None:
             path = ROOT / name
             if not path.is_file():
                 raise FileNotFoundError(path)
-            archive.write(path, arcname=f"chatBox/{name}")
+            archive.write(path, arcname=f"ChatPrism/{name}")
 
     with ZipFile(OUTPUT) as archive:
         bad_member = archive.testzip()

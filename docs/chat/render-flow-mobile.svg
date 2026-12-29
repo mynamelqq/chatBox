@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 988" width="380" height="988" role="img" aria-labelledby="title desc">
+  <title id="title">一条回复如何变成界面</title>
+  <desc id="desc">模型逐段输出 Markdown 和 DIL，服务端通过 SSE 传送，浏览器依次显示标题、滑块、累计页数、进度条和末尾的正文。拖动滑块从三天到五天，浏览器在本地把六十页更新为一百页。</desc>
+  <style>
+    text{fill:#18283e;stroke:none;font:17px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+    path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .pointer path{fill:#192942}
+    .heading{font-size:20px;font-weight:650}.title{font-size:25px;font-weight:700}.big{font-size:27px;font-weight:700}.bold{font-weight:650}
+    .small{font-size:15px;fill:#586c87}.code{font:15px Consolas,"Liberation Mono",monospace}
+    .tag{font:700 14px Consolas,monospace;letter-spacing:1px}
+    .bg{fill:#f2f5fa}.panel{fill:white;stroke:#d8e1ec}.rail{stroke:#dfe6ef}
+    .surface{fill:#f8fafc;stroke:#e1e7f1}.pale{fill:#edf4ff}.lav{fill:#f5f1ff}.mint{fill:#dff6ef}
+    .blue{fill:#255fc4}.purple{fill:#7236bc}.orange{fill:#b74f0c}.green{fill:#087360}.off{opacity:0}
+    @media(prefers-color-scheme:dark){
+      text{fill:#edf3ff}.small{fill:#afc0db}.panel{fill:#182337;stroke:#33445e}
+      .surface{fill:#121e31;stroke:#2e405b}.bg{fill:#0f1929}.rail{stroke:#354560}
+      .pale{fill:#203456}.lav{fill:#2c2648}.mint{fill:#143c3b}
+      .blue{fill:#94bcff}.purple{fill:#c7aaff}.orange{fill:#ffb785}.green{fill:#77e5c9}
+    }
+    /* Shared 12 s clock. Source, transport, render, then a local state change. */
+    @media(prefers-reduced-motion:no-preference){
+      .in1{animation:in1 12s linear infinite both}
+      @keyframes in1{0%,1%{opacity:0;transform:translateY(5px)}3%,100%{opacity:1;transform:translateY(0)}}
+      .type2{animation:type2 12s linear infinite both}
+      @keyframes type2{0%,2%{clip-path:inset(-5px 101% -5px -4px) fill-box}8%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type9{animation:type9 12s linear infinite both}
+      @keyframes type9{0%,9%{clip-path:inset(-5px 101% -5px -4px) fill-box}15%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .in16{animation:in16 12s linear infinite both}
+      @keyframes in16{0%,16%{opacity:0;transform:translateY(5px)}18%,100%{opacity:1;transform:translateY(0)}}
+      .type17{animation:type17 12s linear infinite both}
+      @keyframes type17{0%,17%{clip-path:inset(-5px 101% -5px -4px) fill-box}21%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type21{animation:type21 12s linear infinite both}
+      @keyframes type21{0%,21%{clip-path:inset(-5px 101% -5px -4px) fill-box}25%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type26{animation:type26 12s linear infinite both}
+      @keyframes type26{0%,26%{clip-path:inset(-5px 101% -5px -4px) fill-box}31%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type31{animation:type31 12s linear infinite both}
+      @keyframes type31{0%,31%{clip-path:inset(-5px 101% -5px -4px) fill-box}36%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type36{animation:type36 12s linear infinite both}
+      @keyframes type36{0%,36%{clip-path:inset(-5px 101% -5px -4px) fill-box}41%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type42{animation:type42 12s linear infinite both}
+      @keyframes type42{0%,42%{clip-path:inset(-5px 101% -5px -4px) fill-box}46%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type46{animation:type46 12s linear infinite both}
+      @keyframes type46{0%,46%{clip-path:inset(-5px 101% -5px -4px) fill-box}50%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type51{animation:type51 12s linear infinite both}
+      @keyframes type51{0%,51%{clip-path:inset(-5px 101% -5px -4px) fill-box}55%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type55{animation:type55 12s linear infinite both}
+      @keyframes type55{0%,55%{clip-path:inset(-5px 101% -5px -4px) fill-box}60%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .in61{animation:in61 12s linear infinite both}
+      @keyframes in61{0%,61%{opacity:0;transform:translateY(5px)}63%,100%{opacity:1;transform:translateY(0)}}
+      .type62{animation:type62 12s linear infinite both}
+      @keyframes type62{0%,62%{clip-path:inset(-5px 101% -5px -4px) fill-box}69%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .slot1{animation:slot1 12s linear infinite both}
+      @keyframes slot1{0%{opacity:0}0%{opacity:0}0.01%,70.99%{opacity:1}71%,100%{opacity:0}}
+      .slot2{animation:slot2 12s linear infinite both}
+      @keyframes slot2{0%{opacity:0}70.99%{opacity:0}71%,99.97999999999999%{opacity:1}99.99%,100%{opacity:0}}
+      .type5{animation:type5 12s linear infinite both}
+      @keyframes type5{0%,5%{clip-path:inset(-5px 101% -5px -4px) fill-box}10%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .type11{animation:type11 12s linear infinite both}
+      @keyframes type11{0%,11%{clip-path:inset(-5px 101% -5px -4px) fill-box}17%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .in25{animation:in25 12s linear infinite both}
+      @keyframes in25{0%,25%{opacity:0;transform:translateY(5px)}27%,100%{opacity:1;transform:translateY(0)}}
+      .slot3{animation:slot3 12s linear infinite both}
+      @keyframes slot3{0%{opacity:0}24.99%{opacity:0}25%,40.99%{opacity:1}41%,100%{opacity:0}}
+      .in41{animation:in41 12s linear infinite both}
+      @keyframes in41{0%,41%{opacity:0;transform:translateY(5px)}44%,100%{opacity:1;transform:translateY(0)}}
+      .slot4{animation:slot4 12s linear infinite both}
+      @keyframes slot4{0%{opacity:0}0%{opacity:0}0.01%,78.99%{opacity:1}79%,100%{opacity:0}}
+      .slot5{animation:slot5 12s linear infinite both}
+      @keyframes slot5{0%{opacity:0}78.99%{opacity:0}79%,82.99%{opacity:1}83%,100%{opacity:0}}
+      .slot6{animation:slot6 12s linear infinite both}
+      @keyframes slot6{0%{opacity:0}82.99%{opacity:0}83%,99.97999999999999%{opacity:1}99.99%,100%{opacity:0}}
+      .in50{animation:in50 12s linear infinite both}
+      @keyframes in50{0%,50%{opacity:0;transform:translateY(5px)}53%,100%{opacity:1;transform:translateY(0)}}
+      .slot7{animation:slot7 12s linear infinite both}
+      @keyframes slot7{0%{opacity:0}0%{opacity:0}0.01%,78.99%{opacity:1}79%,100%{opacity:0}}
+      .slot8{animation:slot8 12s linear infinite both}
+      @keyframes slot8{0%{opacity:0}78.99%{opacity:0}79%,82.99%{opacity:1}83%,100%{opacity:0}}
+      .slot9{animation:slot9 12s linear infinite both}
+      @keyframes slot9{0%{opacity:0}82.99%{opacity:0}83%,99.97999999999999%{opacity:1}99.99%,100%{opacity:0}}
+      .in60{animation:in60 12s linear infinite both}
+      @keyframes in60{0%,60%{opacity:0;transform:translateY(5px)}63%,100%{opacity:1;transform:translateY(0)}}
+      .slot10{animation:slot10 12s linear infinite both}
+      @keyframes slot10{0%{opacity:0}0%{opacity:0}0.01%,78.99%{opacity:1}79%,100%{opacity:0}}
+      .slot11{animation:slot11 12s linear infinite both}
+      @keyframes slot11{0%{opacity:0}78.99%{opacity:0}79%,82.99%{opacity:1}83%,100%{opacity:0}}
+      .slot12{animation:slot12 12s linear infinite both}
+      @keyframes slot12{0%{opacity:0}82.99%{opacity:0}83%,99.97999999999999%{opacity:1}99.99%,100%{opacity:0}}
+      .type64{animation:type64 12s linear infinite both}
+      @keyframes type64{0%,64%{clip-path:inset(-5px 101% -5px -4px) fill-box}71%,100%{clip-path:inset(-5px -2% -5px -4px) fill-box}}
+      .slot13{animation:slot13 12s linear infinite both}
+      @keyframes slot13{0%{opacity:0}0%{opacity:0}0.01%,70.99%{opacity:1}71%,100%{opacity:0}}
+      .slot14{animation:slot14 12s linear infinite both}
+      @keyframes slot14{0%{opacity:0}0%{opacity:0}0.01%,16.99%{opacity:1}17%,100%{opacity:0}}
+      .slot15{animation:slot15 12s linear infinite both}
+      @keyframes slot15{0%{opacity:0}16.99%{opacity:0}17%,25.99%{opacity:1}26%,100%{opacity:0}}
+      .slot16{animation:slot16 12s linear infinite both}
+      @keyframes slot16{0%{opacity:0}25.99%{opacity:0}26%,41.99%{opacity:1}42%,100%{opacity:0}}
+      .slot17{animation:slot17 12s linear infinite both}
+      @keyframes slot17{0%{opacity:0}41.99%{opacity:0}42%,50.99%{opacity:1}51%,100%{opacity:0}}
+      .slot18{animation:slot18 12s linear infinite both}
+      @keyframes slot18{0%{opacity:0}50.99%{opacity:0}51%,60.99%{opacity:1}61%,100%{opacity:0}}
+      .slot19{animation:slot19 12s linear infinite both}
+      @keyframes slot19{0%{opacity:0}60.99%{opacity:0}61%,70.99%{opacity:1}71%,100%{opacity:0}}
+      .slot20{animation:slot20 12s linear infinite both}
+      @keyframes slot20{0%{opacity:0}70.99%{opacity:0}71%,99.97999999999999%{opacity:1}99.99%,100%{opacity:0}}
+      .caret{animation:typing 12s linear infinite}
+      @keyframes typing{
+        0%{opacity:0}
+        1.99%{opacity:0}2%{opacity:1;transform:translate(32px,112px)}7.98%{opacity:1;transform:translate(154px,112px)}7.99%{opacity:0}
+        8.99%{opacity:0}9%{opacity:1;transform:translate(32px,134px)}14.98%{opacity:1;transform:translate(179px,134px)}14.99%{opacity:0}
+        16.99%{opacity:0}17%{opacity:1;transform:translate(32px,201px)}20.98%{opacity:1;transform:translate(223px,201px)}20.99%{opacity:0}
+        20.99%{opacity:0}21%{opacity:1;transform:translate(32px,221px)}24.98%{opacity:1;transform:translate(182px,221px)}24.99%{opacity:0}
+        25.99%{opacity:0}26%{opacity:1;transform:translate(32px,243px)}30.98%{opacity:1;transform:translate(279px,243px)}30.99%{opacity:0}
+        30.99%{opacity:0}31%{opacity:1;transform:translate(32px,263px)}35.98%{opacity:1;transform:translate(256px,263px)}35.99%{opacity:0}
+        35.99%{opacity:0}36%{opacity:1;transform:translate(32px,283px)}40.98%{opacity:1;transform:translate(273px,283px)}40.99%{opacity:0}
+        41.99%{opacity:0}42%{opacity:1;transform:translate(32px,305px)}45.98%{opacity:1;transform:translate(229px,305px)}45.99%{opacity:0}
+        45.99%{opacity:0}46%{opacity:1;transform:translate(32px,325px)}49.98%{opacity:1;transform:translate(214px,325px)}49.99%{opacity:0}
+        50.99%{opacity:0}51%{opacity:1;transform:translate(32px,347px)}54.98%{opacity:1;transform:translate(287px,347px)}54.99%{opacity:0}
+        54.99%{opacity:0}55%{opacity:1;transform:translate(32px,367px)}59.98%{opacity:1;transform:translate(248px,367px)}59.99%{opacity:0}
+        61.99%{opacity:0}62%{opacity:1;transform:translate(32px,430px)}68.98%{opacity:1;transform:translate(241px,430px)}68.99%{opacity:0}
+      }
+      .loop{animation:loop 12s linear infinite}
+      .packets{animation:pulse .65s linear infinite}
+      .knob{animation:knob 12s linear infinite}
+      .drag{transform-origin:42px 224px;animation:drag 12s linear infinite}
+      .progress{transform-origin:42px 359px;animation:progress 12s linear infinite}
+      .pointer{animation:pointer 12s linear infinite}
+      @keyframes loop{0%,100%{opacity:0}2%,96%{opacity:1}}
+      @keyframes pulse{to{stroke-dashoffset:-20}}
+      @keyframes knob{0%,77%{transform:translateX(0)}85%,100%{transform:translateX(92px)}}
+      @keyframes drag{0%,77%{transform:scaleX(1)}85%,100%{transform:scaleX(2)}}
+      @keyframes progress{0%,60%{transform:scaleX(0)}64%,79%{transform:scaleX(1)}80%,83%{transform:scaleX(1.3333)}84%,100%{transform:scaleX(1.6667)}}
+      @keyframes pointer{
+        0%,71%{opacity:0;transform:translate(68px,46px)}
+        74%{opacity:1}76%,77%{opacity:1;transform:translate(0,0)}
+        85%,87%{opacity:1;transform:translate(92px,0)}
+        91%,100%{opacity:0;transform:translate(118px,22px)}
+      }
+    }
+  </style>
+  <rect width="380" height="988" class="bg" rx="21"/>
+  <g class="loop">
+    <g transform="translate(10 10)">
+      <rect width="360" height="456" rx="18" class="panel"/><path class="rail" d="M1 55H359"/>
+    <path d="M21 23l11-6 11 6-11 6zM21 29l11 6 11-6M21 35l11 6 11-6" fill="none" stroke="#4782ee" stroke-width="2"/>
+    <text x="55" y="36" class="heading">模型输出</text>
+    <text x="338" y="35" class="small" text-anchor="end">同一条回复</text>
+    <g class="in1">
+      <rect class="pale" x="15" y="67" width="330" height="79" rx="11"/>
+      <text class="tag blue" x="32" y="88">MARKDOWN</text>
+      <text xml:space="preserve" x="32" y="112" class="code type2"><tspan class="blue">##</tspan> 一周阅读计划</text>
+      <text xml:space="preserve" x="32" y="134" class="code type9">每天读 <tspan class="blue">**20 页**</tspan>。</text>
+    </g>
+    <g class="in16">
+      <rect class="lav" x="15" y="156" width="330" height="219" rx="11"/>
+      <text class="tag purple" x="32" y="178">DIL 2.0</text>
+      <text xml:space="preserve" x="32" y="201" class="code type17"><tspan class="purple">{@body</tspan> const [n,setN] =</text>
+      <text xml:space="preserve" x="32" y="221" class="code type21">  DIL.useState(<tspan class="orange">3</tspan>)}</text>
+      <text xml:space="preserve" x="32" y="243" class="code type26"><tspan class="purple">&lt;slider</tspan> label="天数" unit="天"</text>
+      <text xml:space="preserve" x="32" y="263" class="code type31">  min={1} max={7} showValue</text>
+      <text xml:space="preserve" x="32" y="283" class="code type36">  value={n} onChange={setN}/&gt;</text>
+      <text xml:space="preserve" x="32" y="305" class="code type42"><tspan class="purple">&lt;metric</tspan> label="累计阅读"</text>
+      <text xml:space="preserve" x="32" y="325" class="code type46">  value={<tspan class="orange">n*20</tspan>+" 页"}/&gt;</text>
+      <text xml:space="preserve" x="32" y="347" class="code type51"><tspan class="purple">&lt;progress</tspan> label="周目标 140 页"</text>
+      <text xml:space="preserve" x="32" y="367" class="code type55">  value={<tspan class="orange">n*20</tspan>} max={140}/&gt;</text>
+    </g>
+    <g class="in61">
+      <rect class="pale" x="15" y="385" width="330" height="57" rx="11"/>
+      <text x="32" y="406" class="tag blue">MARKDOWN</text>
+      <text xml:space="preserve" x="32" y="430" class="code type62">拖动滑块，看看能读多少页。</text>
+    </g>
+    <path class="off caret" d="M0-14V3" stroke="#4d87fa" stroke-width="2"/>
+    </g>
+    <g stroke="#96abca" stroke-width="1.8"><path d="M190 471V516m-5-6 5 6 5-6"/><text x="174" y="499" text-anchor="end" class="small">服务端 · SSE</text></g>
+    <g class="slot13 off">
+      <path d="M190 471V514" stroke="#4982ea" stroke-width="4" stroke-dasharray="3 17" class="packets"/>
+    </g>
+    <g transform="translate(10 522)">
+      <rect width="360" height="456" rx="18" class="panel"/><path class="rail" d="M1 55H359"/>
+    <g fill="#a5b7d0"><circle cx="23" cy="29" r="4"/><circle cx="36" cy="29" r="4"/><circle cx="49" cy="29" r="4"/></g>
+    <text x="65" y="36" class="heading">浏览器</text>
+    <text x="336" y="35" text-anchor="end" class="small blue slot1 off">流式渲染</text>
+    <text x="336" y="35" text-anchor="end" class="small green slot2">本地交互</text>
+    <text x="24" y="105" class="title type5">一周阅读计划</text>
+    <text x="24" y="139" class="type11">每天读 <tspan font-weight="700" class="blue">20 页</tspan>。</text>
+    <g class="in25">
+      <rect class="surface" x="19" y="163" width="322" height="221" rx="15"/>
+      <text x="180" y="283" class="small slot3 off" text-anchor="middle">正在生成控件…</text>
+    </g>
+    <g class="in41">
+      <text x="39" y="199">天数</text>
+      <text x="320" y="199" text-anchor="end" class="purple bold slot4">3 天</text>
+      <text x="320" y="199" text-anchor="end" class="purple bold slot5 off">4 天</text>
+      <text x="320" y="199" text-anchor="end" class="purple bold slot6 off">5 天</text>
+      <path d="M42 224H318" class="rail" stroke-width="8"/>
+      <path d="M42 224H134" class="drag" stroke="#8857e5" stroke-width="8" vector-effect="non-scaling-stroke"/>
+      <circle cx="134" cy="224" r="9" stroke="#8857e5" stroke-width="3" fill="white" class="knob"/>
+    </g>
+    <g class="in50">
+      <rect x="36" y="248" width="288" height="62" rx="11" class="mint"/>
+      <text x="50" y="286" class="green">累计阅读</text>
+      <text x="310" y="289" text-anchor="end" class="big green slot7">60 页</text>
+      <text x="310" y="289" text-anchor="end" class="big green slot8 off">80 页</text>
+      <text x="310" y="289" text-anchor="end" class="big green slot9 off">100 页</text>
+    </g>
+    <g class="in60">
+      <text x="39" y="340" class="small">周目标 140 页</text>
+      <text x="320" y="340" text-anchor="end" class="small green bold slot10">43%</text>
+      <text x="320" y="340" text-anchor="end" class="small green bold slot11 off">57%</text>
+      <text x="320" y="340" text-anchor="end" class="small green bold slot12 off">71%</text>
+      <path d="M42 359H318" class="rail" stroke-width="8"/>
+      <path d="M42 359H160.28" stroke="#139c83" stroke-width="8" class="progress" vector-effect="non-scaling-stroke"/>
+    </g>
+    <text x="24" y="426" class="type64">拖动滑块，看看能读多少页。</text>
+    <g class="off pointer">
+      <circle cx="134" cy="224" r="16" fill="#9260ef" opacity=".19"/>
+      <path d="M134 224l2 25 6-7 6 10 5-3-6-10 9-1z" fill="#192942" stroke="white" stroke-width="2"/>
+    </g>
+    </g>
+    <text x="205" y="499" class="small blue slot14 off" text-anchor="start">排版 Markdown 正文</text>
+    <text x="205" y="499" class="small blue slot15 off" text-anchor="start">初始化状态 · n = 3</text>
+    <text x="205" y="499" class="small blue slot16 off" text-anchor="start">绑定滑块与状态</text>
+    <text x="205" y="499" class="small blue slot17 off" text-anchor="start">计算累计页数</text>
+    <text x="205" y="499" class="small blue slot18 off" text-anchor="start">渲染进度条</text>
+    <text x="205" y="499" class="small blue slot19 off" text-anchor="start">继续排版正文</text>
+    <text x="205" y="499" class="small green slot20" text-anchor="start">只更新关联组件</text>
+  </g>
+</svg>

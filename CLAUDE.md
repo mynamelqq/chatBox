@@ -11,7 +11,7 @@ uvicorn server:app --reload --port 8000
 # Windows one-click start (creates .venv, installs deps, copies .env.example → .env)
 start.cmd
 
-# Build the shareable release zip → dist/chatBox-release.zip
+# Build the shareable release zip → dist/ChatPrism-release.zip
 python package.py
 
 # Serve the local vLLM model used by "使用本地模型" mode (OpenAI-compatible, port 8001)

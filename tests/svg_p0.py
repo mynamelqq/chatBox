@@ -12,6 +12,8 @@ src.backup(db)
 src.close()
 sqlite3.connect=lambda path,*a,**kw:connect(uri,uri=True) if Path(path).name=='chat.db' else connect(path,*a,**kw)
 import server as s
+from legacy_db import install
+install(s, lambda: connect(uri, uri=True))
 st=s.runtime_settings
 
 import contextvars, time, httpx
