@@ -38,65 +38,65 @@
   --dil-teal-ink: #0f766e;
   --dil-neutral-soft: #f4f4f6;
   --dil-neutral-ink: #3f3f46;
-  /* Unified SVG & Design Theme Tokens — Clean Light Default */
+  /* Unified SVG & Design Theme Tokens — Clean Editorial Light Default */
   --surface: #ffffff;
-  --surface-subtle: #f1f3f5;
-  --surface-secondary: #f5f6f8;
-  --edge: #9aa1ad;
-  --edge-strong: #6e7582;
-  --ink: #18181b;
-  --soft: #3f3f46;
-  --muted: #595962;
-  --accent: #2b5fa8;
-  --accent-soft: #eaf1fb;
-  --accent-ink: #224b87;
-  --svg-bg: #fcfcfc;
-  --svg-border: #e2e2e2;
-  --svg-line: #818c9c;
-  --svg-arrow: #53657c;
-  --svg-arrow-blue: #4675b5;
-  --svg-arrow-green: #438560;
-  --svg-arrow-amber: #a67321;
-  --svg-neutral-soft: #f7f8fa;
-  --svg-neutral-fill: #edf0f4;
-  --svg-neutral-stroke: #bbc3ce;
-  --svg-neutral-accent: #64748b;
-  --svg-neutral-ink: #000;
-  --svg-blue-soft: #f0f5fc;
-  --svg-blue-fill: #ddeafe;
-  --svg-blue-stroke: #8dafdf;
-  --svg-blue-accent: #305b9a;
-  --svg-blue-ink: #254e83;
-  --svg-teal-soft: #eff8f7;
-  --svg-teal-fill: #d9eeeb;
-  --svg-teal-stroke: #81b6af;
-  --svg-teal-accent: #32776f;
-  --svg-teal-ink: #225f59;
-  --svg-green-soft: #f0f8f3;
-  --svg-green-fill: #ddf1e7;
-  --svg-green-stroke: #8cbfa4;
-  --svg-green-accent: #327453;
-  --svg-green-ink: #27613d;
-  --svg-amber-soft: #fffaee;
-  --svg-amber-fill: #fce9c9;
-  --svg-amber-stroke: #d5a047;
-  --svg-amber-accent: #98661c;
-  --svg-amber-ink: #805312;
-  --svg-orange-soft: #fff6ee;
-  --svg-orange-fill: #fbe6d5;
-  --svg-orange-stroke: #d9a17a;
-  --svg-orange-accent: #a75825;
-  --svg-orange-ink: #89451c;
-  --svg-purple-soft: #f7f4fc;
-  --svg-purple-fill: #ede5f8;
-  --svg-purple-stroke: #b4a0d4;
-  --svg-purple-accent: #71559d;
-  --svg-purple-ink: #604192;
-  --svg-rose-soft: #fdf3f3;
-  --svg-rose-fill: #f8dedf;
-  --svg-rose-stroke: #d89a9d;
-  --svg-rose-accent: #a14d52;
-  --svg-rose-ink: #933338;
+  --surface-subtle: #f6f8fa;
+  --surface-secondary: #f3f5f8;
+  --edge: #94a3b8;
+  --edge-strong: #64748b;
+  --ink: #111827;
+  --soft: #374151;
+  --muted: #6b7280;
+  --accent: #2563eb;
+  --accent-soft: #e8f1ff;
+  --accent-ink: #1d4ed8;
+  --svg-bg: #ffffff;
+  --svg-border: rgba(15, 23, 42, 0.09);
+  --svg-line: #6b7280;
+  --svg-arrow: #6b7280;
+  --svg-arrow-blue: #2563eb;
+  --svg-arrow-green: #16a34a;
+  --svg-arrow-amber: #d97706;
+  --svg-neutral-soft: #f9fafb;
+  --svg-neutral-fill: #eef1f5;
+  --svg-neutral-stroke: #6b7c93;
+  --svg-neutral-accent: #475569;
+  --svg-neutral-ink: #111827;
+  --svg-blue-soft: #f4f8ff;
+  --svg-blue-fill: #e8f1ff;
+  --svg-blue-stroke: #3b82f6;
+  --svg-blue-accent: #2563eb;
+  --svg-blue-ink: #111827;
+  --svg-teal-soft: #f0fafc;
+  --svg-teal-fill: #e2f4f7;
+  --svg-teal-stroke: #0891b2;
+  --svg-teal-accent: #0e7490;
+  --svg-teal-ink: #111827;
+  --svg-green-soft: #f2fbf6;
+  --svg-green-fill: #e6f7ee;
+  --svg-green-stroke: #16a34a;
+  --svg-green-accent: #15803d;
+  --svg-green-ink: #111827;
+  --svg-amber-soft: #fff9f0;
+  --svg-amber-fill: #fef2e2;
+  --svg-amber-stroke: #d97706;
+  --svg-amber-accent: #b45309;
+  --svg-amber-ink: #111827;
+  --svg-orange-soft: #fff7f2;
+  --svg-orange-fill: #ffefe4;
+  --svg-orange-stroke: #ea580c;
+  --svg-orange-accent: #c2410c;
+  --svg-orange-ink: #111827;
+  --svg-purple-soft: #f8f4ff;
+  --svg-purple-fill: #f1eaff;
+  --svg-purple-stroke: #7c3aed;
+  --svg-purple-accent: #6d28d9;
+  --svg-purple-ink: #111827;
+  --svg-rose-soft: #fff6f8;
+  --svg-rose-fill: #feeff2;
+  --svg-rose-stroke: #e11d48;
+  --svg-rose-accent: #be123c;
+  --svg-rose-ink: #111827;
 }
 
 *, *::before, *::after {
@@ -1154,9 +1154,10 @@
 /* ---- Inline SVG & Theme Presets ---- */
 .dil-svg-wrap {
   position: relative;
+  container-type: inline-size;
   width: 100%;
   min-width: 0;
-  padding: 18px 20px 14px;
+  padding: clamp(16px, 3.2cqi, 24px) clamp(14px, 3.5cqi, 26px);
   border-radius: 14px;
   overflow: hidden;
   background: var(--svg-bg);
@@ -1164,7 +1165,7 @@
   color: var(--ink);
 }
 .dil-svg-wrap[data-theme="clean"] {
-  --svg-bg: #fcfcfc;
+  --svg-bg: #ffffff;
 }
 /* A bordered parent already frames the drawing. Keep its content gutter. */
 :is(.dil-box.is-bordered, .dil-card, .dil-tabpanel) > .dil-svg-wrap {
@@ -1225,70 +1226,85 @@
   --svg-bg: #f6f6f7;
 }
 .dil-svg-wrap.is-dark {
-  --surface: #181a1f;
-  --surface-subtle: #242933;
-  --surface-secondary: #242933;
+  --surface: #181b21;
+  --surface-subtle: #20252f;
+  --surface-secondary: #222731;
   --edge: #64748b;
   --edge-strong: #94a3b8;
   --ink: #f3f4f6;
   --soft: #cbd5e1;
-  --muted: #b1bece;
+  --muted: #9aa7b8;
   --accent: #60a5fa;
   --accent-soft: rgba(59, 130, 246, 0.18);
   --accent-ink: #93c5fd;
-  --svg-bg: #16181d;
+  --svg-bg: #14171c;
   --svg-border: rgba(255, 255, 255, 0.1);
-  --svg-line: #8998ad;
-  --svg-arrow: #bdcadd;
-  --svg-arrow-blue: #80a9e0;
-  --svg-arrow-green: #76b992;
-  --svg-arrow-amber: #d7a652;
-  --svg-neutral-soft: #20242b;
-  --svg-neutral-fill: #2b313c;
-  --svg-neutral-stroke: #535f71;
-  --svg-neutral-accent: #a5b4c9;
-  --svg-neutral-ink: #dce3ed;
-  --svg-blue-soft: #192535;
-  --svg-blue-fill: #213550;
-  --svg-blue-stroke: #496a96;
-  --svg-blue-accent: #90b8f1;
-  --svg-blue-ink: #c2daff;
-  --svg-teal-soft: #172b2d;
-  --svg-teal-fill: #1b393a;
-  --svg-teal-stroke: #417974;
-  --svg-teal-accent: #79c8be;
-  --svg-teal-ink: #ace7df;
-  --svg-green-soft: #192b25;
-  --svg-green-fill: #20392f;
-  --svg-green-stroke: #507f68;
-  --svg-green-accent: #86cda7;
-  --svg-green-ink: #b8ebcb;
-  --svg-amber-soft: #30271a;
-  --svg-amber-fill: #40331e;
-  --svg-amber-stroke: #926f37;
-  --svg-amber-accent: #e7b55d;
-  --svg-amber-ink: #ffda94;
-  --svg-orange-soft: #32251d;
-  --svg-orange-fill: #412e22;
-  --svg-orange-stroke: #926445;
-  --svg-orange-accent: #eda36c;
-  --svg-orange-ink: #ffcaa3;
-  --svg-purple-soft: #292336;
-  --svg-purple-fill: #342b48;
-  --svg-purple-stroke: #705d92;
-  --svg-purple-accent: #bba1e6;
-  --svg-purple-ink: #e0ceff;
-  --svg-rose-soft: #322127;
-  --svg-rose-fill: #42292f;
-  --svg-rose-stroke: #945963;
-  --svg-rose-accent: #e998a1;
-  --svg-rose-ink: #ffc4cb;
+  --svg-line: #94a3b8;
+  --svg-arrow: #94a3b8;
+  --svg-arrow-blue: #60a5fa;
+  --svg-arrow-green: #4ade80;
+  --svg-arrow-amber: #fbbf24;
+  --svg-neutral-soft: #1b1f27;
+  --svg-neutral-fill: #232934;
+  --svg-neutral-stroke: #64748b;
+  --svg-neutral-accent: #94a3b8;
+  --svg-neutral-ink: #f3f4f6;
+  --svg-blue-soft: #152031;
+  --svg-blue-fill: #1b2c47;
+  --svg-blue-stroke: #3b82f6;
+  --svg-blue-accent: #60a5fa;
+  --svg-blue-ink: #f3f4f6;
+  --svg-teal-soft: #132528;
+  --svg-teal-fill: #163338;
+  --svg-teal-stroke: #06b6d4;
+  --svg-teal-accent: #22d3ee;
+  --svg-teal-ink: #f3f4f6;
+  --svg-green-soft: #14251e;
+  --svg-green-fill: #183428;
+  --svg-green-stroke: #22c55e;
+  --svg-green-accent: #4ade80;
+  --svg-green-ink: #f3f4f6;
+  --svg-amber-soft: #282014;
+  --svg-amber-fill: #382b18;
+  --svg-amber-stroke: #f59e0b;
+  --svg-amber-accent: #fbbf24;
+  --svg-amber-ink: #f3f4f6;
+  --svg-orange-soft: #2b1f18;
+  --svg-orange-fill: #3c291d;
+  --svg-orange-stroke: #f97316;
+  --svg-orange-accent: #fb923c;
+  --svg-orange-ink: #f3f4f6;
+  --svg-purple-soft: #221c30;
+  --svg-purple-fill: #2e2445;
+  --svg-purple-stroke: #8b5cf6;
+  --svg-purple-accent: #a78bfa;
+  --svg-purple-ink: #f3f4f6;
+  --svg-rose-soft: #2b1b21;
+  --svg-rose-fill: #3d222c;
+  --svg-rose-stroke: #f43f5e;
+  --svg-rose-accent: #fb7185;
+  --svg-rose-ink: #f3f4f6;
 }
 .dil-svg-viewport {
   width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.dil-svg-viewport[data-scrollable="1"] {
+  padding-bottom: 4px;
+}
+.dil-svg-wrap[data-scrollable="1"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--svg-bg));
+  opacity: 0.85;
 }
 .dil-svg-viewport:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .dil-svg-viewport > svg {
@@ -1296,19 +1312,23 @@
   width: 100%;
   height: auto;
   margin: 0 auto;
-  font-weight: 600;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
   text-rendering: auto;
   -webkit-font-smoothing: auto;
 }
-.dil-svg-viewport > svg text[fill="var(--muted)"]:not([font-weight]) {
+.dil-svg-viewport > svg:not([font-weight]) {
   font-weight: 500;
+}
+.dil-svg-viewport > svg :is(text, tspan)[fill="var(--muted)"]:not([font-weight]) {
+  font-weight: 400;
 }
 .dil-svg-explanation summary { cursor: pointer; }
 .dil-svg-explanation > div { white-space: pre-line; overflow-wrap: anywhere; padding-top: 4px; }
 .dil-svg-explanation, .dil-svg-notes, .dil-svg-caption {
-  padding: 8px 0 0;
-  font-size: 13px;
-  font-weight: 500;
+  padding: 10px 0 0;
+  font-size: 12.5px;
+  font-weight: 400;
   line-height: 1.45;
   color: var(--muted);
   text-align: left;
@@ -1319,9 +1339,9 @@
   right: 10px;
   padding: 4px 9px;
   border-radius: 7px;
-  border: 1px solid var(--dil-edge);
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--dil-secondary);
+  border: 1px solid var(--svg-border);
+  background: var(--surface);
+  color: var(--soft);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -1330,8 +1350,15 @@
 }
 .dil-svg-wrap:hover .dil-svg-zoom,
 .dil-svg-zoom:focus-visible { opacity: 1; }
+.dil-svg-zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .dil-svg-zoom { transition: none; }
+}
+@container (max-width: 480px) {
+  .dil-svg-zoom { opacity: 1; position: static; float: right; margin: 6px 0 0 10px; }
+}
 @media (hover: none) {
-  .dil-svg-zoom { opacity: 1; position: static; display: block; margin: 4px 8px 6px auto; }
+  .dil-svg-zoom { opacity: 1; position: static; float: right; margin: 6px 0 0 10px; }
 }
 
 /* ---- AsyncImage & AsyncImageGroup ---- */

@@ -5,16 +5,24 @@ function hasTransformInChain(el, stop) {
   return false;
 }
 
+function parseViewBox(raw) {
+  const parts = raw?.trim().split(/[,\s]+/).map(Number);
+  return parts && parts.length === 4 && parts.every(Number.isFinite) && parts[2] > 0 && parts[3] > 0
+    ? parts
+    : null;
+}
+
 // Shift left-margin axis/row labels out of adjacent <rect> borders and expand the left
 // viewBox edge so the diagram body stays untouched while row labels never collide.
 function fitLeftGutterLabels(svg) {
   const rawVB = svg.getAttribute("viewBox");
   if (!rawVB) return;
-  const origVB = (svg.__dilOrigViewBox && rawVB === svg.__dilExpandedViewBox)
+  const origVB = (svg.__dilOrigViewBox &&
+      (rawVB === svg.__dilExpandedViewBox || rawVB === svg.__dilBalancedViewBox))
     ? svg.__dilOrigViewBox
     : (svg.__dilOrigViewBox = rawVB);
-  const parts = origVB.trim().split(/[,\s]+/).map(Number);
-  if (parts.length !== 4 || !(parts[2] > 0) || !(parts[3] > 0)) return;
+  const parts = parseViewBox(origVB);
+  if (!parts) return;
   const [vx, vy, vw, vh] = parts;
 
   const allTexts = Array.from(svg.querySelectorAll("text"));
@@ -70,10 +78,11 @@ function fitLeftGutterLabels(svg) {
   }
 
   if (!hits.length) {
-    if (svg.__dilExpandedViewBox && rawVB !== origVB) {
+    if ((svg.__dilExpandedViewBox || svg.__dilBalancedViewBox) && rawVB !== origVB) {
       svg.setAttribute("viewBox", origVB);
     }
     svg.__dilExpandedViewBox = null;
+    svg.__dilBalancedViewBox = null;
     return;
   }
 
@@ -96,6 +105,71 @@ function fitLeftGutterLabels(svg) {
   const expandLeft = Math.max(0, Math.ceil((vx + 6) - minAfter));
   const nextVB = expandLeft > 0 ? `${vx - expandLeft} ${vy} ${vw + expandLeft} ${vh}` : origVB;
   svg.__dilExpandedViewBox = expandLeft > 0 ? nextVB : null;
+  svg.__dilBalancedViewBox = null;
+  if (svg.getAttribute("viewBox") !== nextVB) {
+    svg.setAttribute("viewBox", nextVB);
+  }
+}
+
+// Harmonize lopsided or excessive dead whitespace around static SVG content
+// without distorting small icons, animated scenes, or full-canvas backdrops.
+function balanceViewBoxMargins(svg) {
+  if (svg.__motionAttrs) return;
+  const baseVB = svg.__dilExpandedViewBox || svg.__dilOrigViewBox || svg.getAttribute("viewBox");
+  const parts = parseViewBox(baseVB);
+  if (!parts) return;
+  const [vx, vy, vw, vh] = parts;
+  if (vw < 180 || vh < 90) return;
+
+  const nodes = Array.from(svg.querySelectorAll("rect, circle, ellipse, line, path, polyline, polygon, text"));
+  if (nodes.length < 3) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let visibleCount = 0, shapeCount = 0;
+
+  for (const el of nodes) {
+    if (el.__motionAttrs) return;
+    if (el.closest?.("defs,marker")) continue;
+    if (hasTransformInChain(el, svg)) return;
+    if (typeof el.getBBox !== "function") return;
+    const st = getComputedStyle(el);
+    if (st.display === "none" || st.visibility === "hidden" || st.opacity === "0") continue;
+    const b = el.getBBox();
+    if (!(b.width > 0 || b.height > 0)) continue;
+    if (el.localName === "rect" && b.width >= vw * 0.96 && b.height >= vh * 0.96) return;
+    const tr = el.style?.translate?.trim().split(/\s+/).map(parseFloat) || [];
+    const tx = Number.isFinite(tr[0]) ? tr[0] : 0;
+    const ty = Number.isFinite(tr[1]) ? tr[1] : 0;
+    const x1 = b.x + tx, y1 = b.y + ty, x2 = b.x + b.width + tx, y2 = b.y + b.height + ty;
+    if (x1 < minX) minX = x1;
+    if (y1 < minY) minY = y1;
+    if (x2 > maxX) maxX = x2;
+    if (y2 > maxY) maxY = y2;
+    visibleCount++;
+    if (el.localName !== "text") shapeCount++;
+  }
+  if (visibleCount < 3 || shapeCount < 2 || !Number.isFinite(minX) || maxX <= minX || maxY <= minY) return;
+
+  const mLeft = minX - vx;
+  const mRight = (vx + vw) - maxX;
+  const mTop = minY - vy;
+  const mBottom = (vy + vh) - maxY;
+  const lopsidedX = Math.max(mLeft, mRight) > 36 && Math.abs(mLeft - mRight) > 18;
+  const lopsidedY = Math.max(mTop, mBottom) > 36 && Math.abs(mTop - mBottom) > 16;
+  const excessVoid = mBottom > 42 || mRight > 42;
+  const cramped = Math.min(mLeft, mRight, mTop, mBottom) < 8 && Math.min(mLeft, mRight, mTop, mBottom) > -20;
+  if (!lopsidedX && !lopsidedY && !excessVoid && !cramped) return;
+
+  const padX = 18, padY = 16;
+  const nextX = Math.floor(minX - padX);
+  const nextY = Math.floor(minY - padY);
+  const nextW = Math.ceil((maxX - minX) + padX * 2);
+  const nextH = Math.ceil((maxY - minY) + padY * 2);
+  if (nextW < vw * 0.45 || nextH < vh * 0.45 || nextW > vw * 1.18 || nextH > vh * 1.18) return;
+  if (Math.abs(nextX - vx) < 8 && Math.abs(nextY - vy) < 8 &&
+      Math.abs(nextW - vw) < 8 && Math.abs(nextH - vh) < 8) return;
+
+  const nextVB = `${nextX} ${nextY} ${nextW} ${nextH}`;
+  svg.__dilBalancedViewBox = nextVB;
   if (svg.getAttribute("viewBox") !== nextVB) {
     svg.setAttribute("viewBox", nextVB);
   }
@@ -104,6 +178,18 @@ function fitLeftGutterLabels(svg) {
 // Work only on plain, untransformed annotations in the root coordinate system.
 // Leave geometry, connectors, text paths and authored transforms intact.
 export function fitFigureLabels(svg, wrap) {
+  for (const label of svg.querySelectorAll("[data-dil-free]")) {
+    const lines = label.__dilLines;
+    if (lines && label.firstChild === lines.first) label.replaceChildren(...lines.original);
+    delete label.__dilLines;
+    label.style.removeProperty("translate");
+    label.style.removeProperty("display");
+    delete label.dataset.dilFree;
+  }
+  for (const label of svg.querySelectorAll("[data-dil-stack]")) {
+    label.style.removeProperty("translate");
+    delete label.dataset.dilStack;
+  }
   // Measure the authored sizes afresh after a resize or reactive update.
   for (const label of svg.querySelectorAll("[data-dil-enlarged]")) {
     label.style.removeProperty("font-size");
@@ -195,6 +281,7 @@ export function fitFigureLabels(svg, wrap) {
       box.y += offset;
     }
   }
+  balanceViewBoxMargins(svg);
 }
 
 // Split a single centered label at a word or punctuation boundary. Keep the
@@ -237,8 +324,193 @@ function wrapNodeLabel(el, box, scale) {
   return false;
 }
 
+// Only redistribute a single column of plain, centered rows. Keep their
+// authored order and fail closed if any new row touches another object.
+function spaceNodeRows(labels, bounds, scale) {
+  const columns = new Map();
+  for (const label of labels) {
+    if (!label.frame) continue;
+    if (!columns.has(label.frame)) columns.set(label.frame, []);
+    columns.get(label.frame).push(label);
+  }
+  for (const [frame, rows] of columns) {
+    if (rows.length < 2 || rows.length > 6) continue;
+    for (const row of rows) row.box = row.el.getBoundingClientRect();
+    rows.sort((a,b) => a.box.top+a.box.bottom-b.box.top-b.box.bottom);
+    if (!rows.some(({box},i) => i && box.top < rows[i-1].box.bottom + 1)) continue;
+    if (rows.some(({el,box}) => el.childElementCount || el.style.translate || el.hasAttribute("dy") ||
+        el.closest("[transform]:not([data-dil-nudge]),[rotate]") || getComputedStyle(el).textAnchor !== "middle" ||
+        !box.width || Math.abs(box.left+box.right-frame.left-frame.right) > 6*scale ||
+        box.left < frame.left+2 || box.right > frame.right-2)) continue;
+    // Distribute spare space before considering any font changes. A tight
+    // two-line cell can have room for the glyphs but not the preferred padding.
+    const spare = frame.height - rows.reduce((h,r)=>h+r.box.height,0);
+    const gap = Math.min(Math.max(3, 4.5*scale), spare/(rows.length + 0.5));
+    if (gap < 1) continue;
+    const total = () => rows.reduce((h,r)=>h+r.box.height,0)+gap*(rows.length-1);
+    let height = total();
+    const left = Math.min(...rows.map(r=>r.box.left)), right = Math.max(...rows.map(r=>r.box.right));
+    const intersects = b => b.width+b.height > 0 && b.left < right+2 && b.right > left-2 &&
+      b.top < frame.bottom-.5 && b.bottom > frame.top+.5;
+    if (bounds.some(({box}) => box !== frame && intersects(box) &&
+        !(box.left <= frame.left && box.top <= frame.top && box.right >= frame.right && box.bottom >= frame.bottom)) ||
+        labels.some(l => !rows.includes(l) && intersects(l.box))) continue;
+    // The ordinary enlargement pass backs off on collisions. Once the rows
+    // have separate slots, reclaim available room without changing hierarchy.
+    const gaps = gap*(rows.length-1);
+    const factor = Math.min((frame.height-6-gaps)/(height-gaps),
+      ...rows.map(({box}) => (frame.width-8)/box.width),
+      16/Math.max(...rows.map(r => parseFloat(getComputedStyle(r.el).fontSize)*scale)));
+    if (factor > 1.05) {
+      const sizes = rows.map(r => parseFloat(getComputedStyle(r.el).fontSize));
+      const prior = rows.map(r => r.el.style.fontSize);
+      rows.forEach(({el},i) => { el.style.fontSize = sizes[i]*factor+"px"; });
+      for (const row of rows) row.box = row.el.getBoundingClientRect();
+      if (total()+4 > frame.height || rows.some(({box}) => box.left < frame.left+2 || box.right > frame.right-2)) {
+        rows.forEach(({el},i) => { el.style.fontSize = prior[i]; });
+        for (const row of rows) row.box = row.el.getBoundingClientRect();
+      } else {
+        for (const row of rows) row.el.dataset.dilEnlarged = "1";
+        height = total();
+      }
+    }
+    let top = frame.top+(frame.height-height)/2;
+    for (const {el,box} of rows) {
+      el.style.translate = "0 " + (top-box.top)/scale + "px";
+      el.dataset.dilStack = "1";
+      top += box.height+gap;
+    }
+  }
+}
+
+// Free annotations may sit inside an elbow's bounding box without touching
+// its stroke. Sample only relevant paths and reuse the samples for each trial.
+function fitAnnotations(svg, labels, bounds, canvas, scale) {
+  const obstacles = bounds.filter(({el}) => !el.closest("marker,defs"));
+  const notes = [];
+  const hits = (a,b,gap) => a.left < b.right+gap && a.right > b.left-gap &&
+    a.top < b.bottom+gap && a.bottom > b.top-gap;
+  function touches(b, shape) {
+    const {el,box} = shape;
+    if (!hits(b,box,2)) return false;
+    if (el.localName === "rect" && box.width > canvas.width*.9 && box.height > canvas.height*.85) return false;
+    if (!["line","polyline","path","polygon"].includes(el.localName)) return true;
+    if (!shape.samples) {
+      const matrix = el.getScreenCTM();
+      if (!matrix) return true;
+      const length = el.getTotalLength();
+      const count = Math.max(1,Math.min(192, Math.ceil(length*Math.hypot(matrix.a,matrix.b)/3)));
+      shape.samples = Array.from({length:count+1},(_,i) =>
+        el.getPointAtLength(i*length/count).matrixTransform(matrix));
+    }
+    return shape.samples.some(p => p.x>b.left-1 && p.x<b.right+1 && p.y>b.top-1 && p.y<b.bottom+1);
+  }
+  const contained = b => b.left >= canvas.left && b.right <= canvas.right &&
+    b.top >= canvas.top && b.bottom <= canvas.bottom;
+  for (const l of labels) {
+    l.box = l.el.getBoundingClientRect();
+    l.originalLeft = l.box.left;
+  }
+  for (const label of labels) {
+    const {el,box,frame} = label;
+    const gutter = el.dataset.dilMoved === "left-gutter";
+    if (frame && (frame.width < canvas.width*.9 || frame.height < canvas.height*.85)) continue;
+    if (!box.width || el.childElementCount || (!gutter && (el.style.translate || el.dataset.dilMoved)) ||
+        el.closest("defs,marker,[transform],[rotate],[textLength]") || el.hasAttribute("dy")) continue;
+    const clipped = !contained(box);
+    const conflicts = (b,gap) => labels.some(l => l !== label && l.box.width && hits(b,l.box,
+      b.top === box.top && Math.abs(l.originalLeft-box.left)<1 ? -1.5 : gap)) ||
+      obstacles.some(shape => touches(b,shape));
+    if (!clipped && !conflicts(box,-1)) continue;
+    const link = obstacles.some(s => s.el.hasAttribute("marker-end") && touches(box,s));
+    const limit = link ? Math.min(50,box.height*2.25) : Math.min(42,box.height*1.65);
+    const clampX = Math.max(canvas.left+3-box.left, Math.min(0,canvas.right-3-box.right));
+    const clampY = Math.max(canvas.top+3-box.top, Math.min(0,canvas.bottom-3-box.bottom));
+    function place(area, reach) {
+      for (let d=0; d<=reach; d+=area===box ? 2 : 1) {
+        for (const [a,b] of (d ? [[0,-d],[0,d],[d,0],[-d,0]] : [[0,0]])) {
+          const dx = a+clampX, dy = b+clampY;
+          if (Math.abs(dx)>box.width+limit || Math.abs(dy)>limit) continue;
+          const next = new DOMRect(box.left+(box.width-area.width)/2+dx,
+            box.top+(box.height-area.height)/2+dy,area.width,area.height);
+          if (!contained(next) || conflicts(next,2)) continue;
+          const shift = gutter ? parseFloat(el.style.translate)||0 : 0;
+          // Remove subpixel cancellation noise from screen-space subtraction
+          // so replaying the same diagram at a different page offset is stable.
+          const x = Math.round(((next.left-area.left)/scale+shift)*100)/100;
+          const y = Math.round((next.top-area.top)/scale*100)/100;
+          el.style.translate = x+"px "+y+"px";
+          el.dataset.dilFree = "1";
+          label.box = next;
+          return true;
+        }
+      }
+      return false;
+    }
+    const reach = link ? Math.max(limit,Math.min(80*scale,box.width*.65)) : limit;
+    let placed = place(box,reach);
+    // A narrow corridor can fit two short lines where a single line would
+    // cross both edges. Keep the original nodes for the next layout pass.
+    if (!placed && link && el.hasAttribute("x") && !el.id && !el.hasAttribute("dx") &&
+        box.width > box.height*3 && el.textContent.length <= 80) {
+      const value = el.textContent;
+      const cuts = [...value.matchAll(/[\s、，：]|\p{Script=Han}(?=\p{Script=Han})/gu)]
+        .map(m=>m.index+m[0].length).filter(i=>i>1 && i<value.length-1);
+      const cut = cuts.sort((a,b)=>Math.abs(a-value.length/2)-Math.abs(b-value.length/2))[0];
+      if (cut) {
+        const original = [...el.childNodes];
+        const spans = [value.slice(0,cut),value.slice(cut)].map((part,i) => {
+          const span = document.createElementNS(el.namespaceURI,"tspan");
+          span.setAttribute("x",el.getAttribute("x"));
+          span.setAttribute("dy",i ? "1.3em" : "-0.65em");
+          span.textContent = part;
+          return span;
+        });
+        el.replaceChildren(...spans);
+        placed = place(el.getBoundingClientRect(),reach);
+        if (placed) el.__dilLines = {first:spans[0],original};
+        else el.replaceChildren(...original);
+      }
+    }
+    // Preserve an otherwise truncated annotation in the visible figure notes.
+    const edgeCaption = box.width > canvas.width*.35 && (box.top < canvas.top+box.height ||
+      box.bottom > canvas.bottom-box.height);
+    const longNote = box.width > canvas.width*.35 && el.textContent.length >= 12 && /[，。；：,;:]/.test(el.textContent);
+    if (!placed && (clipped || edgeCaption || (longNote && link)) &&
+        (el.parentElement === svg || (longNote && el.parentElement.localName === "g")) &&
+        !el.id && !el.firstChild?.__motionAttrs && hits(box,canvas,0)) {
+      notes.push(el.textContent);
+      el.dataset.dilFree = "1";
+      el.style.display = "none";
+      // The legend no longer occupies space in the drawing.
+      label.box = new DOMRect();
+    }
+  }
+  if (notes.length) {
+    const wrap = svg.parentElement.parentElement;
+    let legend = wrap.querySelector(".dil-svg-notes");
+    if (!legend) {
+      legend = document.createElement("div");
+      legend.className = "dil-svg-notes";
+      legend.hidden = true;
+      wrap.append(legend);
+    }
+    legend.textContent = [legend.hidden ? "" : legend.textContent,...notes].filter(Boolean).join(" · ");
+    legend.hidden = false;
+  }
+}
+
 // Enlarge compact node labels only when their actual glyph bounds still fit.
 export function fitNodeLabels(svg) {
+  const viewport = svg.parentElement?.classList?.contains("dil-svg-viewport") ? svg.parentElement : null;
+  if (svg.dataset?.dilScrollWidth === "1") {
+    svg.style?.removeProperty("min-width");
+    delete svg.dataset.dilScrollWidth;
+    if (viewport) {
+      delete viewport.dataset.scrollable;
+      viewport.parentElement?.removeAttribute("data-scrollable");
+    }
+  }
   const texts = [...svg.querySelectorAll("text")];
   const shapes = [...svg.querySelectorAll("rect, circle, ellipse, line, path, polygon, polyline")]
     .filter(el => !el.closest("defs, marker"));
@@ -254,8 +526,11 @@ export function fitNodeLabels(svg) {
   const overlaps = (a, b) => a.left < b.right + 1 && b.left < a.right + 1 &&
     a.top < b.bottom + 1 && b.top < a.bottom + 1;
   const labels = texts.map(el => ({ el, box: el.getBoundingClientRect(), original: parseFloat(getComputedStyle(el).fontSize) }));
-  const sizes = labels.filter(l => l.box.width && l.original > 0).map(l => l.original).sort((a,b) => a-b);
-  const body = sizes[Math.floor((sizes.length - 1) / 2)] || 16;
+  const primarySizes = labels.filter(l => l.box.width && l.original > 0 && l.el.getAttribute?.("fill") !== "var(--muted)")
+    .map(l => l.original).sort((a,b) => a-b);
+  const allSizes = labels.filter(l => l.box.width && l.original > 0).map(l => l.original).sort((a,b) => a-b);
+  const sizes = primarySizes.length ? primarySizes : allSizes;
+  const body = sizes[Math.floor((sizes.length - 1) / 2)] || 15;
   for (const label of labels) {
     const { el, box } = label;
     if (!box.width || el.dataset.dilMoved ||
@@ -266,8 +541,10 @@ export function fitNodeLabels(svg) {
     const x = anchor === "middle" ? (box.left+box.right)/2 :
       (anchor === "end") !== (style.direction === "rtl") ? box.right : box.left;
     const y = (box.top+box.bottom)/2;
+    const anchorY = el.y?.baseVal.numberOfItems === 1 && !el.hasAttribute("dy")
+      ? el.y.baseVal.getItem(0).value*scale + el.getScreenCTM().f : y;
     const frame = frames.find(({box:r}) => x > r.left && x < r.right &&
-      y >= r.top && y <= r.bottom)?.box;
+      y >= r.top && y <= r.bottom && anchorY >= r.top && anchorY <= r.bottom)?.box;
     label.frame = frame;
     if (frame && !inside(box, frame, 0) && (anchor !== "middle" || el.childElementCount)) {
       // Scale about the actual anchor. Explicit tspan offsets may not scale,
@@ -299,10 +576,13 @@ export function fitNodeLabels(svg) {
       label.shrinking = true;
       continue;
     }
-    const target = Math.min(22, Math.max(13, 15.7 * size / body));
+    const isMuted = el.getAttribute?.("fill") === "var(--muted)";
+    const target = isMuted
+      ? Math.min(14, Math.max(11.5, 13.5 * size / body))
+      : Math.min(22, Math.max(13, 15.5 * size / body));
     if (size * scale >= target) continue;
     // Bound the first attempt by the space available, especially on phones.
-    label.size = Math.min(target / scale, size * 1.9);
+    label.size = Math.min(target / scale, size * (frame ? 1.9 : 1.55));
   }
   for (const { el, size } of labels) {
     if (!size) continue;
@@ -330,6 +610,8 @@ export function fitNodeLabels(svg) {
     }
     for (const label of pending) label.box = label.el.getBoundingClientRect();
   }
+  fitAnnotations(svg, labels, bounds, canvas, scale);
+  spaceNodeRows(labels, bounds, scale);
   const issues = new Set();
   const rows = [];
   for (const {el,frame} of labels) {
@@ -359,6 +641,51 @@ export function fitNodeLabels(svg) {
       Math.min(box.right,b.right)-Math.max(box.left,b.left) >= box.width*.75 &&
       Math.min(box.bottom,b.bottom)-Math.max(box.top,b.top) >= box.height*.75);
     if (host && !inside(box,host.box,-1)) issues.add("图元可能超出容器");
+  }
+  // On narrow viewports, allow dense wide diagrams to pan horizontally inside
+  // their own viewport rather than crushing median text below readable size.
+  if (viewport && viewport.clientWidth > 0 && viewport.clientWidth < 520 && svg.style) {
+    const rendered = [];
+    for (const { el } of labels) {
+      if (el.closest?.("defs,marker") || el.style?.display === "none") continue;
+      const b = el.getBoundingClientRect();
+      if (!b.width || !b.height) continue;
+      const px = parseFloat(getComputedStyle(el).fontSize) * scale;
+      if (px > 0) rendered.push(px);
+    }
+    if (rendered.length >= 6) {
+      rendered.sort((a, b) => a - b);
+      const medianPx = (rendered[(rendered.length - 1) >> 1] + rendered[rendered.length >> 1]) / 2;
+      if (medianPx > 0 && medianPx < 11) {
+        // Restore authored font proportions before scaling the whole SVG so
+        // sparse labels do not balloon disproportionately over dense ones.
+        for (const l of labels) {
+          if (l.el.dataset?.dilEnlarged === "1" && !l.shrinking) {
+            l.el.style.removeProperty("font-size");
+            delete l.el.dataset.dilEnlarged;
+          }
+        }
+        const authored = labels
+          .filter(l => !l.el.closest?.("defs,marker") && l.el.style?.display !== "none" && l.box.width > 0 && l.original > 0)
+          .map(l => l.original * scale)
+          .sort((a, b) => a - b);
+        const baseMedian = authored.length
+          ? (authored[(authored.length - 1) >> 1] + authored[authored.length >> 1]) / 2
+          : medianPx;
+        const vbW = svg.viewBox?.baseVal?.width || canvas.width;
+        const targetW = Math.ceil(Math.min(
+          viewport.clientWidth * 1.9,
+          vbW * 1.05,
+          canvas.width * (12 / Math.max(1, baseMedian))
+        ));
+        if (targetW > viewport.clientWidth + 16) {
+          svg.style.minWidth = targetW + "px";
+          svg.dataset.dilScrollWidth = "1";
+          viewport.dataset.scrollable = "1";
+          viewport.parentElement?.setAttribute("data-scrollable", "1");
+        }
+      }
+    }
   }
   return [...issues];
 }

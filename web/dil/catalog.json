@@ -121,10 +121,13 @@
   },
   "svgShorthands": {
     "tone": ["g", "rect", "circle", "ellipse", "polygon", "path"],
+    "soft": ["g", "rect", "circle", "ellipse", "polygon", "path"],
+    "focus": ["g", "rect", "circle", "ellipse", "polygon", "path"],
     "arrow": ["path", "line", "polyline"],
     "center": ["g", "text", "tspan"],
     "size": ["g", "text", "tspan"],
-    "muted": ["text", "tspan"]
+    "muted": ["text", "tspan"],
+    "heading": ["text", "tspan"]
   },
   "svgTags": [
     "svg", "title", "desc", "g", "defs", "use",

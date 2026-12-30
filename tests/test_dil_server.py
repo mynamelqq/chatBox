@@ -255,7 +255,8 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
                            "var(--svg-arrow)", "强调线用 -accent", "文字用 -ink",
                            "var(--ink)", "var(--surface-subtle)", "不随底色变色",
                            "只留必要的短标签和数值", "按需用 caption", "主标签加粗，辅助标注略小", "仅在边界有意义时加框",
-                           'dominant-baseline="central"', "<g>", "目标边界"):
+                           'dominant-baseline="central"', "<g>", "目标边界",
+                           "加 heading", "加 soft", "加 focus", "单图主色限2–3种"):
                 self.assertIn(syntax, contract)
             self.assertNotIn("禁纯白填充", contract)
 

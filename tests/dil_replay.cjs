@@ -82,7 +82,25 @@ async function replay(browser, sample) {
             return b.top > a.top+1 && b.top < a.bottom-1 && Math.min(a.right,b.right)-Math.max(a.left,b.left)>2;
           });
         }).map(t => t.textContent);
-        return { labels: labels.length, clipped, overlaps, crossed, width: Math.round(sr.width),
+        // Sample actual curves and elbows in screen coordinates. A path's
+        // bounding box alone would flag labels in the empty space inside a bend.
+        const boxes = labels.map(t => ({text:t.textContent, box:t.getBoundingClientRect()}));
+        const throughText = new Set();
+        const edges = svg.querySelectorAll("line[marker-end],path[marker-end],polyline[marker-end]");
+        for (const edge of Array.from(edges).slice(0,120)) {
+          if (edge.closest("defs,marker") || !edge.getClientRects().length) continue;
+          const matrix = edge.getScreenCTM(), length = edge.getTotalLength();
+          if (!matrix || !length) continue;
+          const steps = Math.min(180,Math.ceil(length*Math.hypot(matrix.a,matrix.b)/2));
+          for (let i=0; i<=steps; i++) {
+            const p = edge.getPointAtLength(i*length/steps).matrixTransform(matrix);
+            for (const {text,box:b} of boxes) {
+              if (p.x>b.left+2 && p.x<b.right-2 && p.y>b.top+2 && p.y<b.bottom-2) throughText.add(text);
+            }
+          }
+        }
+        return { labels: labels.length, clipped, overlaps, crossed, throughText:[...throughText],
+          warning:svg.dataset.layoutWarning, width: Math.round(sr.width),
           shifted: labels.filter(el => el.dataset.dilMoved).map(el=>[el.textContent,el.style.translate]) };
       });
       return {
@@ -120,7 +138,7 @@ async function replay(browser, sample) {
     console.log(JSON.stringify({case:sample.case,trace,desktop,mobile,errors}));
     if (errors.length || trace.waiting === false || trace.failures.length || trace.flashes || [desktop,mobile].some(result =>
       result.diagnostics.length || result.emptyCheckboxes || result.overflow || result.literal.length ||
-      result.figures.some(f => f.clipped.length || f.overlaps.length || f.crossed.length) ||
+      result.figures.some(f => f.clipped.length || f.overlaps.length || f.crossed.length || f.throughText.length) ||
       (trace.action && (!result.preserved?.[0] || result.preserved[1] !== trace.action[2])))) process.exitCode = 1;
     if (process.env.DIL_CAPTURE) {
       for (const host of await page.locator(".dil-card-host").all()) {

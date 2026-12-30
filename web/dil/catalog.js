@@ -84,10 +84,13 @@ export const DEFAULT_DIL_TAGS = new Set([
 
 export const SVG_SHORTHANDS = {
   tone: ["g", "rect", "circle", "ellipse", "polygon", "path"],
+  soft: ["g", "rect", "circle", "ellipse", "polygon", "path"],
+  focus: ["g", "rect", "circle", "ellipse", "polygon", "path"],
   arrow: ["path", "line", "polyline"],
   center: ["g", "text", "tspan"],
   size: ["g", "text", "tspan"],
   muted: ["text", "tspan"],
+  heading: ["text", "tspan"],
 };
 
 export const DEFAULT_SVG_TAGS = new Set([

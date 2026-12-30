@@ -119,7 +119,7 @@ MEDIA_GUIDE = (
 )
 VISUAL_COMPOSITION_GUIDE = (
     "视觉编排：图能独立回答时可直接以图收尾。讲解时图文相邻，正文补充原因或结论，避免逐项复述。优先用空间、形态、比例和对齐表达结构，避免重复标题与层层套框。"
-    "画布和大容器以中性底色为主，用色突出关键差异，同一对象跨图同色。"
+    "画布与容器用白底或浅中性色，单图主色限2–3种，同一对象跨图同色。"
     "配色优先级：领域惯例 > 数据语义 > 类别区分 > 装饰。类别色仅区分角色；状态用 info 提示、success 完成、warning 提醒、danger 风险。"
     "连续数值用顺序色板，围绕有意义中点的双向变化用发散色板。关键区别辅以形态、线型或标签。"
 )
@@ -186,15 +186,14 @@ def runtime_capabilities() -> dict:
 
 
 DIL_SVG_GUIDE = (
-    '独立起行直接输出 <svg viewBox="0 0 W H">，禁止包裹 Markdown 代码围栏。按领域选 theme="clean|editorial|ocean|forest|warm|mono"。'
-    '嵌套表包含、相邻表连续、对齐表对应、箭头表方向；图文名值一致。'
-    '图内只留必要的短标签和数值：每个对象只标名称、关系或关键量。删去图内标题、字段释义、例子和底部说明；解释放图外正文，按需用 caption。互斥画面用状态分支切换，勿半透明叠放。'
-    '整栏 viewBox 宽约 560，留边距字宽；标签避轮廓与连线，不足移外侧。'
-    '<g> 共享样式，水平/垂直用 H/V，同样式无箭头线可合并 path，重复图元用循环。'
-    '优先简写（显式属性覆盖）：line/path/polyline 加 arrow 即 marker-end="url(#dil-arrow)"，默认 var(--svg-arrow) 无填充，单独连到目标边界。另有 #dil-arrow-blue|green|amber|muted|solid。'
-    'text/tspan 加 center 即 text-anchor="middle" dominant-baseline="central"，加 muted 为辅色。默认 16、var(--ink)，不随底色变色。主标签加粗，辅助标注略小（≥13，勿写小字）。'
-    '形状 tone="blue" 配 var(--svg-blue-fill) 和 -stroke，强调线用 -accent，文字用 -ink，普通连线用 var(--svg-line)。色系可换 green|teal|amber|orange|purple|rose|neutral。'
-    '普通结构用 neutral 或 var(--surface-subtle)，按需浅填充、轻描边；仅在边界有意义时加框。仅本地ID，禁脚本/事件/外链。'
+    '独立起行直接输出 <svg viewBox="0 0 W H">，禁止包裹 Markdown 代码围栏。默认白底 clean（theme="clean|editorial|ocean|forest|warm|mono"）。'
+    '按结构选表达：连续字段紧贴配括号；多层列对齐虚线竖连、高亮关键列；外框虚线白底配直角总线；流程用等宽圆角条与短箭头。'
+    '图内只留必要的短标签和数值，解释放正文，按需用 caption。互斥用状态分支。'
+    '栏宽约560，圆角6–10、间距24–40、内边距12–18，不越viewBox。'
+    '共用坐标，核对起终点；分支避图文，末段留箭头长。<g>共享样式，横竖用H/V，无箭头线可合并，重复用循环。'
+    'line/path/polyline 加 arrow 即 marker-end="url(#dil-arrow)"，默认1.5px var(--svg-arrow)无填充，连源到目标边界；普通 var(--svg-line)，主路径 arrow="blue"（#dil-arrow-blue|green|amber|muted|solid）。'
+    'text/tspan 加 heading 标题(18/600)，加 center 即 text-anchor="middle" dominant-baseline="central"，加 muted 辅色(400)。默认15、深色 var(--ink)，不随底色变色。主标签加粗，辅助标注略小。'
+    '形状 tone="blue" 浅底清边(1.45px)，分区加 soft，焦点加 focus(1.8px，强调线用 -accent)，文字用 -ink。可换 green|teal|amber|orange|purple|rose|neutral，默认 neutral 或 var(--surface-subtle)，仅在边界有意义时加框。限本地ID，禁脚本/事件/外链。'
 )
 INTERACTION_GUIDE = (
     "状态先声明 {@body const [v,setV] = DIL.useState(init)}，派生值 {@body const result = expr}。"

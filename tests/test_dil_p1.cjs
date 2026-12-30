@@ -155,6 +155,54 @@ async function main() {
     assert.equal(group.children[0].props.fill,"var(--svg-neutral-fill)");
     assert.equal(group.children[1].props.fill,"var(--svg-blue-fill)");
     assert.equal(group.children[2].props.fill,undefined);
+    // New visual hierarchy shorthands: soft, focus, heading, and group inheritance
+    const [softZone, focusNode, titleLabel, softGroup] = drawNodes(
+      '<rect tone="blue" soft/><rect focus/><text heading>标题</text>' +
+      '<g tone="teal" soft><rect/><rect focus stroke-width="2"/><text>标签</text></g>'
+    );
+    assert.equal(softZone.props.fill, "var(--svg-blue-soft)");
+    assert.equal(softZone.props.stroke, "var(--svg-blue-stroke)");
+    assert.equal(softZone.props["stroke-opacity"], "0.45");
+    assert.equal(softZone.props["stroke-width"], "1.1");
+    assert.equal(focusNode.props.fill, "var(--svg-blue-fill)");
+    assert.equal(focusNode.props.stroke, "var(--svg-blue-accent)");
+    assert.equal(focusNode.props["stroke-width"], "1.8");
+    assert.equal(titleLabel.props["font-size"], "18");
+    assert.equal(titleLabel.props["font-weight"], "600");
+    assert.equal(softGroup.children[0].props.fill, "var(--svg-teal-soft)");
+    assert.equal(softGroup.children[1].props.stroke, "var(--svg-teal-accent)");
+    assert.equal(softGroup.children[1].props["stroke-width"], "2");
+    assert.equal(softGroup.children[2].props.fill, undefined);
+    // Safe SVG presentation style="..." extraction & quoted reactive SVG expressions
+    {
+      const styled = drawNodes('<text style="font-weight:600;font-size:12px;fill:#065f46;position:fixed">E</text>');
+      assert.equal(styled[0].props["font-weight"], "600");
+      assert.equal(styled[0].props["font-size"], "12");
+      assert.equal(styled[0].props.fill, "#065f46");
+      assert.equal(styled[0].props.position, undefined);
+      assert.equal(styled[0].props.style, undefined);
+
+      const qHost = createMockNode("root");
+      const qCtrl = createTransactionalDilController({
+        runtime, blockId: "quoted-svg-expr", mountContainer: qHost, adapter: createMockAdapter(),
+      });
+      const qSrc = '{@body const [live, setLive] = DIL.useState(true)}' +
+        '<button onClick={() => setLive(!live)}>toggle</button>' +
+        '<svg viewBox="0 0 200 80">' +
+        '<rect x="10" y="10" width="80" height="40" fill="{live ? \'#E7F6EE\' : \'#F4F4F5\'}" stroke="{live ? \'#16A34A\' : \'#A1A1AA\'}"/>' +
+        '<path d="M90 30 H170" arrow="{live ? \'green\' : \'muted\'}"/>' +
+        '</svg>';
+      qCtrl.update(qSrc);
+      const qRect = findNode(qHost, n => n.kind === "rect");
+      const qPath = findNode(qHost, n => n.kind === "path");
+      assert.equal(qRect.props.fill, "#E7F6EE");
+      assert.equal(qRect.props.stroke, "#16A34A");
+      assert.equal(qPath.props["marker-end"], "url(#dil-arrow-green)");
+      findNode(qHost, n => n.kind === "button").props.onClick();
+      assert.equal(qRect.props.fill, "#F4F4F5");
+      assert.equal(qPath.props["marker-end"], "url(#dil-arrow-muted)");
+      qCtrl.destroy();
+    }
     const layers = (x) => drawNodes('<g transition="smooth" opacity="1"><text x="5" y="10">A</text></g>' +
       '<g transition="smooth" style={{opacity:0.25}}><text x="'+x+'" y="10">B</text></g>');
     assert.equal(layers(5)[1].props.opacity,0);
@@ -162,6 +210,8 @@ async function main() {
     const {isSafeSvgAttr} = await import("../web/svg/validate.js");
     assert.equal(isSafeSvgAttr("g","style",Object.create(null)),false);
     assert.equal(isSafeSvgAttr("rect","width",Object.create(null)),false);
+    assert.deepEqual(drawNodes('<line arrow="#dil-arrow-blue"/><path arrow="#external"/>')
+      .map(n => n.props["marker-end"]), ["url(#dil-arrow-blue)", undefined]);
     const arrows = drawNodes('<path d="M1 2H5V8H9" arrow="blue"/><line arrow="green"/>' +
       '<polyline arrow="amber"/><path arrow="url(#bad)"/><line arrow="blue" marker-end="url(#own)"/>');
     assert.deepEqual(arrows.map(n => n.props["marker-end"]), [
@@ -239,6 +289,42 @@ async function main() {
     assert.equal(routed.find(p => !p["marker-end"]).d, "M60 50 H90 M90 15 V95");
     assert.deepEqual(fan('<rect x="75" y="30" width="20" height="15"/>').map(p => p.d), branches);
     assert.deepEqual(fan("", branches.slice(0, 1)).map(p => p.d), branches.slice(0, 1));
+    // Only a unique, static, geometrically supported pair can be adjusted.
+    const target = '<rect x="240" y="20" width="100" height="60"/><text x="290" y="50" center>B</text>';
+    const line = (extra="", attrs="", x="290") => {
+      const src = '<svg viewBox="0 0 360 100"><rect x="20" y="20" width="100" height="60"/>' +
+        '<text x="70" y="50" center>A</text>'+target+extra+
+        '<line arrow x1="70" y1="50" x2='+ (x.startsWith("{") ? x : '"'+x+'"') +' y2="50" '+attrs+'/></svg>';
+      const ast = parseDil(src);
+      assert.deepEqual(ast.diagnostics, []);
+      const edge = evaluateAstToVNodes(ast.children,runtime).vnodes[0].children.at(-1);
+      return [+edge.props.x1,+edge.props.x2];
+    };
+    assert.deepEqual(line(),[120,238]);
+    assert.deepEqual(line(target),[70,290]);
+    assert.deepEqual(line("",'transform="translate(3 0)"'),[70,290]);
+    assert.deepEqual(line("",'marker-start="url(#dil-arrow)"'),[70,290]);
+    assert.deepEqual(line("","","{290}"),[70,290]);
+    assert.deepEqual(line("",'',"180"),[70,180]);
+    assert.deepEqual(line('<defs><marker id="dil-arrow"/></defs>'),[70,290]);
+    // Diagonal snap, dangling pointer snap, static opacity tolerance, container exclusion & orthogonal corner rounding
+    {
+      const diagSrc = '<svg viewBox="0 0 400 260">' +
+        '<rect x="12" y="12" width="180" height="100" tone="blue" soft opacity="0.9"/>' +
+        '<rect x="32" y="32" width="120" height="54" tone="blue"/><text x="92" y="59" center>A</text>' +
+        '<rect x="240" y="150" width="120" height="60" tone="teal"/><text x="300" y="180" center>B</text>' +
+        '<line arrow x1="120" y1="70" x2="232" y2="152"/>' +
+        '<path arrow="blue" d="M92 86 V180 H232"/>' +
+        '</svg>';
+      const diagNodes = evaluateAstToVNodes(parseDil(diagSrc).children, runtime).vnodes[0].children;
+      const diagLine = diagNodes.find(n => n.tag === "line");
+      const roundedPath = diagNodes.find(n => n.tag === "path");
+      // Diagonal line snaps cleanly off source bottom/right border and stops ~2px before target border
+      assert.ok(+diagLine.props.x1 >= 120 && +diagLine.props.y1 >= 85 && +diagLine.props.x2 <= 240);
+      // Orthogonal bend gets rounded with Q curve and dangling tip snaps from 232 -> 238
+      assert.ok(roundedPath.props.d.includes(" Q"), `expected rounded Q elbow, got ${roundedPath.props.d}`);
+      assert.ok(roundedPath.props.d.endsWith("238 180"), `expected snapped tip 238 180, got ${roundedPath.props.d}`);
+    }
     runtime.destroy();
   }
 

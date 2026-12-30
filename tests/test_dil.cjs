@@ -364,6 +364,51 @@ module.exports = async function testDilE2E(page) {
   if (viewport) await page.setViewportSize(viewport);
   if (viewport?.width > 1000) await dilHost2.locator(".dil-svg-viewport[tabindex='0']").waitFor({ state: "detached" });
 
+  const sizing = await page.evaluate(async () => {
+    const { createDomAdapter } = await import("/static/dil/components.js");
+    const { createTransactionalDilController } = await import("/static/dil/renderer.js");
+    const { createDilRuntime } = await import("/static/dil/runtime.js");
+    const host = document.body.appendChild(document.createElement("div"));
+    host.style.width = "740px";
+    const root = host.attachShadow({mode:"open"});
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(await (await fetch("/static/dil/theme.css")).text());
+    root.adoptedStyleSheets = [sheet];
+    const runtime = createDilRuntime();
+    const ctrl = createTransactionalDilController({
+      runtime, blockId:"sizing", mountContainer:root, adapter:createDomAdapter({runtime}),
+    });
+    const start = '<svg viewBox="0 0 240 80" font-weight="400"><rect width="240" height="80" tone="blue"/>';
+    const source = start + '<text x="120" y="40" center>输入</text></svg>';
+    const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    ctrl.update(start, {streaming:true});
+    const svg = root.querySelector("svg");
+    const initial = svg.clientWidth;
+    ctrl.update(source, {streaming:true});
+    await settle();
+    ctrl.update(source);
+    await settle();
+    const label = svg.querySelector("text");
+    const px = parseFloat(getComputedStyle(label).fontSize) * label.getScreenCTM().a;
+    const result = {
+      stable: svg === root.querySelector("svg") && initial === svg.clientWidth,
+      readable: px >= 15 && px <= 21,
+      weight: getComputedStyle(label).fontWeight,
+    };
+    host.style.width = "260px";
+    await settle();
+    result.narrow = svg.clientWidth >= 230 && svg.clientWidth <= svg.parentElement.clientWidth;
+    host.style.width = "740px";
+    ctrl.update(source.replace("240 80", "640 80"));
+    await settle();
+    result.expanded = root.querySelector("svg").clientWidth > 600;
+    ctrl.destroy();
+    runtime.destroy();
+    host.remove();
+    return result;
+  });
+  assert.deepEqual(sizing, {stable:true, readable:true, weight:"400", narrow:true, expanded:true});
+
   const checks = await page.evaluate(async () => {
     const { createDomAdapter } = await import("/static/dil/components.js");
     const { createTransactionalDilController } = await import("/static/dil/renderer.js");
@@ -536,7 +581,11 @@ module.exports = async function testDilE2E(page) {
       '<g stroke="red">{#each [1,2] as n, i}<line x1={20+i*60} x2={55+i*60} y1="25" y2="25"/>{/each}</g>' +
       '<path d="M20 30 V60 H120" markerEnd="url(#dil-arrow)"/>' +
       '<g stroke="blue" fill="none" strokeWidth="3"><path d="M20 70 H100" markerEnd="url(#dil-arrow)"/></g>' +
-      '<text x={20+pos*60} y="100" textAnchor="middle">{pos}</text></svg>';
+      '<rect x="180" y="16" width="60" height="32" tone="neutral"/>' +
+      '<rect x="260" y="16" width="60" height="32" tone="blue" focus/>' +
+      '<text x={20+pos*60} y="100" textAnchor="middle">{pos}</text>' +
+      '<text x="210" y="100" heading>主标题</text>' +
+      '<text x="290" y="100" muted>辅助</text></svg>';
     ctrl.update(repeated, {streaming:true});
     const advance = root.querySelector("button");
     advance.click();
@@ -544,9 +593,17 @@ module.exports = async function testDilE2E(page) {
     const scene = root.querySelector("svg");
     const edge = scene.querySelector(":scope > path");
     const styled = getComputedStyle(scene.querySelector("g > path"));
+    const [plainRect, focusRect] = scene.querySelectorAll("rect");
+    const [, headingText, mutedText] = scene.querySelectorAll("text");
     result.repeated = {
       cap: getComputedStyle(scene).strokeLinecap,
       width: getComputedStyle(scene.querySelector("line")).strokeWidth,
+      borders: [getComputedStyle(plainRect).strokeWidth, getComputedStyle(focusRect).strokeWidth],
+      typeHierarchy: [
+        headingText.getAttribute("font-size"),
+        headingText.getAttribute("font-weight"),
+        getComputedStyle(mutedText).fontWeight,
+      ],
       coords: [...scene.querySelectorAll("line")].map(line => line.getAttribute("x1")),
       arrow: [edge.getAttribute("stroke"), edge.getAttribute("fill")],
       inherited: [styled.stroke, styled.strokeWidth],
@@ -717,16 +774,17 @@ module.exports = async function testDilE2E(page) {
   });
   assert.deepEqual(checks, {
     labelInks: [["var(--svg-green-ink)", "", "", ""], ["var(--svg-purple-ink)", "", "", ""]],
-    figureNotes: ["rgb(0, 0, 0)", true, true, true],
+    figureNotes: ["rgb(17, 24, 39)", true, true, true],
     tones: [
-      [["rgb(221, 234, 254)", "rgb(141, 175, 223)", "rgb(37, 78, 131)", "rgb(48, 91, 154)",
-        "rgb(70, 117, 181)", "rgb(70, 117, 181)"], true],
-      [["rgb(33, 53, 80)", "rgb(73, 106, 150)", "rgb(194, 218, 255)", "rgb(144, 184, 241)",
-        "rgb(128, 169, 224)", "rgb(128, 169, 224)"], true],
+      [["rgb(232, 241, 255)", "rgb(59, 130, 246)", "rgb(17, 24, 39)", "rgb(37, 99, 235)",
+        "rgb(37, 99, 235)", "rgb(37, 99, 235)"], true],
+      [["rgb(27, 44, 71)", "rgb(59, 130, 246)", "rgb(243, 244, 246)", "rgb(96, 165, 250)",
+        "rgb(96, 165, 250)", "rgb(96, 165, 250)"], true],
     ],
     palette: ["rgb(255, 241, 230)", "rgb(237, 240, 243)"], enlarged: true, readable: true,
     wrapped: 2, afterWrap: "结束",
-    repeated: {cap:"butt", width:"1.6px", coords:["20","80"], arrow:["var(--svg-arrow)","none"],
+    repeated: {cap:"butt", width:"1.5px", borders:["1.45px","1.8px"], typeHierarchy:["18","600","400"],
+      coords:["20","80"], arrow:["var(--svg-arrow)","none"],
       inherited:["rgb(0, 0, 255)","3px"], label:["80","阶段 1"], retained:true},
     bindings: {label:"确认", code:["b",'"b"'], emphasis:2, note:"b", separated:true, boxStyle:["12px","12px","10px"]},
     cardGrid: {tones:["neutral","info","success","purple"], rowFullWidth:true, badgeCentered:true, flatBorderKept:true, purpleBg:true, purpleBorderless:true, fullLucideLoaded:true, aliasResolved:true, switchToggled:true, stepsValid:true, radioValid:true, webAppValid:true},

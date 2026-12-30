@@ -106,6 +106,7 @@ FILES = (
     "web/dil/telemetry.js",
     "web/dil/components.js",
     "web/dil/labels.js",
+    "web/dil/connectors.js",
     "web/html/parse.js",
     "web/html/validate.js",
     "web/html/styles.js",

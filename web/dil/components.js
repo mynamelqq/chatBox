@@ -16,7 +16,7 @@ import { createDilRuntime } from "./runtime.js";
 import { MAX_MOTION_BINDINGS, transitionBinding } from "./animation.js";
 import { createResourceScheduler } from "./resources.js";
 import { createActionRegistry } from "./actions.js";
-import { fitFigureLabels, fitNodeLabels } from "./labels.js?v=dil-8";
+import { fitFigureLabels, fitNodeLabels } from "./labels.js?v=dil-10";
 
 // ---- Shared CSSStyleSheet Cache (Zero-copy across all DIL blocks) ----
 let themeSheetPromise = null;
@@ -52,7 +52,7 @@ const ICON_ALIASES = {
 };
 
 function loadThemeSheet() {
-  return (themeSheetPromise ??= fetch(new URL("./theme.css?v=dil-34", import.meta.url))
+  return (themeSheetPromise ??= fetch(new URL("./theme.css?v=dil-37", import.meta.url))
     .then(res => {
       if (!res.ok) throw new Error("无法加载 DIL 样式表");
       return res.text();
@@ -223,11 +223,15 @@ let svgSequence = 0;
 // Presentation attributes survive cloning for measurement and zoom. Author attributes win.
 const svgDefaults = {
   fill: "currentColor",
-  "font-size": "16",
-  "stroke-width": "1.6",
+  "font-size": "15",
+  "stroke-width": "1.4",
   "stroke-linecap": "round",
   "stroke-linejoin": "round",
 };
+const SVG_SHAPE_TAGS = new Set(["rect", "circle", "ellipse", "polygon"]);
+const SVG_LINK_TAGS = new Set(["line", "path", "polyline"]);
+const SVG_ACCENT_STROKE_RE = /^var\(--svg-(?:blue|teal|green|amber|orange|purple|rose)-accent\)$/;
+const SVG_ACCENT_ARROW_RE = /^url\(#.*dil-arrow-(?:blue|teal|green|amber|orange|purple|rose|solid)\)$/;
 // Normalize presentation syntax before checking the existing SVG allowlist.
 const svgAliases = new Map([
   ["viewbox", "viewBox"], ["xlinkHref", "href"], ["xlink:href", "href"],
@@ -246,14 +250,10 @@ function observeFigure(viewport, svg, resize) {
     frame = requestAnimationFrame(() => {
       frame = 0;
       if (!viewport.isConnected || !viewport.clientWidth) return;
+      const changed = width !== viewport.clientWidth;
       width = viewport.clientWidth;
       if (svg.__complete) fitFigureLabels(svg, viewport.parentElement);
-      const fit = svg.hasAttribute("viewBox") ? displayWidth(svg, width) : width;
-      const size = fit < width - 1 ? fit + "px" : "100%";
-      if (svg.style.width !== size) {
-        svg.style.width = size;
-        resize?.();
-      }
+      if (changed) resize?.();
       if (svg.__complete) {
         const issues = fitNodeLabels(svg) ?? [];
         const summary = issues.join("；");
@@ -284,7 +284,8 @@ function observeFigure(viewport, svg, resize) {
     })) schedule();
   });
   mutations.observe(svg, { childList: true, characterData: true, subtree: true,
-    attributeFilter: ["viewBox", "transform", "font-size", "x", "y", "d", "width", "height", "fill", "opacity"] });
+    attributeFilter: ["viewBox", "transform", "font-size", "font-family", "font-weight", "letter-spacing",
+      "text-anchor", "dominant-baseline", "x", "y", "d", "width", "height", "fill", "opacity"] });
   svg.__fit = schedule;
   return () => {
     observer.disconnect();
@@ -313,22 +314,22 @@ function buildBuiltinSvgDefs(prefix) {
     const marker = document.createElementNS(SVG_NS, "marker");
     marker.setAttribute("id", prefix + spec.id);
     marker.setAttribute("viewBox", "0 0 10 10");
-    marker.setAttribute("markerWidth", "8");
-    marker.setAttribute("markerHeight", "8");
-    marker.setAttribute("refX", "8.2");
+    marker.setAttribute("markerWidth", spec.kind === "solid" ? "8" : "8");
+    marker.setAttribute("markerHeight", spec.kind === "solid" ? "8" : "8");
+    marker.setAttribute("refX", "8.4");
     marker.setAttribute("refY", "5");
     marker.setAttribute("orient", "auto-start-reverse");
     marker.setAttribute("markerUnits", "userSpaceOnUse");
     const path = document.createElementNS(SVG_NS, "path");
     if (spec.kind === "solid") {
-      path.setAttribute("d", "M1,1.5 L9,5 L1,8.5 Z");
+      path.setAttribute("d", "M1.2,2.0 L8.8,5 L1.2,8.0 L2.8,5 Z");
       path.setAttribute("fill", spec.stroke);
       path.setAttribute("stroke", "none");
     } else {
-      path.setAttribute("d", "M1.5,1.5 L8.5,5 L1.5,8.5");
+      path.setAttribute("d", "M2.2,2.0 L8.4,5 L2.2,8.0");
       path.setAttribute("fill", "none");
       path.setAttribute("stroke", spec.stroke);
-      path.setAttribute("stroke-width", "1.6");
+      path.setAttribute("stroke-width", "1.55");
       path.setAttribute("stroke-linecap", "round");
       path.setAttribute("stroke-linejoin", "round");
     }
@@ -427,7 +428,8 @@ function balanceClippedRectLabels(svg) {
     const top = base === "central" || base === "middle" ? ty - fs * 0.55 : base === "hanging" ? ty : ty - fs * 0.85;
     const bottom = base === "central" || base === "middle" ? ty + fs * 0.58 : base === "hanging" ? ty + fs * 1.05 : ty + fs * 0.25;
     const midY = (top + bottom) / 2;
-    const host = rects.find(r => tx >= r.x + 2 && tx <= r.x + r.w - 2 && midY >= r.y - 4 && midY <= r.y + r.h + 4);
+    const host = rects.find(r => tx >= r.x + 2 && tx <= r.x + r.w - 2 &&
+      ty >= r.y && ty <= r.y+r.h && midY >= r.y - 4 && midY <= r.y + r.h + 4);
     if (!host) continue;
     let group = byRect.get(host);
     if (!group) byRect.set(host, (group = []));
@@ -440,7 +442,7 @@ function balanceClippedRectLabels(svg) {
     const stackH = maxBottom - minTop;
     const padTop = minTop - r.y;
     const padBottom = (r.y + r.h) - maxBottom;
-    if (Math.min(padTop, padBottom) >= 5 || stackH > r.h - 6) continue;
+    if (Math.min(padTop, padBottom) >= 6 || stackH > r.h - 6) continue;
     const dy = (r.y + r.h / 2) - (minTop + maxBottom) / 2;
     if (Math.abs(dy) < 1.5 || Math.abs(dy) > r.h * 0.4) continue;
     const shift = Math.round(dy * 10) / 10;
@@ -532,7 +534,7 @@ function openSvgLightbox(wrapEl, svgEl) {
     const val = cs.getPropertyValue(token).trim();
     if (val) clone.style.setProperty(token, val);
   }
-  clone.style.background = cs.getPropertyValue("--svg-bg").trim() || "#fcfcfc";
+  clone.style.background = cs.getPropertyValue("--svg-bg").trim() || "#ffffff";
   clone.style.color = sourceStyle.color;
   openLightbox(clone, null, svgEl.querySelector("title")?.textContent || "矢量图预览");
 }
@@ -856,6 +858,7 @@ export function createDomAdapter({ runtime, resize }) {
   let svgPrefix = "";
   let inheritedFill = false;
   let inheritedStroke = false;
+  let inheritedStrokeWidth = false;
   function syncSvgElement(el, vnode, patchChildren) {
     const prevAttrs = el.__svgAttrs || new Set();
     const nextAttrs = new Set();
@@ -878,6 +881,7 @@ export function createDomAdapter({ runtime, resize }) {
         if (name === "viewBox" && vnode.tag === "svg" && el.parentNode?.namespaceURI !== SVG_NS) {
           el.__dilOrigViewBox = strVal;
           el.__dilExpandedViewBox = null;
+          el.__dilBalancedViewBox = null;
         }
         const from = el.getAttribute(name);
         const tween = transitions && vnode.transitions.length < MAX_MOTION_BINDINGS && !vnode.motion.some(b=>b.name===name)
@@ -893,6 +897,8 @@ export function createDomAdapter({ runtime, resize }) {
     el.__transitions = transitions;
     const hasFill = inheritedFill || nextAttrs.has("fill");
     const hasStroke = inheritedStroke || nextAttrs.has("stroke");
+    const explicitStrokeWidth = nextAttrs.has("stroke-width");
+    const hasStrokeWidth = inheritedStrokeWidth || explicitStrokeWidth;
     function preset(name, value) {
       if (nextAttrs.has(name)) return;
       if (el.getAttribute(name) !== value) el.setAttribute(name, value);
@@ -901,15 +907,26 @@ export function createDomAdapter({ runtime, resize }) {
     const rootSvg = vnode.tag === "svg" && el.parentNode?.namespaceURI !== SVG_NS;
     if (rootSvg) {
       for (const [name, value] of Object.entries(svgDefaults)) preset(name, value);
-    } else if (["line", "path", "polyline"].includes(vnode.tag) &&
-               (nextAttrs.has("marker-end") || nextAttrs.has("marker-start"))) {
-      if (!hasStroke) {
-        const ref = vnode.props["marker-end"] ?? vnode.props.markerEnd ??
-          vnode.props["marker-start"] ?? vnode.props.markerStart;
-        const marker = BUILTIN_SVG_MARKERS.find(m => ref === `url(#${m.id})`);
-        preset("stroke", marker?.stroke ?? "var(--svg-arrow)");
+    } else if (SVG_LINK_TAGS.has(vnode.tag)) {
+      const hasMarker = nextAttrs.has("marker-end") || nextAttrs.has("marker-start");
+      if (hasMarker) {
+        if (!hasStroke) {
+          const ref = vnode.props["marker-end"] ?? vnode.props.markerEnd ??
+            vnode.props["marker-start"] ?? vnode.props.markerStart;
+          const marker = BUILTIN_SVG_MARKERS.find(m => ref === `url(#${m.id})`);
+          preset("stroke", marker?.stroke ?? "var(--svg-arrow)");
+        }
+        if (!hasFill) preset("fill", "none");
       }
-      if (!hasFill) preset("fill", "none");
+      if (!hasStrokeWidth && (hasStroke || hasMarker)) {
+        const endRef = el.getAttribute("marker-end") || el.getAttribute("marker-start") || "";
+        const strokeVal = el.getAttribute("stroke") || "";
+        const isAccent = SVG_ACCENT_ARROW_RE.test(endRef) || SVG_ACCENT_STROKE_RE.test(strokeVal);
+        preset("stroke-width", isAccent ? "1.75" : "1.5");
+      }
+    } else if (SVG_SHAPE_TAGS.has(vnode.tag) && !hasStrokeWidth && hasStroke) {
+      const strokeVal = el.getAttribute("stroke") || "";
+      preset("stroke-width", SVG_ACCENT_STROKE_RE.test(strokeVal) ? "1.8" : "1.45");
     }
     for (const oldAttr of prevAttrs) {
       if (!nextAttrs.has(oldAttr)) el.removeAttribute(oldAttr);
@@ -924,15 +941,23 @@ export function createDomAdapter({ runtime, resize }) {
         }
         else el.removeAttribute("viewBox");
       }
+      // Bound magnification before the first paint, even while labels are still
+      // streaming. Use the authored box so label fitting cannot feed back into sizing.
+      const { width, height } = el.viewBox.baseVal;
+      const limit = Math.min(Math.max(160, width * 1.25), height > width ? 520 : Infinity);
+      const maxWidth = width > 0 ? limit + "px" : "";
+      if (el.style.maxWidth !== maxWidth) el.style.maxWidth = maxWidth;
     }
     // New children are detached during patching, so DOM ancestry is not available yet.
-    const parentFill = inheritedFill, parentStroke = inheritedStroke;
+    const parentFill = inheritedFill, parentStroke = inheritedStroke, parentStrokeWidth = inheritedStrokeWidth;
     inheritedFill = hasFill;
     inheritedStroke = hasStroke;
+    inheritedStrokeWidth = hasStrokeWidth;
     try { patchChildren(el, vnode.children || []); }
     finally {
       inheritedFill = parentFill;
       inheritedStroke = parentStroke;
+      inheritedStrokeWidth = parentStrokeWidth;
     }
   }
 
@@ -1390,6 +1415,7 @@ export function createDomAdapter({ runtime, resize }) {
         wrap.__prefix = `dil-${++svgSequence}-`;
         wrap.className = "dil-svg-wrap";
         const svg = document.createElementNS(SVG_NS, "svg");
+        svg.style.width = "100%";
         const zoom = document.createElement("button");
         zoom.type = "button";
         zoom.className = "dil-svg-zoom";

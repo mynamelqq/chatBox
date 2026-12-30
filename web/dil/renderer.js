@@ -9,6 +9,7 @@
 
 import { effect } from "../vendor/vue-reactivity.js";
 import { DEFAULT_DIL_TAGS, DEFAULT_SVG_TAGS, SVG_SHORTHANDS } from "./catalog.js";
+import { fitDiagram } from "./connectors.js";
 import { compileBodyStatement, compileExpression, createEventInvoker, DilDiagnosticError, evaluateAst } from "./expr.js";
 import { parseDil } from "./parser.js";
 import { MAX_MOTION_BINDINGS, observeMotion } from "./animation.js";
@@ -24,25 +25,83 @@ export const BUILTIN_SVG_MARKERS = [
   { id: "dil-arrow-green", stroke: "var(--svg-arrow-green)", kind: "open" },
   { id: "dil-arrow-amber", stroke: "var(--svg-arrow-amber)", kind: "open" },
   { id: "dil-arrow-solid", stroke: "var(--svg-arrow)", kind: "solid" },
+  ...["neutral","teal","orange","purple","rose"].map(tone => ({
+    id: "dil-arrow-"+tone, stroke: "var(--svg-"+tone+"-accent)", kind: "open",
+  })),
 ];
+const builtinRefs = new Set(BUILTIN_SVG_MARKERS.map(m=>"url(#"+m.id+")"));
 
 const shapeTones = new Set(["neutral","blue","green","teal","amber","orange","purple","rose"]);
 const enabled = value => value === true || value === "true" || value === "";
+const SVG_STYLE_PROPS = new Set([
+  "fill", "stroke", "opacity", "fill-opacity", "stroke-opacity", "stroke-width",
+  "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "font-size", "font-weight",
+  "font-style", "text-anchor", "dominant-baseline", "letter-spacing",
+]);
+
+function applySafeSvgStyleString(props, styleText) {
+  if (typeof styleText !== "string" || styleText.length > 512) return;
+  for (const decl of styleText.split(";")) {
+    const colon = decl.indexOf(":");
+    if (colon <= 0) continue;
+    const key = decl.slice(0, colon).trim().toLowerCase();
+    let val = decl.slice(colon + 1).trim();
+    if (!SVG_STYLE_PROPS.has(key) || !val || val.length > 96) continue;
+    if ((key === "font-size" || key === "stroke-width") && /^\d+(?:\.\d+)?px$/i.test(val)) {
+      val = val.slice(0, -2);
+    }
+    props[key] ??= val;
+  }
+}
+
+function tryCompileQuotedSvgExpr(raw, frames) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (trimmed.length < 3 || trimmed.length > 512 || !trimmed.startsWith("{") || !trimmed.endsWith("}")) return null;
+  const inner = trimmed.slice(1, -1).trim();
+  if (!inner) return null;
+  try {
+    const compiled = compileExpression(inner);
+    if (!compiled.deps.length) return null;
+    const hasBinding = compiled.deps.some(name =>
+      frames.some(frame => (typeof frame.has === "function" ? frame.has(name) : Object.hasOwn(frame, name))));
+    return hasBinding ? compiled : null;
+  } catch {
+    return null;
+  }
+}
 
 // Expand before connector normalization. The adapter still validates and
 // namespaces every attribute, and supplies inherited/default arrow paint.
 function expandSvgShorthands(tag, props) {
-  const {tone, arrow, center, muted} = props;
-  // Never pass the style object to the SVG DOM. Only normalize numeric opacity.
-  if (Number.isFinite(props.style?.opacity)) props.opacity ??= Math.max(0, Math.min(1, props.style.opacity));
+  const {tone, soft, focus, arrow, center, muted, heading} = props;
+  // Never pass the style object or raw CSS string to the SVG DOM.
+  if (typeof props.style === "string") applySafeSvgStyleString(props, props.style);
+  else if (Number.isFinite(props.style?.opacity)) props.opacity ??= Math.max(0, Math.min(1, props.style.opacity));
   delete props.style;
-  if (tag !== "g" && SVG_SHORTHANDS.tone.includes(tag) && shapeTones.has(tone)) {
-    props.fill ??= `var(--svg-${tone}-fill)`;
-    props.stroke ??= `var(--svg-${tone}-stroke)`;
+  const isSoft = enabled(soft);
+  const isFocus = enabled(focus);
+  if (tag !== "g" && SVG_SHORTHANDS.tone.includes(tag)) {
+    if (isFocus) {
+      const t = shapeTones.has(tone) ? tone : "blue";
+      props.fill ??= `var(--svg-${t}-fill)`;
+      props.stroke ??= `var(--svg-${t}-accent)`;
+      if (props.strokeWidth == null) props["stroke-width"] ??= "1.8";
+    } else if (isSoft) {
+      const t = shapeTones.has(tone) ? tone : "neutral";
+      props.fill ??= `var(--svg-${t}-soft)`;
+      props.stroke ??= `var(--svg-${t}-stroke)`;
+      if (props.strokeOpacity == null) props["stroke-opacity"] ??= t === "neutral" ? "0.55" : "0.45";
+      if (props.strokeWidth == null) props["stroke-width"] ??= "1.1";
+    } else if (shapeTones.has(tone)) {
+      props.fill ??= `var(--svg-${tone}-fill)`;
+      props.stroke ??= `var(--svg-${tone}-stroke)`;
+    }
   }
   if (arrow != null && SVG_SHORTHANDS.arrow.includes(tag) && props.markerEnd == null && props["marker-end"] == null) {
     const marker = enabled(arrow) ? BUILTIN_SVG_MARKERS[0]
-      : typeof arrow === "string" && BUILTIN_SVG_MARKERS.find(m => m.id === `dil-arrow-${arrow}`);
+      : typeof arrow === "string" && BUILTIN_SVG_MARKERS.find(m =>
+        m.id === `dil-arrow-${arrow}` || arrow === "#"+m.id);
     if (marker) props["marker-end"] = `url(#${marker.id})`;
   }
   if (SVG_SHORTHANDS.size.includes(tag) && props.size != null) {
@@ -52,15 +111,22 @@ function expandSvgShorthands(tag, props) {
     }
     delete props.size;
   }
+  if (enabled(heading) && SVG_SHORTHANDS.heading.includes(tag)) {
+    if (props.fontSize == null) props["font-size"] ??= "18";
+    if (props.fontWeight == null) props["font-weight"] ??= "600";
+  }
   if (enabled(center) && SVG_SHORTHANDS.center.includes(tag)) {
     if (props.textAnchor == null) props["text-anchor"] ??= "middle";
     if (props.dominantBaseline == null) props["dominant-baseline"] ??= "central";
   }
   if (enabled(muted) && SVG_SHORTHANDS.muted.includes(tag)) props.fill ??= "var(--muted)";
   delete props.tone;
+  delete props.soft;
+  delete props.focus;
   delete props.arrow;
   delete props.center;
   delete props.muted;
+  delete props.heading;
 }
 
 // A diagram can bind its annotations without binding its geometry. Report
@@ -92,7 +158,7 @@ function separateLinks(node) {
   const p = node.props;
   if (node.tag !== "path" || node.children.length || p.id != null ||
       p["marker-start"] || p.markerStart || p["marker-mid"] || p.markerMid ||
-      !/^url\(#dil-arrow(?:-muted|-blue|-green|-amber|-solid)?\)$/.test(p["marker-end"] ?? p.markerEnd) ||
+      !builtinRefs.has(p["marker-end"] ?? p.markerEnd) ||
       typeof p.d !== "string" || p.d.length > 4096) return node;
   const parts = p.d.trim().split(/(?=M)/);
   if (parts.length < 2 || parts.length > 64) return node;
@@ -406,7 +472,16 @@ export function evaluateAstToVNodes(astChildren, runtime, {
             if (attr.name === "onClick" || attr.name === "onChange") {
               throw new DilDiagnosticError("compile", "INVALID_HANDLER", "事件处理函数需要使用表达式：" + attr.name);
             }
-            props[attr.name] = attr.value;
+            const quotedExpr = node.isSvg && attr.kind === "string"
+              ? tryCompileQuotedSvgExpr(attr.value, frames) : null;
+            if (quotedExpr) {
+              const read = () => evaluateAst(quotedExpr.ast, frames, { limits, allowSideEffects: false });
+              const sample = movable.has(attr.name) ? runtime.captureMotion(read) : null;
+              if (sample?.clocks.size) motion.push(bind(read, sample.clocks, attr.name));
+              props[attr.name] = sample ? sample.value : read();
+            } else {
+              props[attr.name] = attr.value;
+            }
           } else if (attr.kind === "expr") {
             const compiled = compileExpression(attr.value);
             const read = () => evaluateAst(compiled.ast, frames, { limits, allowSideEffects: false });
@@ -427,10 +502,23 @@ export function evaluateAstToVNodes(astChildren, runtime, {
           }
         }
 
-        const childTone = node.isSvg && node.tag === "g"
-          ? (props.tone ?? (props.fill == null && props.stroke == null ? groupTone : undefined)) : undefined;
+        const childGroup = node.isSvg && node.tag === "g"
+          ? (() => {
+              const own = props.tone != null || props.soft != null || props.focus != null;
+              if (own) return {
+                tone: props.tone ?? groupTone?.tone,
+                soft: props.soft ?? (props.focus != null ? undefined : groupTone?.soft),
+                focus: props.focus ?? (props.soft != null ? undefined : groupTone?.focus),
+              };
+              return props.fill == null && props.stroke == null ? groupTone : undefined;
+            })()
+          : undefined;
         if (node.isSvg) {
-          if (groupTone && props.fill == null && props.stroke == null) props.tone ??= groupTone;
+          if (groupTone && props.fill == null && props.stroke == null) {
+            if (groupTone.tone != null) props.tone ??= groupTone.tone;
+            if (props.focus == null && groupTone.soft != null) props.soft ??= groupTone.soft;
+            if (props.soft == null && groupTone.focus != null) props.focus ??= groupTone.focus;
+          }
           expandSvgShorthands(node.tag, props);
         }
         const ord = (tagOrdinals.get(node.tag) || 0) + 1;
@@ -447,7 +535,7 @@ export function evaluateAstToVNodes(astChildren, runtime, {
         }
 
         const childPrefix = node.isSvg ? `${nodeId}/svg:${node.tag}` : nodeId;
-        const children = evalNodes(node.children, childScopeId, extras, childPrefix, depth + 1, childTone);
+        const children = evalNodes(node.children, childScopeId, extras, childPrefix, depth + 1, childGroup);
 
         if (["tabs", "accordion-item", "slider", "checkbox", "switch", "input", "select", "segmented-control", "radio-group"].includes(node.tag)) {
           activeWidgetKeys.add(nodeId);
@@ -561,7 +649,9 @@ export function evaluateAstToVNodes(astChildren, runtime, {
   }
   // Custom markers can shadow a built-in id. Keep their original SVG semantics.
   for (const drawing of drawings) {
-    if (!hasMarkers(drawing.children)) normalize(drawing);
+    const custom = hasMarkers(drawing.children);
+    if (!custom) normalize(drawing);
+    if (drawing.fixed) fitDiagram(drawing, custom, builtinRefs);
     if (drawing.fixed) producedNodes += routeBranches(drawing, limits.maxNodes - producedNodes);
   }
   return { vnodes, producedNodes, activeWidgetKeys, bindings };

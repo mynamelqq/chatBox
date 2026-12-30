@@ -596,6 +596,16 @@ function registerVisual(visuals, block, ordinal, node) {
   if (block.visualId && !visuals.has(block.visualId)) visuals.set(block.visualId,node);
 }
 
+// A partial marker can turn into a paragraph or a Setext heading for one frame.
+// Keep the preceding layout until the line has content or the stream finishes.
+function previewProse(source) {
+  const start = source.lastIndexOf("\n") + 1;
+  if (start && /^[ \t]*(?:[-+*]|\d{1,9}[.)]?)[ \t]*\r?$/.test(source.slice(start))) {
+    return source.slice(0, start);
+  }
+  return source;
+}
+
 function renderMarkdown(content, markdown, streaming, allowApp = true, animateProse = streaming) {
   const { blocks, reused, cache } = splitMessageBlocks(markdown, streaming, content.parsedPrefix);
   content.parsedPrefix = cache;
@@ -661,9 +671,14 @@ function renderMarkdown(content, markdown, streaming, allowApp = true, animatePr
       dilRuntime: block.kind === "dil" ? content.dilRuntime : undefined,
       diagramViews:block.kind==="svg" ? diagramViews : undefined,
       visuals:block.kind === "html" ? new Map(visuals) : undefined });
-    else if (node.blockSource !== block.source) {
-      if (block.kind === "prose") renderProse(node, block.source, onDiagramResize, animateProse);
-      else node.textContent = "组件暂时不可用";
+    else if (block.kind === "prose") {
+      const source = streaming && block.end === markdown.length ? previewProse(block.source) : block.source;
+      if (node.blockSource !== source) {
+        renderProse(node, source, onDiagramResize, animateProse);
+        node.blockSource = source;
+      }
+    } else if (node.blockSource !== block.source) {
+      node.textContent = "组件暂时不可用";
       node.blockSource = block.source;
     }
     if (block.kind==="svg") rememberDiagram(node);

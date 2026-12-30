@@ -30,7 +30,7 @@ async function openSample(page, content = sample, messages = []) {
   env.save();
   await env.reopen();
   await page.locator(".dil-mount").first().waitFor();
-  if (content.includes("<callout")) await page.locator(".dil-callout").first().waitFor();
+  if (content.includes("<icon ")) await page.locator(".dil-icon").first().waitFor();
   return page.locator(".message-assistant .message-content").first();
 }
 
@@ -60,7 +60,7 @@ async function testVisualLayout(page) {
 <card padding="lg" gap="sm">
   <card border={true}><text size="xl">显式边框</text></card>
   <metric variant="soft" color="success" label="状态" value="在线"/>
-  <callout title="说明" icon="info">保留图标</callout>
+  <row><icon name="info"/><text>保留图标</text></row>
   <box padding={6} gap={7}><text>兼容</text></box>
 </card>
 
@@ -74,14 +74,20 @@ ${rows}`, messages);
     assert.deepEqual(stats.align.slice(0, 4), ["start", "right", "right", "center"]);
     assert.deepEqual(stats.align.slice(4), ["right", "left", "center", "start", "start"]);
     assert.equal(await message.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
+    assert.ok(await message.locator(".dil-svg-viewport").first().evaluate(view => {
+      const svg = view.querySelector("svg");
+      const zoom = view.parentElement.querySelector(".dil-svg-zoom");
+      return view.scrollWidth <= view.clientWidth && !svg.dataset.layoutWarning &&
+        (view.clientWidth > 480 || zoom.getBoundingClientRect().top >= svg.getBoundingClientRect().bottom);
+    }), `SVG layout at ${width}px`);
   }
   const style = (locator, prop) => locator.evaluate((el, key) => getComputedStyle(el)[key], prop);
   const first = message.locator(".dil-card").first();
   const second = message.locator(".dil-card").nth(1);
   assert.equal(await style(first.locator(".dil-svg-wrap"), "borderTopWidth"), "0px");
   assert.equal(await style(first.locator(".dil-metric").first(), "borderTopWidth"), "0px");
-  assert.equal(await style(second, "paddingTop"), "16px");
-  assert.equal(await style(second, "gap"), "8px");
+  assert.equal(await style(second, "paddingTop"), "10px");
+  assert.equal(await style(second, "gap"), "6px");
   assert.equal(await style(second.locator(".dil-card"), "borderTopWidth"), "1px");
   assert.equal(await style(second.locator(".dil-text").first(), "fontSize"), "18px");
   assert.notEqual(await style(second.locator(".dil-metric"), "backgroundColor"), "rgba(0, 0, 0, 0)");
