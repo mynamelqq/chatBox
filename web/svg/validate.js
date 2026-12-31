@@ -32,7 +32,7 @@ export const MAX_SOURCE = 160_000;
 
 const elements = new Map(Object.entries({
   svg: "viewBox width height xmlns preserveAspectRatio",
-  title: "", desc: "", g: "", defs: "", use: "x y",
+  title: "", desc: "", g: "", defs: "", use: "x y", clipPath: "",
   rect: "x y width height rx ry", circle: "cx cy r", ellipse: "cx cy rx ry",
   path: "d", line: "x1 y1 x2 y2", polygon: "points", polyline: "points",
   text: "x y dx dy", tspan: "x y dx dy",
@@ -42,7 +42,7 @@ const elements = new Map(Object.entries({
 }).map(([tag, attrs]) => [tag, new Set(attrs.split(" "))]));
 const common = new Set(("id fill stroke color fill-opacity stroke-opacity opacity stroke-width visibility display " +
   "stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset fill-rule transform " +
-  "font-family font-size font-weight font-style text-anchor dominant-baseline letter-spacing").split(" "));
+  "font-family font-size font-weight font-style text-anchor dominant-baseline letter-spacing clip-path").split(" "));
 const enums = {
   visibility: ["visible", "hidden", "collapse"],
   display: ["none", "inline", "block"],
@@ -236,7 +236,7 @@ export function isSafeSvgAttr(tag, name, rawValue) {
   if (name === "href" || name === "xlink:href") {
     return /^#[a-zA-Z_][\w.-]{0,63}$/.test(value);
   }
-  if (name === "marker-start" || name === "marker-mid" || name === "marker-end") {
+  if (name === "clip-path" || name === "marker-start" || name === "marker-mid" || name === "marker-end") {
     return /^url\(#([a-zA-Z_][\w.-]{0,63})\)$/.test(value);
   }
   if (name === "fill" || name === "stroke" || name === "color" || name === "stop-color") {
@@ -349,8 +349,8 @@ export function validateSvg(source, { inline = false } = {}) {
       check(allowed.has(name) || common.has(name) || marker, tag + " 不支持属性 " + name.slice(0, 40));
       const ref = /^url\(#([a-zA-Z_][\w.-]{0,63})\)$/.exec(value);
       if (ref) {
-        check(marker || name === "fill" || name === "stroke");
-        references.push([ref[1], marker]);
+        check(marker || name === "fill" || name === "stroke" || name === "clip-path");
+        references.push([ref[1], marker ? "marker" : name === "clip-path" ? "clipPath" : "gradient"]);
       } else {
         if (invisible && allowed.has(name) && !length(value)) {
           skip = true;
@@ -412,8 +412,8 @@ export function validateSvg(source, { inline = false } = {}) {
   }
   const svg = doc.documentElement;
   visit(root, svg, 0, false);
-  for (const [id, marker] of references) {
-    check(marker ? ids.get(id) === "marker" : ["linearGradient", "radialGradient"].includes(ids.get(id)),
+  for (const [id, type] of references) {
+    check(type === "gradient" ? ["linearGradient", "radialGradient"].includes(ids.get(id)) : ids.get(id) === type,
       "图解内部引用缺失或类型错误：" + id);
   }
   if (!svg.hasAttribute("viewBox")) {

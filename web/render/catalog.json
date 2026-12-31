@@ -93,7 +93,7 @@
       "--radius-card": "16px",
       "--spacing": "12px"
     },
-    "tags": "html head title body script form main section article header footer nav aside hgroup button input textarea select option label output canvas details summary fieldset legend b i sub sup app controls param action diagram",
+    "tags": "html head title body script form main section article header footer nav aside hgroup button input textarea select option label output canvas details summary fieldset legend b i sub sup app controls param action diagram a dialog",
     "attributes": "id type value max min step placeholder for checked selected disabled readonly multiple rows cols width height open name data-lucide",
     "kit": ["state", "onChange", "onAction", "reset", "status", "metric", "canvas", "loop", "steps", "svg"],
     "inputModes": "numeric decimal text",
@@ -104,7 +104,7 @@
       "echarts": ["6.0.0", "echarts.min.js"],
       "three": ["0.160.1", "three.min.js"]
     },
-    "limits": { "bytes": 262144, "nodes": 2000, "depth": 32 },
+    "limits": { "bytes": 262144, "nodes": 12000, "depth": 32 },
     "example": "<!doctype html><html><head><title>计数</title></head><body><button id=\"count\">0</button><script>const b=document.querySelector('#count');b.onclick=()=>b.textContent=Number(b.textContent)+1;</script></body></html>"
   }
 }

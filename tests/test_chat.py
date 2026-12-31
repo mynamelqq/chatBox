@@ -470,6 +470,29 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("event: error", await self.send(retry=original["id"], repair=repair))
         self.assertEqual(await s.session_messages(self.sid), messages)
 
+    async def test_dil_repair_receives_cross_block_scope_context(self):
+        s = self.app
+        prefix = "📊 第一幅图\n{@body const t = DIL.useTime()}\n<text>{t}</text>\n\n第二幅图\n"
+        bad = "{@body const t = DIL.useTime()}\n<text>{t + 1}</text>"
+        suffix = "\n\n第三幅图\n<text>{t + 2}</text>"
+        self.answer = prefix + bad + suffix
+        await self.send("做三幅图")
+        original = (await s.session_messages(self.sid))[-1]
+        reason = "同一作用域中重复声明了变量 t"
+        repair = {"kind": "dil", "start": len(prefix), "end": len(prefix + bad), "reason": reason}
+        self.answer = "<text>{t + 1}</text>"
+        self.assertIn("event: done", await self.send(retry=original["id"], repair=repair))
+        history = json.loads(self.requests[-1].content)["messages"]
+        task = json.loads(history[-1]["content"])
+        self.assertEqual(task["源码"], bad)
+        self.assertEqual(task["诊断"], reason)
+        self.assertEqual(task["片段前原文"], prefix)
+        self.assertEqual(task["片段后原文"], suffix)
+        messages = await s.session_messages(self.sid)
+        self.assertEqual(messages[-2]["id"], original["id"])
+        self.assertEqual(messages[-2]["content"], original["content"])
+        self.assertEqual(messages[-1]["content"], prefix + self.answer + suffix)
+
     async def test_stop_cancels_upstream_and_saves_partial_answer(self):
         s = self.app
         rid = uuid.uuid4()

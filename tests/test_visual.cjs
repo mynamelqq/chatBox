@@ -26,6 +26,25 @@ module.exports = async function testVisual(page) {
     const {createLayout} = await import("/static/html/render.js");
     const {layout} = await import("/static/html/validate.js");
     const {validateApp} = await import("/static/app-frame/validate.js");
+    const report = '<body><a href="#end">End</a>' +
+      '<section><p>Content</p></section>'.repeat(1500) +
+      '<dialog id="end">Details</dialog><script>void 0</script></body>';
+    const largeReport = await validateApp(report);
+    assertReport(largeReport.markup.includes('href="#end"') &&
+      largeReport.markup.includes('<dialog id="end">'), "long report and local navigation");
+    for (const href of ["https://example.com", "javascript:alert(1)", "//example.com"]) {
+      assertReport(await validateApp('<body><a href="' + href +
+        '">Link</a><script>void 0</script></body>').then(() => false, () => true), "external navigation");
+    }
+    const clip = '<svg viewBox="0 0 10 10"><defs><clipPath id="crop"><rect width="5" height="5"/></clipPath></defs>' +
+      '<g clip-path="url(#crop)"><circle cx="5" cy="5" r="5"/></g></svg>';
+    assertReport((await validateApp('<body>' + clip + '<script>void 0</script></body>')).markup.includes("clipPath"),
+      "local SVG clipping");
+    assertReport(await validateApp('<body>' + clip.replace('url(#crop)', 'url(https://example.com/crop)') +
+      '<script>void 0</script></body>').then(() => false, () => true), "external SVG clipping");
+    function assertReport(condition, label) {
+      if (!condition) throw Error(label);
+    }
     const {readData} = await import("/static/render/normalize.js");
     const {parseChart} = await import("/static/render/chart.js");
     const {parseScene} = await import("/static/render/three.js");

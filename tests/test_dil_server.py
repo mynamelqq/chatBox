@@ -13,6 +13,13 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         image_search._cache.clear()
 
+    def test_dil_contract_explains_shared_scope_in_every_mode(self):
+        prompts = (*server.CHAT_CONTRACTS.values(), server.REPAIR_PROMPTS["dil"])
+        for prompt in prompts:
+            self.assertIn("同一回复的 DIL 共享根作用域", prompt)
+            self.assertIn("变量和 setter 各声明一次", prompt)
+            self.assertIn('<scope id="唯一名称">', prompt)
+
     async def test_capabilities_endpoint_reflects_live_env(self):
         client = httpx.AsyncClient
         async with client(transport=httpx.ASGITransport(app=server.app), base_url="http://test") as api:

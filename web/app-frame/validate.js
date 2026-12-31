@@ -301,7 +301,11 @@ export async function validateApp(source, preview = false) {
     }
     let start = "<" + name;
     for (let [key, value] of Object.entries(attrs)) {
-      if (key === "inputmode") {
+      if (key === "href" && name === "a") {
+        if (!/^#[^\s\u0000-\u001f\u007f]*$/.test(value)) {
+          throw new AppFormatError("应用链接仅支持页面内锚点");
+        }
+      } else if (key === "inputmode") {
         if (!has("input textarea", name) || !has(app.inputModes, value.toLowerCase())) {
           continue;
         }

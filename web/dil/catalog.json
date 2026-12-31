@@ -133,7 +133,7 @@
     "svg", "title", "desc", "g", "defs", "use",
     "rect", "circle", "ellipse", "path", "line", "polygon", "polyline",
     "text", "tspan",
-    "marker", "linearGradient", "radialGradient", "stop"
+    "marker", "linearGradient", "radialGradient", "stop", "clipPath"
   ],
   "enums": {
     "radius": ["none", "sm", "md", "lg", "xl", "2xl", "full"],

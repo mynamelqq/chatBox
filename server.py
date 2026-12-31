@@ -197,11 +197,12 @@ DIL_SVG_GUIDE = (
 )
 INTERACTION_GUIDE = (
     "状态先声明 {@body const [v,setV] = DIL.useState(init)}，派生值 {@body const result = expr}。"
+    '同一回复的 DIL 共享根作用域，变量和 setter 各声明一次。独立组件用 <scope id="唯一名称">…</scope>。'
     "控件用 value={v} onChange={setV}（复选框/开关用 checked={v}），按钮用 onClick={() => setV(next)} 或 action=\"copyText|resetScope\"。"
-    "图形和说明共享状态，动态文字写在 <text>{expr}</text> 内，外层 Markdown 是静态的。\n"
+    "图文共享状态，动态文字用 <text>{expr}</text>，Markdown 是静态的。\n"
     "互斥分支 {#if cond}…{:else if other}…{:else}…{/if}，重复 {#each list as item, i}…{/each}，重排在 i 后加 (item.id)。"
     "限 JS 表达式，禁全局对象、网络、赋值和循环语句。"
-    "数组排序和倒序用 toSorted(compare) 和 toReversed()，数字转十进制文本用 String(n)。"
+    "排序 toSorted(compare)，倒序 toReversed()，数字转文本 String(n)。"
 )
 DIL_COMPACT_PROPS = (
     ("layout", (
@@ -241,6 +242,8 @@ def dil_instructions(dil_catalog: dict, mode: str = "compact", *, repair: bool =
     lines = []
     if repair:
         lines.append("Return ONLY the fixed DIL 2.0 fragment directly (no wrapper fence, no commentary):")
+        lines.append("只替换「源码」字段中的片段。片段前后的原文为只读上下文，用来核对共享声明和引用。"
+                     "修复重名时，共享值直接引用已有绑定，独立值使用独立作用域或唯一名称；保留其他片段依赖的绑定。")
     else:
         if comps.get("layout") and comps.get("display"):
             if caps["interactive"]:
@@ -298,9 +301,9 @@ def dil_instructions(dil_catalog: dict, mode: str = "compact", *, repair: bool =
         if caps["interactive"] and caps.get("animation"):
             lines.append(
                 '动画：用 {@body const t = DIL.useTime()} 取秒，或 {@body const a = DIL.useTimeline({duration:4000,loop:true,autoplay:true})}，'
-                'a.time 毫秒、a.progress 0..1、a.segment(起始毫秒,结束毫秒) 返回区间进度，按钮事件可调用 a.play()/pause()/reset()/seek(进度)。'
-                '时间可驱动 SVG 图元属性、transform、渐变与文字，也可驱动普通文字表达式、progress/metric 的 value 及 text/box 的 style={{opacity:p,transform:"translateY("+y+"px)"}}。保持结构稳定，勿用时间改变 if/each 列表；单块最多 192 个动态绑定。'
-                '交互引起的位置、尺寸、transform 或同构路径变化可在图元设 transition="fast|smooth|slow"。'
+                'a.time 毫秒，a.progress 0..1，a.segment(起止毫秒) 取区间进度；按钮可调 a.play()/pause()/reset()/seek(进度)。'
+                '时间可绑定 SVG 属性和文字、普通文字、progress/metric value、text/box style={{opacity:p,transform:"translateY("+y+"px)"}}。勿驱动 if/each 结构，单块最多 192 个动态绑定。'
+                '图元位置/尺寸/transform/同构路径可设 transition="fast|smooth|slow"。'
                 'DIL.range(n) 最多 256 项；DIL.lerp(x,y,p)、mixColor("#RRGGBB","#RRGGBB",p)、clamp(x,min,max)、'
                 'loop(t,周期)、pingpong(t,单程时长)、ease(p,"in|out|smooth|linear")、keyframes([数值],p)，以上函数均带 DIL. 前缀。'
                 'DIL.pathPoint(固定路径d,p) 返回坐标点{x,y}。'
@@ -1920,9 +1923,12 @@ async def chat(request: ChatRequest) -> StreamingResponse:
             raise HTTPException(status_code=503, detail="组件规范不可用，暂时无法修复。")
         instructions = REPAIR_PROMPTS[repair.kind]
         question, _ = parse_stored_content(history_rows[-1]["content"], history_rows[-1].get("has_images"))
-        task = json.dumps({"原问题": question, "组件类型": "DIL 2.0" if repair.kind == "dil" else repair.kind + "-render",
-                           "诊断": repair.reason, "源码": span[2]}, ensure_ascii=False)
-        history_rows = [{"role": "user", "content": task, "has_images": False}]
+        task = {"原问题": question, "组件类型": "DIL 2.0" if repair.kind == "dil" else repair.kind + "-render",
+                "诊断": repair.reason, "源码": span[2]}
+        if repair.kind == "dil":
+            start, end, _ = span
+            task.update({"片段前原文": original[:start], "片段后原文": original[end:]})
+        history_rows = [{"role": "user", "content": json.dumps(task, ensure_ascii=False), "has_images": False}]
     history = provider_history(history_rows, provider_format)
     if provider_format == "anthropic":
         payload = anthropic_payload(model, history, thinking_level)

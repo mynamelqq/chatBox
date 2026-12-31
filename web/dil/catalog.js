@@ -61,7 +61,7 @@ export function getAllowedSvgTags(catalog) {
   return new Set(catalog?.svgTags || [
     "svg", "title", "desc", "g", "defs", "use",
     "rect", "circle", "ellipse", "path", "line", "polygon", "polyline",
-    "text", "tspan", "marker", "linearGradient", "radialGradient", "stop",
+    "text", "tspan", "marker", "linearGradient", "radialGradient", "stop", "clipPath",
   ]);
 }
 
@@ -96,7 +96,7 @@ export const SVG_SHORTHANDS = {
 export const DEFAULT_SVG_TAGS = new Set([
   "svg", "title", "desc", "g", "defs", "use",
   "rect", "circle", "ellipse", "path", "line", "polygon", "polyline",
-  "text", "tspan", "marker", "linearGradient", "radialGradient", "stop",
+  "text", "tspan", "marker", "linearGradient", "radialGradient", "stop", "clipPath",
 ]);
 
 export const DEFAULT_SECURITY_LIMITS = Object.freeze({

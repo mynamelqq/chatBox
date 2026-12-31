@@ -1,0 +1,3025 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-AXDGuaEiVPGrG45ZrW2LBsiJ53l0jKWTweOMkMh/m1E=' 'sha256-S+E0uhPnq4HB+nrBg4xuuGJiO/iHgr+OI/EoC/iapN0='"><meta name="referrer" content="no-referrer"><script>(function bootstrap(nonce, icons, preview) {
+  const {port1, port2} = new MessageChannel();
+  const send = port1.postMessage.bind(port1);
+  parent.postMessage({ type: "ready", nonce }, "*", [port2]);
+  let observer, mutations, timer, firstPaint, stopped = false;
+  // Only the trusted preview shell receives prevalidated, script-free markup.
+  function reconcile(parent, incoming) {
+    const children = [...incoming.childNodes];
+    children.forEach((child, index) => {
+      const old = parent.childNodes[index];
+      if (!old) parent.append(child);
+      else if (old.isEqualNode(child)) return;
+      else if (old.nodeType === 1 && old.cloneNode().isEqualNode(child.cloneNode())) {
+        reconcile(old, child);
+      } else old.replaceWith(child);
+    });
+    while (parent.childNodes.length > children.length) parent.lastChild.remove();
+  }
+  let pending;
+  function paint() {
+    if (!pending || document.readyState === "loading") return;
+    const template = document.createElement("template");
+    template.innerHTML = pending.markup;
+    const styles = document.head.querySelector("style[data-preview-styles]");
+    if (styles && styles.textContent !== pending.css) styles.textContent = pending.css;
+    pending = null;
+    reconcile(document.body, template.content);
+    window.lucide?.createIcons();
+  }
+  port1.onmessage = ({data}) => {
+    if (data?.type === "scene") {
+      const deliver = () => window.dispatchEvent(new CustomEvent("scene", {detail:data.scene}));
+      if (document.readyState === "loading") addEventListener("DOMContentLoaded", deliver, {once:true});
+      else deliver();
+    }
+    if (preview && data?.type === "preview" && typeof data.markup === "string" && typeof data.css === "string") {
+      pending = data;
+      paint();
+    }
+    if (data?.type === "theme" && ["dark", "light"].includes(data.value)) {
+      document.documentElement.style.colorScheme = data.value;
+    }
+    if (data?.type === "stop") {
+      stopped = true;
+      observer?.disconnect();
+      mutations?.disconnect();
+      removeEventListener("resize", schedule);
+      cancelAnimationFrame(firstPaint);
+      clearTimeout(timer);
+      port1.close();
+    }
+  };
+  // sandbox without allow-forms suppresses even the local submit event.
+  // Dispatch only the DOM event. No native submission or network permission.
+  if (!preview) {
+    // The app owns the drawing. Navigation only supplies the current 1-based step.
+    window.uiSteps = (count, draw, host = document.querySelector(".ui-steps")) => {
+      if (!Number.isSafeInteger(count) || count < 1 || typeof draw !== "function")
+        throw new TypeError("uiSteps 需要正整数步数和绘制函数");
+      if (!host) {
+        host = document.createElement("div");
+        (document.querySelector("main") || document.body).append(host);
+      }
+      host.classList.add("ui-steps");
+      let step = 1;
+      const progress = document.createElement("output");
+      progress.setAttribute("aria-live", "polite");
+      function button(label, move) {
+        const control = document.createElement("button");
+        control.type = "button";
+        control.textContent = label;
+        control.onclick = move;
+        return control;
+      }
+      const previous = button("上一步", () => show(step - 1));
+      const next = button("下一步", () => show(step === count ? 1 : step + 1));
+      function show(value) {
+        step = Math.max(1, Math.min(count, value));
+        previous.disabled = step === 1;
+        progress.textContent = "第 " + step + " / " + count + " 步";
+        progress.style.setProperty("--step-progress", (100 * step / count) + "%");
+        next.textContent = step === count ? "重新演示" : "下一步";
+        draw(step);
+      }
+      host.replaceChildren(previous, progress, next);
+      show(1);
+    };
+    document.addEventListener("click", event => {
+      const button = event.target.closest?.("button,input");
+      if (event.defaultPrevented || button?.type !== "submit" || !button.form) return;
+      event.preventDefault();
+      if (button.form.reportValidity()) {
+        button.form.dispatchEvent(new SubmitEvent("submit", {
+          bubbles: true, cancelable: true, submitter: button
+        }));
+      }
+    });
+  }
+  let failed = false;
+  function fail(event) {
+    if (!failed) {
+      const detail = String(event?.message || event?.reason?.message || event?.reason || "").trim().slice(0, 160);
+      send(detail ? { type: "error", detail } : { type: "error" });
+    }
+    failed = true;
+  }
+  addEventListener("error", fail);
+  addEventListener("unhandledrejection", fail);
+  if (icons) {
+    window.lucide = { createIcons() {
+      for (const node of document.querySelectorAll("[data-lucide]")) {
+        const key = node.getAttribute("data-lucide");
+        if (!Object.hasOwn(icons, key)) continue;
+        const icon = new DOMParser().parseFromString(icons[key], "image/svg+xml").documentElement;
+        node.replaceChildren(document.importNode(icon, true));
+      }
+    }};
+  }
+  let last, previousGrowth = 0;
+  function measure() {
+    clearTimeout(timer);
+    cancelAnimationFrame(firstPaint);
+    timer = null;
+    const body = document.body;
+    if (stopped || !body || !innerWidth) return;
+    const style = getComputedStyle(body);
+    const zoom = parseFloat(style.zoom) || 1;
+    const rect = body.getBoundingClientRect();
+    const matchesViewport = value => Math.abs(value - innerHeight) <= 1;
+    let viewportSized = matchesViewport(rect.height) || matchesViewport(parseFloat(style.minHeight));
+    let bottom = rect.bottom;
+    // Include overflowing content in constrained wrappers, but not floating UI.
+    for (const child of body.children) {
+      if (child.matches("script,style,[role=tooltip],[hidden]")) continue;
+      const css = getComputedStyle(child);
+      if (css.position === "fixed" || css.display === "none") continue;
+      const bounds = child.getBoundingClientRect();
+      viewportSized ||= matchesViewport(bounds.height) || matchesViewport(parseFloat(css.minHeight));
+      bottom = Math.max(bottom, bounds.bottom);
+      if (css.overflowY === "visible") {
+        bottom = Math.max(bottom, bounds.top + child.scrollHeight * zoom);
+      }
+    }
+    // A real horizontal scrollbar consumes vertical space in classic-scrollbar browsers.
+    const root = document.documentElement;
+    // Ignore subpixel rounding at fractional zoom. Keep wide tables scrollable.
+    const overflowX = root.scrollWidth - root.clientWidth;
+    const policy = overflowX <= 1 ? "hidden" : "auto";
+    if (root.style.overflowX !== policy) root.style.overflowX = policy;
+    const gutter = Math.max(0, innerHeight - root.clientHeight);
+    const height = Math.ceil(bottom + scrollY + (parseFloat(style.marginBottom) || 0) * zoom) + gutter;
+    if (last?.width === innerWidth) {
+      if (last.height === height) {
+        last.viewport = innerHeight;
+        previousGrowth = 0;
+        return;
+      }
+      // A viewport-sized child plus padding can make every host resize
+      // request another equally large increase without any new content.
+      const delta = innerHeight - last.viewport;
+      const tracking = delta > 0 && matchesViewport(last.height) &&
+        Math.abs(height - last.height - delta) <= 1;
+      // Nested viewport units may be hidden behind an auto-sized wrapper.
+      if (tracking && ((viewportSized && last.viewportSized) ||
+          (previousGrowth && Math.abs(previousGrowth - delta) <= 1))) return;
+      previousGrowth = tracking ? delta : 0;
+    } else previousGrowth = 0;
+    last = { width:innerWidth, viewport:innerHeight, height, viewportSized };
+    send({ type:"resize", height, width:innerWidth });
+  }
+  function schedule() {
+    if (!stopped) timer ??= setTimeout(measure, 48);
+  }
+  addEventListener("DOMContentLoaded", () => {
+    if (stopped) return;
+    window.lucide?.createIcons();
+    paint();
+    observer = new ResizeObserver(schedule);
+    const watch = node => {
+      if (node.nodeType === 1 && !node.matches("script,style,[role=tooltip]"))
+        observer.observe(node, {box:"border-box"});
+    };
+    watch(document.body);
+    for (const child of document.body.children) watch(child);
+    mutations = new MutationObserver(records => {
+      previousGrowth = 0;
+      for (const record of records) {
+        if (record.target !== document.body || record.type !== "childList") continue;
+        for (const child of record.removedNodes) if (child.nodeType === 1) observer.unobserve(child);
+        record.addedNodes.forEach(watch);
+      }
+      schedule();
+    });
+    mutations.observe(document.body, {childList:true, subtree:true, characterData:true,
+      attributeFilter:["style","class","hidden","open"]});
+    addEventListener("resize", schedule);
+    // Let first-frame app callbacks draw before handing over the preview.
+    // Offscreen frames may have animation frames paused.
+    firstPaint = requestAnimationFrame(measure);
+    schedule();
+  });
+})("4ca7d05f-2ca9-4916-a434-2cc03b28d6ea",null,false)</script><style>
+  html,body { background:#ffffff!important }
+  html { color-scheme:light; overflow-y:auto; overflow-anchor:none }
+  @layer app-defaults {
+    :where(main,section,article,div,form,fieldset,label,input,select,textarea) { min-width:0 }
+    input[type=range] { margin-inline:0 }
+    [_echarts_instance_] { contain:inline-size }
+    :root {
+      --background:#ffffff;--foreground:#111827;--muted:#f3f4f6;--muted-foreground:#6b7280;--border:#e5e7eb;--primary:#2563eb;--primary-foreground:#ffffff;--viz-series-1:#2563eb;--viz-series-2:#0d9488;--viz-series-3:#d97706;--viz-series-4:#7c3aed;--viz-series-5:#e11d48;--viz-series-6:#0284c7;--radius:10px;--radius-card:16px;--spacing:12px; color:var(--foreground);
+      --surface:#ffffff; --surface-subtle:#f8f9fa; --track:#f1f3f5;
+      --edge-subtle:#f0f1f4; --ink-body:#1f2937;
+    }
+    body {
+      box-sizing:border-box; margin:0; padding:0; display:flow-root;
+      font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+      overflow-wrap:anywhere; color:var(--foreground);
+    }
+    h1,h2,h3,p { margin:0 }
+    h1 { font-size:17px; font-weight:650; color:var(--foreground) }
+    h2 { font-size:15.5px; font-weight:600; color:var(--foreground) }
+    h3 { font-size:14.5px; font-weight:600; color:var(--foreground) }
+    small { font-size:12px; color:var(--muted-foreground) }
+    table { border-collapse:collapse; width:100%; font-size:13.5px }
+    th,td { padding:10px 14px 10px 0; text-align:start; border-bottom:1px solid var(--edge-subtle); vertical-align:top; color:var(--ink-body) }
+    th:last-child,td:last-child { padding-right:0 }
+    th { font-size:13px; font-weight:500; color:var(--foreground); border-bottom:1px solid var(--border) }
+    tbody tr:last-child td { border-bottom:0 }
+    .ui-stack,.ui-grid,.ui-field { display:grid; grid-template-columns:minmax(0,1fr) }
+    .ui-stack,.ui-grid,.ui-row { gap:var(--spacing) }
+    .ui-row { display:flex; flex-wrap:wrap; align-items:center }
+    .ui-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)) }
+    .ui-field { gap:6px; min-width:0 }
+    .ui-title { font-size:15.5px; font-weight:600; line-height:1.4; color:var(--foreground) }
+    .ui-caption { font-size:12.5px; color:var(--muted-foreground) }
+    .ui-status { display:block; min-height:1.5em; font-variant-numeric:tabular-nums }
+    .ui-header,.ui-actions { display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap }
+    .ui-panel .ui-actions { gap:8px; align-items:stretch }
+    .ui-steps:not(:empty) {
+      display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+      gap:10px; font-size:13px; font-variant-numeric:tabular-nums;
+    }
+    .ui-steps > output {
+      display:grid; justify-items:center; gap:6px; color:var(--muted-foreground);
+      font-size:12.5px; font-variant-numeric:tabular-nums;
+    }
+    .ui-steps > output::after {
+      content:""; width:clamp(84px,22vw,164px); height:6px; border-radius:999px;
+      background:linear-gradient(to right,#171717 var(--step-progress),var(--track) var(--step-progress));
+    }
+    .ui-steps > button { justify-self:start; border-radius:999px; padding:6px 14px; background:var(--surface-subtle) }
+    .ui-steps > button:last-child { justify-self:end }
+    @media(max-width:320px) {
+      .ui-steps:not(:empty) { grid-template-columns:1fr 1fr }
+      .ui-steps > output { grid-column:1/-1; grid-row:1 }
+      .ui-steps > button { justify-self:stretch }
+      .ui-steps > button:last-child { justify-self:stretch }
+    }
+    .ui-panel .ui-actions > button {
+      flex:1 1 124px; min-width:0; border-radius:10px; line-height:1.4;
+      white-space:normal; overflow-wrap:anywhere;
+    }
+    button.ui-reset {
+      justify-self:center; align-self:center; margin-inline:auto; width:fit-content;
+      background:transparent; border-color:transparent; box-shadow:none; font-weight:400; color:var(--muted-foreground);
+    }
+    :is(.ui-row,.ui-actions,.kit-action-row) > button.ui-reset { margin-inline:0 }
+    button.ui-reset:enabled:hover { color:var(--foreground); background:var(--surface-subtle); border-color:transparent }
+    .ui-header { justify-content:space-between; padding-bottom:4px }
+    .ui-header > :is(b,strong):first-child { font-size:15.5px; line-height:1.4; color:var(--foreground) }
+    .ui-header > :is(output,span:last-child:not(:only-child)):not(.ui-caption):not(:empty) {
+      font-size:12px; line-height:1.5; font-weight:500; padding:2px 10px;
+      border:1px solid #d1fae5; background:#ecfdf5; color:#0f7b3e;
+      border-radius:999px; max-width:100%;
+    }
+    .ui-header > :is(output,span:last-child:not(:only-child)):not(.ui-caption)[data-state=off] {
+      border-color:var(--border); background:var(--muted); color:#4b5563;
+    }
+    .ui-header > :is(output,span:last-child:not(:only-child)):not(.ui-caption)[data-state=warn] {
+      border-color:#fecaca; background:#fef2f2; color:#b91c1c;
+    }
+    .ui-panel > .ui-status:not(:empty) {
+      margin:0; padding:10px 12px; border-radius:10px;
+      background:var(--surface-subtle);
+      font-size:13.5px; line-height:1.65; text-wrap:pretty;
+    }
+    .ui-panel.ui-stack { gap:14px }
+    .ui-panel > label:has(> input:is([type=checkbox],[type=radio])) {
+      display:block; line-height:28px; cursor:pointer;
+    }
+    .ui-panel label > input:is([type=checkbox],[type=radio]) {
+      width:16px; height:16px; margin:0 6px 0 0; vertical-align:middle; flex:none;
+    }
+    @media (pointer:coarse) {
+      .ui-panel > label:has(> input:is([type=checkbox],[type=radio])) { line-height:36px }
+    }
+    .ui-panel,.ui-result { padding:14px; border-radius:12px }
+    .ui-panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-card);
+      box-shadow:none; padding:clamp(16px,2.8vw,22px) }
+    .ui-result { background:var(--surface-subtle); text-align:center;
+      border:1px solid var(--border); color:var(--muted-foreground) }
+    .ui-value { display:block; font-size:clamp(22px,4vw,28px); line-height:1.2;
+      letter-spacing:-.025em; font-weight:700; font-variant-numeric:tabular-nums }
+    .ui-result > .ui-value { margin:4px 0; color:var(--foreground) }
+    .ui-legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; font-size:12.5px; color:var(--muted-foreground) }
+    .ui-legend > * { display:inline-flex; align-items:center; gap:6px }
+    .ui-legend > *::before { content:""; width:10px; height:10px; border-radius:3px; flex:none; background:var(--accent,var(--primary)) }
+    .ui-legend > [data-shape=ring]::before { background:transparent; border:2px solid var(--accent,#d97706) }
+    .ui-legend > [data-shape=line]::before { width:12px; height:3px; border-radius:999px; background:var(--accent,var(--primary)) }
+    .ui-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr)); gap:10px 12px; text-align:center }
+    .ui-kpi > * { display:flex; flex-direction:column; align-items:center; gap:2px }
+    .ui-kpi > * > strong { font-size:22px; font-weight:700; line-height:1.25; letter-spacing:-.02em; font-variant-numeric:tabular-nums; color:var(--accent,var(--foreground)) }
+    .ui-kpi > * > :is(span,small) { font-size:12px; color:var(--muted-foreground) }
+    [data-tone=neutral] { --accent:#64748b }
+    [data-tone=blue] { --accent:#2563eb }
+    [data-tone=green] { --accent:#16a34a }
+    [data-tone=orange] { --accent:#d97706 }
+    [data-tone=cyan] { --accent:#0891b2 }
+    [data-tone=purple] { --accent:#7c3aed }
+    [data-tone=danger],[data-color=danger] { --accent:#dc2626 }
+    [data-color=success] { --accent:#16a34a }
+    [data-color=warning] { --accent:#d97706 }
+    [data-color=info] { --accent:#2563eb }
+    .ui-field :is(input:not([type=checkbox],[type=radio]),select,textarea) { width:100%; min-width:0 }
+    hr { border:0; border-top:1px solid var(--border); margin:var(--spacing) 0 }
+    input,button,select,textarea {
+      box-sizing:border-box; font:inherit; color:inherit; max-width:100%;
+      accent-color:var(--primary);
+    }
+    button,select,textarea,input:not([type=range],[type=checkbox],[type=radio],[type=color]) {
+      min-height:36px; padding:6px 14px; background:#ffffff;
+      border:1px solid var(--border); border-radius:var(--radius);
+    }
+    input[type=range] {
+      appearance:none; -webkit-appearance:none; width:100%; height:22px;
+      margin:0; padding:0; border:0; background:transparent; cursor:pointer;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      height:12px; border-radius:999px; background:var(--track); border:1px solid var(--border);
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance:none; width:20px; height:20px; margin-top:-5px; border-radius:50%;
+      background:#ffffff; border:1px solid #d1d5db; box-shadow:0 1px 3px rgba(15,23,42,.15);
+      transition:transform 120ms ease,border-color 120ms ease,box-shadow 120ms ease;
+    }
+    input[type=range]:hover::-webkit-slider-thumb { border-color:#9ca3af; box-shadow:0 2px 5px rgba(15,23,42,.18) }
+    input[type=range]:active::-webkit-slider-thumb { transform:scale(1.06) }
+    input[type=range]::-moz-range-track {
+      height:12px; border-radius:999px; background:var(--track); border:1px solid var(--border);
+    }
+    input[type=range]::-moz-range-thumb {
+      width:20px; height:20px; border-radius:50%; background:#ffffff; border:1px solid #d1d5db;
+      box-shadow:0 1px 3px rgba(15,23,42,.15);
+    }
+    button,select { cursor:pointer }
+    button { font-weight:500; color:var(--ink-body); box-shadow:none; transition:background 120ms ease,border-color 120ms ease,color 120ms ease }
+    :is(input,select,textarea):focus-visible { outline-offset:-2px }
+    @media(max-width:480px) {
+      input,select,textarea { font-size:16px }
+      button { min-height:40px }
+    }
+    button:enabled:hover { background:var(--surface-subtle); border-color:#d1d5db }
+    button[aria-pressed=true] { background:#171717; color:#ffffff; border-color:#171717 }
+    button[type=submit],button.ui-primary { background:#171717; color:#ffffff; border-color:#171717 }
+    button[type=submit]:enabled:hover,button.ui-primary:enabled:hover { background:#2f2f35; border-color:#2f2f35 }
+    button.ui-accent,button.ui-primary[data-tone] { background:var(--accent,var(--primary)); color:#ffffff; border-color:var(--accent,var(--primary)) }
+    button.ui-accent:enabled:hover,button.ui-primary[data-tone]:enabled:hover { filter:brightness(.94); background:var(--accent,var(--primary)); border-color:var(--accent,var(--primary)) }
+    :focus-visible { outline:2px solid var(--primary); outline-offset:2px }
+    :disabled { opacity:.5; cursor:not-allowed }
+    .kit-controls {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));
+      gap:14px 18px; align-items:end; background:var(--surface);
+    }
+    .kit-action-row { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+    .kit-action-row > button.ui-reset { margin-inline:0 }
+    .kit-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:13px; color:var(--muted-foreground) }
+    .kit-head > output { font-weight:600; color:var(--foreground); font-variant-numeric:tabular-nums }
+    .kit-slider > input[type=range] { width:100%; cursor:pointer }
+    .kit-label { font-size:13px; color:var(--muted-foreground) }
+    .kit-seg-group { display:flex; flex-wrap:wrap; gap:6px }
+    .kit-seg-group > button { flex:1 1 auto; min-height:32px; padding:5px 12px; font-size:13px; border-radius:999px; background:var(--surface-subtle) }
+    .kit-check { display:inline-flex; align-items:center; gap:6px; min-height:34px; cursor:pointer; font-size:13.5px }
+    .kit-check > input { width:16px; height:16px; margin:0 }
+    .kit-action { justify-self:start; align-self:end }
+    .kit-loop-bar { justify-content:flex-start }
+    .kit-loop-bar > button { border-radius:999px; padding-inline:14px }
+    .kit-player { display:grid; gap:10px; padding-top:12px; border-top:1px solid var(--border) }
+    .kit-player-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; font-size:12.5px; color:var(--muted-foreground); font-variant-numeric:tabular-nums }
+    .kit-player-counter { color:var(--foreground); font-weight:500; white-space:nowrap }
+    .kit-player-desc { font-size:14px; line-height:1.55; color:var(--foreground); min-height:1.55em }
+    .kit-player-track { width:100%; height:6px; border-radius:999px; background:var(--track); overflow:hidden }
+    .kit-player-fill { height:100%; width:0%; border-radius:inherit; background:#171717; transition:width 180ms ease }
+    .kit-player-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-top:2px }
+    .kit-player-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+    .kit-player-controls > button { border-radius:999px; padding:6px 15px; background:var(--surface-subtle) }
+    .kit-player-controls > button.ui-primary { background:#171717; border-color:#171717; color:#ffffff }
+    .kit-player-controls > button.ui-primary:enabled:hover { background:#2f2f35; border-color:#2f2f35 }
+    .kit-player-speed { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--muted-foreground) }
+    .kit-player-speed > select { min-height:34px; padding:4px 12px; border-radius:999px; background:var(--surface-subtle); font-size:13px; color:var(--foreground) }
+    svg[data-diagram="true"] { display:block; width:100%; height:auto; max-width:640px; margin-inline:auto; color:#111827 }
+    svg [data-id], svg [data-kind="link"] { transition:opacity 180ms ease, filter 180ms ease }
+    svg [data-state="dim"] { opacity:.22 }
+    svg [data-state="active"] > rect, svg [data-state="active"] > circle { stroke:#2563eb; stroke-width:2.2; fill:#dbeafe }
+    svg [data-state="active"] > path, svg [data-state="active"] > line { stroke:#2563eb; stroke-width:2.3 }
+    svg [data-state="compare"] > rect, svg [data-state="compare"] > circle { stroke:#ea580c; stroke-width:2.2; fill:#fff7ed }
+    svg [data-state="compare"] > path, svg [data-state="compare"] > line { stroke:#ea580c; stroke-width:2.2 }
+    svg [data-state="changed"] > rect, svg [data-state="changed"] > circle { stroke:#16a34a; stroke-width:2.2; fill:#dcfce7 }
+    svg [data-state="changed"] > path, svg [data-state="changed"] > line { stroke:#16a34a; stroke-width:2.2 }
+    svg [data-state="path"] > rect, svg [data-state="path"] > circle { stroke:#2563eb; stroke-width:1.8; fill:#eff6ff }
+    svg [data-state="path"] > path, svg [data-state="path"] > line { stroke:#2563eb; stroke-width:2.2 }
+    svg [data-state="warn"] > rect, svg [data-state="warn"] > path, svg [data-state="warn"] > circle { stroke:#dc2626; stroke-width:2.3 }
+  }
+</style><style data-preview-styles="">* { box-sizing: border-box; }
+:root { --ink: #172b3a; --sub: #526579; --muted: #758597; --line: #dfe6ed; --bg: #f5f7fa; --paper: #fff; --blue: #255cd0; --bluebg: #edf3ff; --green: #087e70; --greenbg: #eaf8f4; --orange: #b76014; --orangebg: #fff5e7; --red: #bc4251; --redbg: #fff0f1; --purple: #7950b5; --radius: 16px; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { background: var(--bg); margin: 0px; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif; font-size: 16px; line-height: 1.85; overflow-wrap: anywhere; }
+button, input, select, textarea { font: inherit; }
+button, select { cursor: pointer; }
+button { border: 1px solid var(--line); background: white; color: var(--ink); padding: 9px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; line-height: 1.45; transition: background 0.18s, border-color 0.18s; }
+button:hover { border-color: rgb(148, 178, 232); background: rgb(243, 247, 255); }
+button:active { transform: translateY(1px); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgb(129, 181, 255); outline-offset: 3px; }
+button.primary { background: var(--blue); color: white; }
+button.primary:hover { background: rgb(22, 73, 181); }
+button.active { background: var(--bluebg); color: var(--blue); border-color: rgb(155, 185, 242); }
+button.small { padding: 6px 11px; font-size: 12px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+a { color: var(--blue); text-decoration: none; }
+strong, b { font-weight: 700; }
+p { margin: 12px 0px 18px; }
+h1, h2, h3, h4 { margin: 0px; line-height: 1.4; letter-spacing: -0.025em; }
+h1 { font-size: clamp(30px, 5.6vw, 50px); font-weight: 800; }
+h2 { font-size: clamp(24px, 4vw, 32px); font-weight: 780; }
+h3 { font-size: 21px; margin: 35px 0px 13px; }
+h4 { font-size: 17px; margin: 22px 0px 8px; }
+ul, ol { padding-left: 24px; margin: 12px 0px 20px; }
+li { margin: 7px 0px; }
+small, .smalltext { font-size: 13px; color: var(--sub); line-height: 1.7; }
+sup, sub { font-size: 0.73em; line-height: 0; }
+code, .mono, .num { font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace; font-variant-numeric: tabular-nums; }
+code { font-size: 0.91em; background: rgb(240, 243, 247); padding: 2px 5px; border-radius: 4px; }
+.wrap { max-width: 1030px; margin: auto; padding: 0px 28px; }
+.top { border-bottom: 1px solid var(--line); position: sticky; top: 0px; z-index: 50; background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(10px); }
+.topin { height: 59px; display: flex; align-items: center; gap: 12px; max-width: 1030px; padding: 0px 28px; margin: auto; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 750; font-size: 14px; white-space: nowrap; }
+.logo { display: grid; place-items: center; width: 31px; height: 31px; background: rgb(23, 52, 79); color: white; border-radius: 9px; font-family: Georgia, serif; font-size: 21px; }
+.top select { min-width: 0px; max-width: 260px; flex: 1 1 0%; border: 0px; background: rgb(241, 244, 248); padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--ink); }
+.spacer { flex: 1 1 0%; }
+#readpct { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#readbar { height: 3px; background: linear-gradient(90deg, rgb(39, 94, 209), rgb(18, 166, 139)); width: 0px; position: absolute; bottom: -1px; left: 0px; }
+.hero { background: rgb(16, 44, 69); color: white; overflow: hidden; position: relative; border-radius: 22px; margin: 26px 0px 18px; padding: 44px 40px 34px; }
+.hero::before { content: ""; position: absolute; inset: 0px; background: radial-gradient(at 100% 0%, rgb(23, 85, 121) 0%, transparent 62%); pointer-events: none; }
+.hero > * { position: relative; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgb(155, 222, 214); margin-bottom: 18px; }
+.hero h1 { max-width: 770px; }
+.hero h1 span { color: rgb(119, 226, 201); }
+.hero p { max-width: 770px; color: rgb(201, 220, 233); font-size: 16px; line-height: 1.9; margin: 20px 0px 24px; }
+.hero-flow { display: grid; grid-template-columns: repeat(6, minmax(0px, 1fr)); gap: 8px; }
+.hero-flow a { display: flex; flex-direction: column; min-width: 0px; border: 1px solid rgba(255, 255, 255, 0.157); border-radius: 10px; padding: 13px 10px; background: rgba(255, 255, 255, 0.04); color: rgb(255, 255, 255); transition: background 0.2s; }
+.hero-flow a:hover { background: rgba(255, 255, 255, 0.114); }
+.hero-flow span { color: rgb(156, 193, 216); font-size: 11px; font-family: monospace; }
+.hero-flow b { font-size: 15px; margin: 4px 0px; white-space: nowrap; }
+.hero-flow em { font-style: normal; color: rgb(183, 213, 231); font-size: 11px; line-height: 1.5; }
+.hero-flow a:nth-child(n+3):nth-child(-n+4) { border-color: rgba(131, 192, 255, 0.4); background: rgba(60, 139, 255, 0.11); }
+.hero-flow a:nth-child(n+5) { border-color: rgba(102, 215, 191, 0.4); background: rgba(0, 174, 139, 0.094); }
+.herofoot { font-size: 12px; color: rgb(167, 202, 219); display: flex; gap: 14px; flex-wrap: wrap; margin-top: 20px; }
+.card, section { border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); padding: 30px 34px; margin: 18px 0px; }
+section { scroll-margin-top: 70px; }
+.chapterhead { display: flex; align-items: flex-start; gap: 17px; margin-bottom: 22px; }
+.chapterid { background: var(--bluebg); height: 48px; width: 48px; border-radius: 13px; color: var(--blue); display: grid; place-items: center; font-family: Georgia, serif; font-size: 24px; font-weight: 700; flex-shrink: 0; }
+.chapterhead.green .chapterid { background: var(--greenbg); color: var(--green); }
+.chapterhead .en { font-size: 11px; letter-spacing: 1.6px; color: var(--muted); text-transform: uppercase; font-weight: 600; margin-top: 3px; }
+.lead { font-size: 18px; font-weight: 550; line-height: 1.85; margin: 0px 0px 20px; }
+.definition { border-left: 4px solid var(--blue); background: var(--bluebg); padding: 13px 18px; border-radius: 0px 10px 10px 0px; margin: 18px 0px 22px; }
+.definition.green { background: var(--greenbg); }
+.definition.warn { background: var(--orangebg); }
+.definition.red { background: var(--redbg); }
+.definition p { margin: 5px 0px; }
+.definition .label { display: block; font-size: 12px; letter-spacing: 1px; font-weight: 750; color: var(--blue); margin-bottom: 4px; }
+.green .label { color: var(--green); }
+.warn .label { color: var(--orange); }
+.red .label { color: var(--red); }
+.two, .three { display: grid; gap: 14px; margin: 18px 0px; }
+.two { grid-template-columns: repeat(2, minmax(0px, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0px, 1fr)); }
+.mini { border: 1px solid var(--line); border-radius: 12px; padding: 17px; background: rgb(255, 255, 255); min-width: 0px; }
+.mini h4 { margin: 0px 0px 8px; }
+.mini p { font-size: 14px; margin: 6px 0px; color: var(--sub); }
+.mini .tag { margin-bottom: 8px; }
+.tag { background: var(--bluebg); font-size: 11px; font-weight: 650; color: var(--blue); padding: 4px 8px; display: inline-block; border-radius: 6px; line-height: 1.4; }
+.tag.g { background: var(--greenbg); color: var(--green); }
+.tag.o { background: var(--orangebg); color: var(--orange); }
+.math { font-family: Cambria, "Times New Roman", "STIX Two Math", serif; font-size: 21px; line-height: 1.9; letter-spacing: 0.015em; overflow-wrap: normal; overflow-x: auto; background: rgb(246, 248, 251); text-align: center; padding: 16px 14px; border: 1px solid rgb(230, 235, 241); border-radius: 11px; margin: 15px 0px; color: rgb(24, 57, 88); font-variant-numeric: lining-nums; }
+.math.main { background: rgb(237, 245, 255); border-color: rgb(214, 231, 252); font-size: 24px; color: rgb(25, 73, 156); }
+.math .note { font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif; letter-spacing: 0px; font-size: 12px; color: var(--sub); display: block; margin-top: 5px; }
+.math .line { display: block; min-width: max-content; }
+.frac { display: inline-flex; vertical-align: middle; flex-direction: column; text-align: center; margin: 0px 4px; line-height: 1.25; white-space: nowrap; }
+.frac > span:first-child { padding: 0px 5px 3px; border-bottom: 1px solid; }
+.frac > span:last-child { padding: 3px 5px 0px; }
+.under { font-size: 12px; color: var(--sub); text-align: center; margin: 5px 0px 15px; line-height: 1.65; }
+.blue { color: var(--blue); }
+.teal { color: var(--green); }
+.orange { color: var(--orange); }
+.danger { color: var(--red); }
+.tablewrap { border: 1px solid var(--line); overflow-x: auto; margin: 18px 0px; border-radius: 11px; }
+table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; line-height: 1.65; }
+th, td { border-bottom: 1px solid var(--line); padding: 12px 14px; vertical-align: top; }
+th { background: rgb(243, 246, 249); font-weight: 650; color: rgb(64, 85, 104); white-space: nowrap; }
+tr:last-child td { border-bottom: 0px; }
+td:first-child { font-weight: 600; }
+.tablewrap.wide table { min-width: 600px; }
+.tablewrap.mid table { min-width: 450px; }
+.lab { border: 1px solid rgb(204, 220, 238); border-radius: 15px; margin: 24px 0px; background: rgb(252, 253, 255); overflow: hidden; }
+.labhead { padding: 17px 20px; background: rgb(238, 245, 252); border-bottom: 1px solid rgb(220, 231, 244); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.labhead b { font-size: 16px; }
+.labhead .labnum { font-size: 11px; color: rgb(36, 89, 168); border: 1px solid rgb(170, 196, 236); letter-spacing: 1px; padding: 3px 7px; border-radius: 6px; line-height: 1.4; }
+.labbody { padding: 20px; }
+.labbody > p:first-child { margin-top: 0px; }
+.labbody > p:last-child { margin-bottom: 0px; }
+.row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.row.between { justify-content: space-between; }
+.controls { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 15px; margin: 15px 0px; }
+.controls label { font-size: 14px; font-weight: 600; }
+.controls output { font-size: 16px; color: var(--blue); font-family: Consolas, monospace; font-weight: 700; }
+.controls input { grid-column: 1 / -1; }
+input[type="range"] { accent-color: var(--blue); width: 100%; height: 20px; margin: 0px; cursor: pointer; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 10px; margin: 16px 0px; }
+.metric { border: 1px solid var(--line); background: white; padding: 14px; border-radius: 11px; min-width: 0px; }
+.metric .k { font-size: 12px; color: var(--sub); display: block; line-height: 1.5; }
+.metric .v { font-family: Consolas, monospace; font-size: clamp(18px, 3.1vw, 25px); line-height: 1.45; font-weight: 700; display: block; margin-top: 7px; overflow-wrap: anywhere; }
+.metric .s { font-size: 11px; color: var(--sub); line-height: 1.5; display: block; margin-top: 4px; }
+.chain { display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 9px; margin: 17px 0px; }
+.chain button { text-align: left; padding: 13px 15px; min-width: 0px; position: relative; }
+.chain .seq { font-size: 11px; color: var(--muted); font-weight: 400; display: block; margin-bottom: 3px; }
+.chain .result { display: block; font-family: Consolas, monospace; font-size: 15px; line-height: 1.55; margin-top: 8px; font-weight: 650; overflow-wrap: anywhere; }
+.chain button:nth-child(n+5) .result { color: var(--green); }
+.chain button.chosen { background: rgb(238, 245, 255); border-color: rgb(111, 158, 231); box-shadow: rgb(169, 197, 238) 0px 0px 0px 1px; }
+.explain { padding: 15px 17px; background: rgb(237, 244, 255); border-radius: 10px; min-height: 112px; font-size: 14px; margin-bottom: 18px; }
+.explain b { display: block; color: rgb(32, 79, 158); margin-bottom: 5px; }
+.explain .mono { font-size: 14px; display: block; line-height: 1.7; margin-top: 4px; }
+.graph { background: rgb(255, 255, 255); border: 1px solid rgb(225, 232, 240); border-radius: 12px; overflow: hidden; margin: 14px 0px; }
+.graph svg { display: block; width: 100%; height: auto; }
+svg text { font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif; }
+.legend { display: flex; gap: 17px; justify-content: center; flex-wrap: wrap; color: var(--sub); font-size: 12px; margin: 8px 0px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.dot { width: 9px; height: 9px; display: inline-block; border-radius: 50%; }
+.status { background: var(--greenbg); color: rgb(16, 108, 97); padding: 12px 15px; border-radius: 9px; font-size: 14px; margin: 14px 0px; }
+.status.warning { background: var(--orangebg); color: rgb(152, 80, 15); }
+.status.bad { background: var(--redbg); color: rgb(163, 50, 67); }
+.status.neutral { background: rgb(237, 241, 246); color: var(--sub); }
+.break { background: var(--line); height: 1px; margin: 25px 0px; }
+details { border: 1px solid var(--line); margin: 14px 0px; border-radius: 11px; overflow: hidden; background: rgb(255, 255, 255); }
+summary { padding: 14px 17px; cursor: pointer; font-size: 15px; font-weight: 650; background: rgb(249, 250, 252); }
+details[open] summary { border-bottom: 1px solid var(--line); }
+.detailcontent { padding: 5px 18px 14px; font-size: 15px; }
+.detailcontent .math { font-size: 19px; }
+.flowrow { display: flex; align-items: stretch; gap: 7px; margin: 20px 0px; }
+.flownode { flex: 1 1 0%; min-width: 0px; background: rgb(240, 245, 252); border: 1px solid rgb(217, 229, 245); border-radius: 11px; padding: 14px 7px; text-align: center; }
+.flownode b { display: block; font-size: 14px; }
+.flownode small { display: block; font-size: 12px; line-height: 1.6; margin-top: 5px; }
+.flownode .n { font-family: Georgia, serif; font-size: 24px; display: block; color: var(--blue); }
+.flowarrow { display: flex; align-items: center; font-size: 20px; color: rgb(140, 160, 183); }
+.probrow { display: grid; grid-template-columns: 68px minmax(0px, 1fr) 69px; gap: 12px; align-items: center; margin: 13px 0px; font-size: 14px; }
+.probtrack { height: 24px; background: rgb(237, 241, 246); border-radius: 6px; overflow: hidden; }
+.probfill { height: 100%; border-radius: 6px; background: rgb(128, 157, 196); transition: width 0.18s; }
+.probfill.true { background: var(--green); }
+.probval { font-family: Consolas, monospace; text-align: right; font-weight: 600; }
+.formulaSteps { list-style: none; counter-reset: formula 0; padding: 0px; }
+.formulaSteps > li { position: relative; padding: 0px 0px 16px 42px; margin: 0px 0px 0px 14px; border-left: 1px solid rgb(214, 226, 240); }
+.formulaSteps > li:last-child { border-left-color: transparent; padding-bottom: 0px; }
+.formulaSteps > li::before { counter-increment: formula 1; content: counter(formula); position: absolute; left: -14px; top: 0px; width: 28px; height: 28px; border-radius: 50%; background: rgb(232, 241, 255); color: var(--blue); font-weight: 700; text-align: center; font-size: 13px; line-height: 28px; }
+.formulaSteps p { margin: 5px 0px 10px; }
+.formulaSteps .math { margin: 9px 0px; font-size: 19px; }
+.codebox { border-radius: 12px; overflow: hidden; margin: 17px 0px; background: rgb(18, 40, 59); }
+.codehead { display: flex; align-items: center; justify-content: space-between; background: rgb(25, 55, 78); padding: 9px 15px; color: rgb(191, 211, 228); font-size: 12px; }
+.codehead button { background: rgb(40, 76, 102); border-color: rgb(65, 97, 123); color: rgb(232, 242, 250); }
+pre { font-family: SFMono-Regular, Consolas, monospace; color: rgb(227, 242, 255); font-size: 13px; line-height: 1.75; padding: 18px; margin: 0px; overflow: auto; tab-size: 4; white-space: pre; }
+pre code { background: none; color: inherit; padding: 0px; font-size: inherit; }
+.quizitem { border: 1px solid var(--line); margin: 19px 0px; padding: 18px; border-radius: 12px; }
+.quizitem h4 { font-size: 16px; margin: 0px 0px 13px; }
+.quizitem button { text-align: left; display: block; width: 100%; margin: 7px 0px; font-size: 14px; font-weight: 500; line-height: 1.65; }
+.quizitem button.correct { background: var(--greenbg); color: var(--green); border-color: rgb(121, 191, 177); }
+.quizitem button.wrong { background: var(--redbg); color: var(--red); border-color: rgb(225, 160, 168); }
+.quizfeedback { font-size: 14px; margin-top: 10px; line-height: 1.7; }
+#score { font-size: 22px; color: var(--blue); font-weight: 700; }
+.footer { margin: 24px 0px 35px; color: var(--sub); text-align: center; font-size: 13px; }
+#sourceDialog { width: min(90%, 760px); border: 1px solid rgb(206, 220, 234); border-radius: 16px; padding: 22px; color: var(--ink); }
+#sourceDialog::backdrop { background: rgba(13, 37, 61, 0.467); }
+#sourceText { border: 1px solid var(--line); display: block; width: 100%; height: 280px; background: rgb(246, 248, 250); border-radius: 8px; font: 12px / 1.5 monospace; padding: 12px; margin: 12px 0px; white-space: pre; resize: vertical; }
+.pill { display: inline-block; font-size: 12px; background: rgb(240, 244, 248); border-radius: 20px; padding: 3px 10px; color: var(--sub); }
+@media (max-width: 740px) {
+  .wrap { padding: 0px 15px; }
+  .topin { padding: 0px 15px; gap: 8px; }
+  .hero { padding: 30px 23px 27px; }
+  .hero-flow { grid-template-columns: repeat(3, minmax(0px, 1fr)); }
+  section, .card { padding: 23px 21px; }
+  .three { grid-template-columns: 1fr; }
+  .labbody { padding: 15px; }
+  .labhead { padding: 14px 15px; }
+  .brand .brandtext { display: none; }
+  .math { font-size: 19px; }
+  .math.main { font-size: 21px; }
+  .graph svg { min-width: 0px; }
+  .chapterid { width: 42px; height: 42px; font-size: 21px; }
+  .chapterhead { gap: 12px; }
+}
+@media (max-width: 490px) {
+  body { font-size: 15px; line-height: 1.8; }
+  .wrap { padding: 0px 10px; }
+  .topin { padding: 0px 10px; height: 54px; }
+  .topin button { padding: 8px 10px; font-size: 12px; }
+  #readpct, .topin .spacer { display: none; }
+  .top select { max-width: none; font-size: 12px; }
+  .hero { margin-top: 12px; border-radius: 15px; padding: 25px 18px; }
+  .hero p { font-size: 14px; }
+  .hero-flow { gap: 6px; }
+  .hero-flow a { padding: 10px 8px; }
+  .hero-flow b { font-size: 14px; }
+  .herofoot { font-size: 11px; gap: 9px; }
+  section, .card { padding: 20px 16px; border-radius: 13px; margin: 12px 0px; }
+  h3 { font-size: 19px; margin-top: 29px; }
+  .lead { font-size: 16px; }
+  .two { grid-template-columns: 1fr; }
+  .chain { grid-template-columns: repeat(2, minmax(0px, 1fr)); }
+  .chain button { padding: 11px 12px; }
+  .chain .result { font-size: 14px; }
+  .metric { padding: 10px; }
+  .metrics { gap: 6px; }
+  .metric .v { font-size: 17px; }
+  .metric .k { font-size: 11px; }
+  .labbody { padding: 12px; }
+  .labhead b { font-size: 15px; }
+  .math { font-size: 18px; padding: 13px 9px; }
+  .math.main { font-size: 19px; }
+  .definition { padding: 12px 14px; }
+  th, td { padding: 10px 11px; font-size: 13px; }
+  .flowrow { gap: 4px; }
+  .flownode { padding: 10px 4px; }
+  .flownode b { font-size: 12px; }
+  .flownode small { font-size: 10px; }
+  .flownode .n { font-size: 20px; }
+  .flowarrow { font-size: 14px; }
+  .formulaSteps > li { padding-left: 26px; }
+  .formulaSteps .math { font-size: 17px; }
+  .probrow { grid-template-columns: 57px minmax(0px, 1fr) 58px; gap: 8px; font-size: 13px; }
+  .detailcontent { padding: 4px 12px 12px; }
+  .quizitem { padding: 13px; }
+  pre { font-size: 12px; padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto; transition: none; }
+}
+@media print {
+  .top, .noprint, button, input, select, dialog { display: none; }
+  body { background: white; font-size: 11pt; }
+  .wrap { max-width: none; padding: 0px; }
+  section, .card { border: 0px; padding: 12px 0px; margin: 0px; }
+  .hero { background: rgb(255, 255, 255); color: var(--ink); padding: 12px 0px; }
+  .hero::before { display: none; }
+  .hero h1 span, .hero p, .hero-flow a, .hero-flow em, .hero-flow span, .herofoot, .eyebrow { color: var(--ink); }
+  .hero-flow a { border: 1px solid rgb(204, 204, 204); }
+  .lab, .math, .definition, .mini, .tablewrap, .graph { break-inside: avoid; }
+  .chain button { display: block; }
+  pre { white-space: pre-wrap; color: rgb(17, 17, 17); }
+  .codebox, .codehead { background: rgb(238, 238, 238); color: rgb(17, 17, 17); }
+}
+@media(min-width:680px){@layer app-defaults {body{line-height:1.35}}body{font-size:14px}button{padding-top:5px;padding-bottom:5px}p{margin-top:7px;margin-bottom:10px}h3{font-size:16px;margin-bottom:7px}h4{font-size:14px;margin-top:12px;margin-bottom:4px}ul, ol{margin-top:7px;margin-bottom:11px}.logo{font-size:17px}.top select{padding-top:4px;padding-bottom:4px}.hero{margin-top:14px;margin-bottom:10px}.eyebrow{margin-bottom:10px}.hero p{font-size:14px;margin-top:11px;margin-bottom:13px}.hero-flow a{padding-top:7px;padding-bottom:7px}.hero-flow b{font-size:14px}.herofoot{margin-top:11px}.card, section{padding-top:17px;padding-bottom:17px;margin-top:10px;margin-bottom:10px}.chapterhead{margin-bottom:12px}.chapterid{font-size:20px}.lead{font-size:15px;margin-bottom:11px}.definition{padding-top:7px;padding-bottom:7px;margin-top:10px;margin-bottom:12px}.two, .three{margin-top:10px;margin-bottom:10px}.mini{padding-top:9px;padding-bottom:9px}.mini h4{margin-bottom:4px}.mini .tag{margin-bottom:4px}.math{font-size:17px;padding-top:9px;padding-bottom:9px;margin-top:8px;margin-bottom:8px}.math.main{font-size:20px}.under{margin-bottom:8px}.tablewrap{margin-top:10px;margin-bottom:10px}th, td{padding-top:7px;padding-bottom:7px}.lab{margin-top:13px;margin-bottom:13px}.labhead{padding-top:9px;padding-bottom:9px}.labhead b{font-size:14px}.labbody{padding-top:11px;padding-bottom:11px}.controls{margin-top:8px;margin-bottom:8px}.controls output{font-size:14px}.metrics{margin-top:9px;margin-bottom:9px}.metric{padding-top:8px;padding-bottom:8px}.chain{margin-top:9px;margin-bottom:9px}.chain button{padding-top:7px;padding-bottom:7px}.chain .result{font-size:14px;margin-top:4px}.explain{padding-top:8px;padding-bottom:8px;margin-bottom:10px}.graph{margin-top:8px;margin-bottom:8px}.legend{margin-top:4px;margin-bottom:4px}.status{padding-top:7px;padding-bottom:7px;margin-top:8px;margin-bottom:8px}.break{margin-top:14px;margin-bottom:14px}details{margin-top:8px;margin-bottom:8px}summary{font-size:14px;padding-top:8px;padding-bottom:8px}.detailcontent{font-size:14px;padding-bottom:8px}.detailcontent .math{font-size:16px}.flowrow{margin-top:11px;margin-bottom:11px}.flownode{padding-top:8px;padding-bottom:8px}.flownode .n{font-size:20px}.flowarrow{font-size:16px}.probrow{margin-top:7px;margin-bottom:7px}.formulaSteps > li{padding-bottom:9px}.formulaSteps p{margin-bottom:6px}.formulaSteps .math{font-size:16px;margin-top:5px;margin-bottom:5px}.codebox{margin-top:9px;margin-bottom:9px}.codehead{padding-top:5px;padding-bottom:5px}pre{padding-top:10px;padding-bottom:10px}.quizitem{padding-top:10px;padding-bottom:10px;margin-top:10px;margin-bottom:10px}.quizitem h4{font-size:14px;margin-bottom:7px}.quizfeedback{margin-top:6px}#score{font-size:18px}.footer{margin-top:13px}#sourceDialog{padding-top:12px;padding-bottom:12px}#sourceText{padding-top:7px;padding-bottom:7px;margin-top:7px;margin-bottom:7px}}</style><style>body{margin:0!important;padding:12px 0!important}@media(min-width:680px){body{padding-block:4px!important}}:is(canvas,svg,img):only-child:not([_echarts_instance_] *){min-width:0!important;max-width:100%}
+  svg [hidden] { display:none!important }
+  svg[viewBox] { max-width:100% }
+  body:has(> main > :is(canvas[width][height],svg[viewBox])):has(input,button) {
+    font-size:14px; line-height:1.5;
+  }
+  body > main:has(> :is(canvas[width][height],svg[viewBox])):has(input,button) {
+    padding:clamp(12px,2.5vw,18px); border-radius:14px;
+    & > header :is(h1,h2,.ui-title,b:first-child) { font-size:15px; line-height:1.4 }
+    & > :is(canvas[width][height],svg[viewBox]) {
+      display:block; max-width:min(100%,560px); margin:10px auto;
+    }
+    & > label { margin-block:2px; font-size:13px }
+    & > p + button:not(.ui-reset) { margin-top:8px }
+    & > button { font-size:13px; padding-block:6px; border-radius:7px }
+  }
+</style></head><body>
+<header class="top">
+<div class="topin">
+<a href="#home" class="brand"><span class="logo">∇</span><span class="brandtext">学习的数学本质</span></a>
+<select id="nav" aria-label="章节导航">
+<option value="home">目录与导读</option>
+<option value="overview">00 · 第一性原理</option>
+<option value="playground">实验 · 完整训练闭环</option>
+<option value="prediction">01 · 预测 Prediction</option>
+<option value="loss">02 · 损失 Loss</option>
+<option value="backprop">03 · 反向传播 Backpropagation</option>
+<option value="gradient">04 · 梯度 Gradient</option>
+<option value="optimizer">05 · 优化器 Optimizer</option>
+<option value="parameters">06 · 新参数 New Parameters</option>
+<option value="deep">07 · 深层网络与大语言模型</option>
+<option value="engineering">08 · 训练与工程实践</option>
+<option value="code">09 · 从零手写训练程序</option>
+<option value="quiz">10 · 理解力自测</option>
+<option value="summary">11 · 知识地图与总结</option>
+</select>
+<div class="spacer"></div>
+<span id="readpct">0%</span>
+<button id="exportBtn" class="small">保存 HTML</button>
+</div>
+<div id="readbar"></div>
+</header>
+
+<main class="wrap">
+<div id="home" class="hero">
+<div class="eyebrow">Deep learning · From first principles</div>
+<h1>神经网络究竟是<br><span>怎样学会东西的？</span></h1>
+<p>把人工智能的神秘感剥离之后，一次典型的神经网络训练，本质上是一个由函数、误差、微积分和数值优化构成的反馈闭环。我们将从一个只有两个参数的模型出发，一直推演到深层神经网络与大语言模型。</p>
+<div class="hero-flow">
+<a href="#prediction"><span>01 →</span><b>预测</b><em>我认为是什么？</em></a>
+<a href="#loss"><span>02 →</span><b>损失</b><em>我错得有多严重？</em></a>
+<a href="#backprop"><span>03 →</span><b>反向传播</b><em>如何向后求导？</em></a>
+<a href="#gradient"><span>04 →</span><b>梯度</b><em>各参数影响多大？</em></a>
+<a href="#optimizer"><span>05 →</span><b>优化器</b><em>应该怎样修改？</em></a>
+<a href="#parameters"><span>06 ↻</span><b>新参数</b><em>用新模型再试一次。</em></a>
+</div>
+<div class="herofoot"><span>6 个核心概念</span><span>5 个交互实验</span><span>完整数学推导</span><span>可运行 Python 示例</span><span>理解力自测</span></div>
+</div>
+
+<section id="overview">
+<div class="chapterhead">
+<div class="chapterid">00</div>
+<div><h2>先理解学习的本质</h2><div class="en">The essence of learning</div></div>
+</div>
+<p class="lead">机器学习的核心问题是：当我们无法直接写出解决问题的规则时，能否让机器通过数据，找到一组能够产生良好结果的参数？</p>
+
+<h3>一、从最原始的问题出发</h3>
+<p>假设我们想预测一个人的房屋售价。我们知道面积、位置、房龄、楼层等因素与价格有关，但很难精确写出它们之间全部的关系。</p>
+<div class="two">
+<div class="mini">
+<span class="tag">传统编程</span>
+<h4>人类直接提供规则</h4>
+<div class="math">输入 + 规则 → 输出</div>
+<p>程序员事先知道如何计算，计算机负责执行规则。</p>
+</div>
+<div class="mini">
+<span class="tag g">监督式机器学习</span>
+<h4>利用样本寻找规则</h4>
+<div class="math">输入 + 目标 → 拟合规则</div>
+<p>人类设计模型、目标和学习方法，计算机利用样本寻找合适的参数。</p>
+</div>
+</div>
+
+<p>为了让机器寻找规则，我们首先需要创造一个<strong>可以被调整的函数</strong>。例如：</p>
+<div class="math main">ŷ = f(x; θ)</div>
+<div class="tablewrap">
+<table>
+<thead><tr><th>符号</th><th>含义</th><th>直观理解</th></tr></thead>
+<tbody>
+<tr><td>x</td><td>输入数据</td><td>模型已知的信息</td></tr>
+<tr><td>y</td><td>目标或标签</td><td>希望模型给出的答案</td></tr>
+<tr><td>ŷ</td><td>模型预测</td><td>模型当前给出的答案</td></tr>
+<tr><td>f</td><td>模型函数</td><td>从输入到输出的计算规则</td></tr>
+<tr><td>θ</td><td>可训练参数集合</td><td>模型内部可以调整的数值</td></tr>
+<tr><td>ℓ</td><td>损失函数</td><td>衡量预测与目标之间的不匹配</td></tr>
+<tr><td>η</td><td>学习率</td><td>控制参数更新尺度的超参数</td></tr>
+<tr><td>t</td><td>更新步数</td><td>已经完成的优化次数</td></tr>
+</tbody>
+</table>
+</div>
+<p>符号 θ（Theta）也许只代表两个数字，也许代表数千亿个数字。它可以包括各层权重矩阵、偏置、词嵌入向量、归一化层的可训练系数等。</p>
+
+<h3>二、为什么仅仅拥有数据还不够？</h3>
+<p>假设我给你一台拥有一亿个旋钮的机器。转动任何一个旋钮，都可能对最终的输出产生某种影响。现在要求你找到一组旋钮位置，使机器的输出尽可能接近正确结果。</p>
+<p>即使每个旋钮只有两个档位，也会出现 2<sup>100000000</sup> 种组合。逐个尝试几乎不可行。</p>
+<p>因此，我们需要解决三个根本问题：</p>
+<div class="three">
+<div class="mini"><span class="tag">问题 01</span><h4>如何定义好坏？</h4><p>将期望的行为转化为一个可以计算、比较和优化的目标。</p><b class="blue">损失函数</b></div>
+<div class="mini"><span class="tag">问题 02</span><h4>如何确定方向？</h4><p>不遍历全部参数组合，而是计算当前附近的变化规律。</p><b class="blue">反向传播与梯度</b></div>
+<div class="mini"><span class="tag g">问题 03</span><h4>如何采取行动？</h4><p>利用当前信息、历史信息和更新策略，决定参数如何移动。</p><b class="teal">优化器</b></div>
+</div>
+
+<h3>三、整个训练过程可以压缩成一个数学目标</h3>
+<p>给定包含 N 个样本的数据集，我们可以定义经验风险：</p>
+<div class="math main">
+<span class="line">J(θ) = <span class="frac"><span>1</span><span>N</span></span> ∑<sub>i=1</sub><sup>N</sup> ℓ(f(xᵢ; θ), yᵢ)</span>
+<span class="note">所有训练样本的平均损失</span>
+</div>
+<p>我们希望找到使这个目标尽可能小的参数：</p>
+<div class="math">θ* ∈ arg min<sub>θ</sub> J(θ)</div>
+<p>这里的 <strong>min</strong> 表示最小的目标值，<strong>arg min</strong> 表示取得这个最小值的参数集合。实际训练通常无法保证得到全局最优解，而是在有限资源下寻找一个足够好的近似解。</p>
+<p>如果额外加入正则化，可以写成：</p>
+<div class="math">J(θ) = 数据平均损失 + λR(θ)<span class="note">R 是正则化项，λ 控制正则化强度</span></div>
+
+<h3>四、六个概念不是六种同类的东西</h3>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>概念</th><th>本质类别</th><th>产生的结果</th></tr></thead>
+<tbody>
+<tr><td class="blue">预测</td><td>函数求值</td><td>一个数、向量或张量</td></tr>
+<tr><td class="blue">损失</td><td>目标评价</td><td>通常归约为一个标量</td></tr>
+<tr><td class="blue">反向传播</td><td>求导算法</td><td>各节点和参数的导数</td></tr>
+<tr><td class="blue">梯度</td><td>数学对象</td><td>所有偏导数组成的向量或对应张量</td></tr>
+<tr><td class="teal">优化器</td><td>参数更新算法</td><td>更新量及新的优化器状态</td></tr>
+<tr><td class="teal">新参数</td><td>更新后的模型状态</td><td>下一轮预测使用的参数值</td></tr>
+</tbody>
+</table>
+</div>
+<div class="definition">
+<span class="label">必须建立的第一条认知</span>
+损失告诉我们当前目标值有多大，梯度告诉我们参数发生微小变化时目标将怎样变化，优化器决定具体采取什么行动。<strong>评价、求导、决策，是三个不同的环节。</strong>
+</div>
+
+<h3>五、一张图看懂整个训练闭环</h3>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="输入和参数经过模型得到预测，与目标计算损失，反向求导，优化器更新参数，反馈至模型" viewBox="0 0 620 445"><defs><marker id="af" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L8 4L0 8Z" fill="#3169ca"></path></marker><marker id="ab" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L8 4L0 8Z" fill="#9c6fb7"></path></marker><marker id="au" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L8 4L0 8Z" fill="#13846f"></path></marker></defs><rect x="15" y="13" width="590" height="148" rx="13" fill="#f1f6ff"></rect><text x="31" y="37" fill="#255cd0" font-size="14" font-weight="700">① 前向计算 · Forward</text><g fill="#fff" stroke="#b0c9ed" stroke-width="1.4"><rect x="32" y="57" width="94" height="36" rx="7"></rect><rect x="32" y="108" width="94" height="36" rx="7"></rect><rect x="171" y="72" width="111" height="54" rx="8"></rect><rect x="324" y="72" width="104" height="54" rx="8"></rect><rect x="472" y="72" width="110" height="54" rx="8"></rect><rect x="472" y="23" width="110" height="30" rx="7"></rect></g><g font-size="15" text-anchor="middle" fill="#214a82"><text x="79" y="80">输入 x</text><text x="79" y="131">参数 θₜ</text><text x="226" y="94" font-weight="700">模型 f</text><text x="226" y="113" font-size="12">计算函数值</text><text x="376" y="94" font-weight="700">预测 ŷ</text><text x="376" y="113" font-size="12">模型答案</text><text x="527" y="94" font-weight="700">损失 L</text><text x="527" y="113" font-size="12">衡量好坏</text><text x="527" y="43" font-size="14">目标 y</text></g><g stroke="#3169ca" stroke-width="1.7" fill="none" marker-end="url(#af)"><path d="M126 75H145V88H170" stroke-linecap="round" stroke-linejoin="round"></path><path d="M126 126H145V110H170" stroke-linecap="round" stroke-linejoin="round"></path><path d="M282 99H323" stroke-linecap="round" stroke-linejoin="round"></path><path d="M428 99H471" stroke-linecap="round" stroke-linejoin="round"></path><path d="M527 53V71" stroke-linecap="round" stroke-linejoin="round"></path></g><rect x="150" y="183" width="455" height="103" rx="13" fill="#f7f2fb"></rect><text x="168" y="207" fill="#8156a3" font-size="14" font-weight="700">② 反向求导 · Backward</text><g fill="#fff" stroke="#cdb7e1" stroke-width="1.4"><rect x="371" y="220" width="211" height="47" rx="8"></rect><rect x="171" y="220" width="155" height="47" rx="8"></rect></g><g font-size="15" text-anchor="middle" fill="#714995"><text x="476" y="240" font-weight="700">反向传播</text><text x="476" y="256" font-size="12">沿计算图应用链式法则</text><text x="249" y="240" font-weight="700">梯度 ∇θL</text><text x="249" y="256" font-size="12">各参数的偏导数</text></g><g stroke="#9c6fb7" stroke-width="1.8" fill="none" marker-end="url(#ab)"><path d="M527 126V219" stroke-linecap="round" stroke-linejoin="round"></path><path d="M371 243H327" stroke-linecap="round" stroke-linejoin="round"></path></g><rect x="150" y="308" width="455" height="118" rx="13" fill="#ebf8f4"></rect><text x="168" y="333" fill="#087e70" font-size="14" font-weight="700">③ 参数更新 · Update</text><g fill="#fff" stroke="#9ccfc2" stroke-width="1.4"><rect x="171" y="347" width="155" height="55" rx="8"></rect><rect x="371" y="347" width="211" height="55" rx="8"></rect></g><g font-size="15" text-anchor="middle" fill="#116b5f"><text x="249" y="369" font-weight="700">优化器</text><text x="249" y="389" font-size="12">学习率 + 梯度 + 状态</text><text x="476" y="369" font-weight="700">新参数 θₜ₊₁</text><text x="476" y="389" font-size="12">进入下一轮训练</text></g><g stroke="#13846f" stroke-width="2" fill="none" marker-end="url(#au)"><path d="M249 267V346" stroke-linecap="round" stroke-linejoin="round"></path><path d="M326 375H370" stroke-linecap="round" stroke-linejoin="round"></path><path d="M476 402V416H79V145" stroke-linecap="round" stroke-linejoin="round"></path></g><text x="67" y="290" text-anchor="middle" font-size="13" fill="#087e70" transform="rotate(-90 67 290)">重复迭代</text></svg>
+</div>
+<p class="under">前向传播计算函数值，反向传播计算导数，优化器修改参数。新的参数重新参与前向传播。</p>
+</section>
+
+<section id="playground">
+<div class="chapterhead green">
+<div class="chapterid">∑</div>
+<div><h2>先亲手训练一个模型</h2><div class="en">Interactive training playground</div></div>
+</div>
+<p>为了避免一开始陷入复杂的高维数学，我们先创造一个世界上最简单的可训练模型之一：</p>
+<div class="math main">ŷ = wx + b</div>
+<p>现在只给模型一条训练数据：当输入 <strong>x = 2</strong> 时，正确答案应当是 <strong>y = 5</strong>。模型初始权重 w = 1，偏置 b = 0。</p>
+<div class="lab">
+<div class="labhead"><span class="labnum">实验 01</span><b>六步训练模拟器</b><span class="spacer"></span><span class="pill" id="stepNo">第 0 次更新</span></div>
+<div class="labbody">
+<div class="row between"><b>当前参数</b><span class="mono" id="currentParams">w = 1，b = 0</span></div>
+<p class="smalltext">点击任意步骤，查看它在当前这一轮中的具体计算。</p>
+<div class="chain" id="chain">
+<button data-idx="0" class="chosen"><span class="seq">01 · Forward</span>预测<span class="result" id="c0"></span></button>
+<button data-idx="1"><span class="seq">02 · Loss</span>损失<span class="result" id="c1"></span></button>
+<button data-idx="2"><span class="seq">03 · Backward</span>反向传播<span class="result" id="c2"></span></button>
+<button data-idx="3"><span class="seq">04 · Gradient</span>梯度<span class="result" id="c3"></span></button>
+<button data-idx="4"><span class="seq">05 · Optimizer</span>优化器<span class="result" id="c4"></span></button>
+<button data-idx="5"><span class="seq">06 · Parameters</span>新参数<span class="result" id="c5"></span></button>
+</div>
+<div class="explain" id="stepExplain" aria-live="polite"></div>
+<div class="row between">
+<button id="prevPhase" class="small">← 上一步原理</button>
+<button id="nextPhase" class="small">下一步原理 →</button>
+</div>
+<div class="break"></div>
+<div class="controls">
+<label for="lr">学习率 η</label><output id="lrOut">0.10</output>
+<input id="lr" type="range" min="0" max=".5" step=".01" value=".1">
+</div>
+<div class="row" id="presets">
+<button data-lr="0.02" class="small">缓慢 0.02</button>
+<button data-lr="0.1" class="small active">稳定 0.10</button>
+<button data-lr="0.2" class="small">一步到达 0.20</button>
+<button data-lr="0.4" class="small">震荡 0.40</button>
+<button data-lr="0.45" class="small">发散 0.45</button>
+</div>
+<div class="metrics">
+<div class="metric"><span class="k">当前损失</span><span class="v blue" id="oldLoss"></span><span class="s">更新之前</span></div>
+<div class="metric"><span class="k">下一次损失</span><span class="v teal" id="newLoss"></span><span class="s">更新后的预览</span></div>
+<div class="metric"><span class="k">损失变化</span><span class="v" id="lossDelta"></span><span class="s">相对于当前损失</span></div>
+</div>
+<div class="graph"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="损失抛物线和当前预测与下一次预测的位置" id="lossGraph" viewBox="0 0 600 310"></svg></div>
+<div class="legend"><span><i class="dot" style="background: rgb(37, 92, 208);"></i>当前预测</span><span><i class="dot" style="background: rgb(8, 126, 112);"></i>更新后预测</span><span><i class="dot" style="background: rgb(183, 96, 20);"></i>正确答案</span></div>
+<p class="under">横轴为预测值 ŷ，纵轴为损失 L。图形会自动缩放，以便观察局部变化。</p>
+<div class="status" id="lrStatus"></div>
+<div class="row">
+<button class="primary" id="trainOnce">执行 1 次更新</button>
+<button id="trainTen">连续更新 10 次</button>
+<button id="trainReset">恢复初始状态</button>
+</div>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>更新次数</th><th>w</th><th>b</th><th>预测 ŷ</th><th>损失 L</th></tr></thead>
+<tbody id="history"></tbody>
+</table>
+</div>
+<p class="smalltext">保留最近 7 条记录。更改学习率只影响下一次更新，不会修改历史结果。极端发散时模拟器会暂停，避免数值溢出。</p>
+</div>
+</div>
+<h3>默认情况下，第一次更新发生了什么？</h3>
+<ol class="formulaSteps">
+<li><b>预测：模型先给出一个答案。</b><div class="math">ŷ = 1 × 2 + 0 = 2</div></li>
+<li><b>损失：将偏差转化为代价。</b><div class="math">L = ½(2 − 5)² = 4.5</div></li>
+<li><b>反向传播：从损失开始向前面的变量求导。</b><div class="math">∂L / ∂ŷ = ŷ − y = −3</div></li>
+<li><b>梯度：计算 w 和 b 对损失的局部影响。</b><div class="math">∂L / ∂w = −3 × 2 = −6<br>∂L / ∂b = −3 × 1 = −3</div></li>
+<li><b>优化器：采用学习率为 0.1 的梯度下降。</b><div class="math">Δw = −0.1 × (−6) = 0.6<br>Δb = −0.1 × (−3) = 0.3</div></li>
+<li><b>新参数：将更新量真正作用于模型。</b><div class="math">w′ = 1.6，b′ = 0.3<br>ŷ′ = 1.6 × 2 + 0.3 = 3.5<br>L′ = ½(3.5 − 5)² = 1.125</div></li>
+</ol>
+<div class="definition green">
+<span class="label">已经发生了一次真正的机器学习</span>
+没有人直接告诉模型 w 应该变成 1.6、b 应该变成 0.3。我们只提供了输入、目标、损失定义和更新规则。参数变化是通过数学计算得到的。经过一次更新，损失从 4.5 降到了 1.125，下降了 <strong>75%</strong>。
+</div>
+<p>接下来，我们将把这个例子中的每一个环节拆解到数学底层。</p>
+</section>
+
+<section id="prediction">
+<div class="chapterhead">
+<div class="chapterid">01</div>
+<div><h2>预测：让参数变成答案</h2><div class="en">Prediction · Forward propagation</div></div>
+</div>
+<div class="definition">
+<span class="label">严格定义</span>
+预测是给定输入 x 和当前参数 θ，按照模型定义的运算规则计算输出 ŷ 的过程。对于神经网络，这一计算过程通常叫作前向传播。
+</div>
+<h3>1.1 为什么模型必须是可调节的函数？</h3>
+<p>考虑一个固定函数：</p>
+<div class="math">f(x) = 2x + 1</div>
+<p>它可以计算，却无法通过调整内部参数来适应新数据。现在，把其中的数字换成变量：</p>
+<div class="math">f(x; w, b) = wx + b</div>
+<p>此时，我们拥有的就不再是单独一条直线，而是由不同 w 和 b 决定的一整个函数族。</p>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="三个不同参数的线性函数和同一个目标点" viewBox="0 0 600 310"><g stroke="#e4eaf1" stroke-width="1"><path d="M65 40H560M65 92H560M65 144H560M65 196H560M65 248H560" stroke-linecap="round" stroke-linejoin="round"></path><path d="M65 40V248M175 40V248M285 40V248M395 40V248M505 40V248" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M65 25V248H570" fill="none" stroke="#73899e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><g fill="#718296" font-size="13" text-anchor="middle"><text x="65" y="268">0</text><text x="175" y="268">1</text><text x="285" y="268">2</text><text x="395" y="268">3</text><text x="505" y="268">4</text><text x="47" y="253">0</text><text x="47" y="201">2</text><text x="47" y="149">4</text><text x="47" y="97">6</text><text x="47" y="45">8</text></g><text x="575" y="265" fill="#607487" font-size="14">x</text><text x="40" y="20" fill="#607487" font-size="14">ŷ</text><path d="M65 248L560 131" stroke="#255cd0" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><path d="M65 222L450 40" stroke="#087e70" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><path d="M65 170L560 111.5" stroke="#a7b1bf" stroke-width="2.3" fill="none" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M285 248V118H65" stroke="#c07a37" fill="none" stroke-dasharray="4 4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="285" cy="118" r="6" fill="#b76014" stroke="white" stroke-width="2"></circle><circle cx="285" cy="196" r="5" fill="#255cd0" stroke="white" stroke-width="2"></circle><text x="298" y="105" font-size="14" fill="#a45012" font-weight="600">目标 (2, 5)</text><text x="296" y="215" font-size="13" fill="#255cd0">初始预测 (2, 2)</text><g font-size="13" font-weight="600"><text x="458" y="52" fill="#087e70">2x + 1</text><text x="490" y="153" fill="#255cd0">x</text><text x="415" y="98" fill="#7d8b9d">0.5x + 3</text></g><text x="310" y="295" font-size="13" fill="#526579" text-anchor="middle">改变参数，改变的是整个输入到输出的映射</text></svg>
+</div>
+<p>权重 w 决定直线的斜率，偏置 b 决定截距。训练就是在这个函数族里寻找更适合数据的成员。</p>
+<div class="definition green">
+<span class="label">从数值到知识</span>
+神经网络的许多能力并不是以人类可读的规则清单存在，而是分布在大量参数及其相互作用中。更新参数，本质上是在改变模型如何处理信息。
+</div>
+
+<h3>1.2 从一个输入扩展到多个输入</h3>
+<p>假设输入不再是单独一个数字，而是一个拥有 d 个特征的向量：</p>
+<div class="math">x = [x₁, x₂, …, x<sub>d</sub>]<sup>T</sup></div>
+<p>每个特征拥有自己的权重：</p>
+<div class="math">z = w₁x₁ + w₂x₂ + … + w<sub>d</sub>x<sub>d</sub> + b<br>= w<sup>T</sup>x + b</div>
+<p>这就是一个仿射变换。一个神经元通常在这个变换之后再接一个激活函数：</p>
+<div class="math main">a = σ(w<sup>T</sup>x + b)</div>
+
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="单个人工神经元的输入、权重、加权求和、偏置、激活与输出" viewBox="0 0 600 277"><defs><marker id="aneuron" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L8 4L0 8Z" fill="#7990ac"></path></marker></defs><g fill="#edf3ff" stroke="#a8c3eb" stroke-width="1.4"><circle cx="52" cy="48" r="25"></circle><circle cx="52" cy="132" r="25"></circle><circle cx="52" cy="216" r="25"></circle></g><g text-anchor="middle" font-size="19" fill="#255cd0"><text x="52" y="54">x₁</text><text x="52" y="138">x₂</text><text x="52" y="222">x₃</text></g><g stroke="#7990ac" stroke-width="1.6" fill="none" marker-end="url(#aneuron)"><path d="M77 48L207 115" stroke-linecap="round" stroke-linejoin="round"></path><path d="M77 132H202" stroke-linecap="round" stroke-linejoin="round"></path><path d="M77 216L207 149" stroke-linecap="round" stroke-linejoin="round"></path><path d="M248 64V88" stroke-linecap="round" stroke-linejoin="round"></path><path d="M293 132H354" stroke-linecap="round" stroke-linejoin="round"></path><path d="M466 132H513" stroke-linecap="round" stroke-linejoin="round"></path></g><g font-size="15" fill="#255cd0" text-anchor="middle"><text x="139" y="65">w₁</text><text x="139" y="116">w₂</text><text x="139" y="205">w₃</text></g><rect x="207" y="22" width="82" height="40" rx="8" fill="#fff5e7" stroke="#e4bb88"></rect><text x="248" y="47" text-anchor="middle" fill="#a65a1b" font-size="15">偏置 b</text><circle cx="248" cy="132" r="44" fill="#edf3ff" stroke="#8aafe7" stroke-width="1.5"></circle><text x="248" y="144" text-anchor="middle" fill="#255cd0" font-family="Georgia" font-size="36">∑</text><rect x="355" y="96" width="111" height="72" rx="11" fill="#eaf8f4" stroke="#83c2b4" stroke-width="1.5"></rect><text x="410" y="125" fill="#087e70" text-anchor="middle" font-size="20">σ(z)</text><text x="410" y="149" fill="#087e70" text-anchor="middle" font-size="13">非线性激活</text><circle cx="545" cy="132" r="31" fill="#eaf8f4" stroke="#83c2b4" stroke-width="1.5"></circle><text x="545" y="139" fill="#087e70" font-size="22" text-anchor="middle">a</text><g fill="#526579" font-size="13" text-anchor="middle"><text x="248" y="205">加权求和</text><text x="323" y="119">z</text><text x="545" y="188">输出</text><text x="300" y="257">输入特征 → 线性组合 → 非线性变换 → 输出</text></g></svg>
+</div>
+
+<h3>1.3 为什么神经网络需要非线性？</h3>
+<p>如果我们把两个没有激活函数的仿射层叠加：</p>
+<div class="math">
+h = W₁x + b₁<br>
+ŷ = W₂h + b₂<br>
+= W₂W₁x + W₂b₁ + b₂
+</div>
+<p>令 W = W₂W₁，b = W₂b₁ + b₂，就会得到：</p>
+<div class="math">ŷ = Wx + b</div>
+<p>无论叠加多少个纯仿射层，最终仍可以合并为一个仿射变换。层数增加了，但并没有因此获得表达一般非线性函数的能力。</p>
+<p>引入非线性激活函数之后，模型可以构造更加复杂的输入输出关系。</p>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>激活函数</th><th>数学形式</th><th>主要特点</th></tr></thead>
+<tbody>
+<tr><td>ReLU</td><td>max(0, z)</td><td>正区间导数为 1，计算简单；负区间导数为 0。</td></tr>
+<tr><td>Sigmoid</td><td>1 / (1 + e<sup>−z</sup>)</td><td>输出在 0 到 1 之间，适合二分类概率建模；饱和区梯度小。</td></tr>
+<tr><td>Tanh</td><td>tanh(z)</td><td>输出在 −1 到 1 之间，关于原点对称。</td></tr>
+<tr><td>GELU</td><td>zΦ(z)</td><td>平滑的非线性变换，Φ 为标准正态分布的累积分布函数。</td></tr>
+<tr><td>SiLU</td><td>z · sigmoid(z)</td><td>平滑自门控激活，常用于现代深度网络。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>1.4 从神经元到完整神经网络</h3>
+<p>一层神经网络可以同时包含许多个神经元。将各神经元的权重向量排列成矩阵，就得到：</p>
+<div class="math">
+a<sup>(0)</sup> = x<br>
+z<sup>(l)</sup> = W<sup>(l)</sup>a<sup>(l−1)</sup> + b<sup>(l)</sup><br>
+a<sup>(l)</sup> = σ<sup>(l)</sup>(z<sup>(l)</sup>)
+</div>
+<p>其中 l 是层编号。第 l 层接收上一层的输出，并将计算结果传递给下一层。</p>
+<p>一个深层网络可以看作许多函数的复合：</p>
+<div class="math main">f(x) = f<sub>K</sub>(f<sub>K−1</sub>(…f₁(x)))</div>
+<p>这一点极其重要。<strong>前向传播之所以是逐层进行的，是因为神经网络是复合函数；反向传播之所以能够逐层进行，也是因为微积分有链式法则。</strong></p>
+
+<h3>1.5 预测不一定是最终答案</h3>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>任务</th><th>模型原始输出</th><th>转换后的预测</th></tr></thead>
+<tbody>
+<tr><td>房价回归</td><td>一个实数</td><td>预测价格</td></tr>
+<tr><td>二分类</td><td>一个 logit</td><td>通过 Sigmoid 得到概率</td></tr>
+<tr><td>多分类</td><td>多个 logits</td><td>通过 Softmax 得到类别概率</td></tr>
+<tr><td>图像分割</td><td>每个像素的类别得分</td><td>像素级类别或概率</td></tr>
+<tr><td>语言模型</td><td>词表中各 Token 的得分</td><td>下一 Token 的条件概率分布</td></tr>
+</tbody>
+</table>
+</div>
+<p>Logit 是模型输出的未归一化得分。训练分类网络时，通常不会先使用 argmax 选择一个离散类别再计算损失，因为这个操作的梯度几乎处处为零。训练通常直接使用 logits 和可微损失函数。</p>
+<div class="definition warn">
+<span class="label">预测与学习的区别</span>
+仅仅执行预测，不意味着模型已经学习。对于普通推理过程，模型通常只进行前向计算，参数保持不变。要产生参数层面的学习，还需要评价结果并实际更新参数。
+</div>
+</section>
+
+<section id="loss">
+<div class="chapterhead">
+<div class="chapterid">02</div>
+<div><h2>损失：把目标翻译成数学</h2><div class="en">Loss function · Objective</div></div>
+</div>
+<div class="definition">
+<span class="label">严格定义</span>
+损失函数是一个将模型预测、目标以及可能的其他信息映射为代价的函数。它定义了模型在训练过程中需要尽量减少什么。
+</div>
+<div class="math main">L = ℓ(ŷ, y)</div>
+<h3>2.1 为什么需要把错误变成一个数字？</h3>
+<p>人类可以说“预测得不好”“这个答案差不多”“这个错误非常严重”。但为了进行数值优化，必须给出明确的比较标准。</p>
+<p>如果两个模型分别预测了 3 和 7，而正确答案是 5，哪一个更好？这取决于任务怎样定义代价：</p>
+<ul>
+<li>如果高估和低估的代价一样，它们可能同样不好。</li>
+<li>如果低估医疗风险比高估更危险，低估可能需要更高的惩罚。</li>
+<li>如果预测的是库存数量，缺货与积压的成本也可能不同。</li>
+</ul>
+<p><strong>损失函数并不是自然界唯一存在的标准答案，而是设计者对任务目标的数学表达。</strong></p>
+
+<h3>2.2 从误差到平方损失</h3>
+<p>定义有符号误差：</p>
+<div class="math">e = ŷ − y</div>
+<p>如果直接用误差之和作为目标，就可能发生抵消。例如一个样本误差为 +10，另一个为 −10，平均误差为 0，但并不意味着预测正确。</p>
+<p>一种自然的处理方式是取平方：</p>
+<div class="math main">L = ½(ŷ − y)² = ½e²</div>
+<p>这个设计具有几个有价值的性质：</p>
+<ol>
+<li><strong>非负性：</strong>任何误差的平方都不小于 0。</li>
+<li><strong>对称性：</strong>同样大小的正负误差受到相同的惩罚。</li>
+<li><strong>强调大误差：</strong>误差增大一倍，损失增大四倍。</li>
+<li><strong>可微性：</strong>便于使用微积分进行优化。</li>
+</ol>
+<p>为什么要乘以 ½？因为求导时可以抵消平方产生的系数 2：</p>
+<div class="math">
+<span class="frac"><span>∂L</span><span>∂ŷ</span></span>
+= ½ × 2(ŷ − y)
+= ŷ − y
+</div>
+<p>这个系数不会改变单独平方损失的最优解，但会改变梯度尺度，并影响固定学习率下的实际更新量。通常所说的 MSE 是误差平方的平均值，未必包含 ½。</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>预测 ŷ</th><th>误差 e</th><th>损失 ½e²</th><th>∂L/∂ŷ</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>−5</td><td>12.5</td><td class="blue">−5</td></tr>
+<tr><td>2</td><td>−3</td><td>4.5</td><td class="blue">−3</td></tr>
+<tr><td>4</td><td>−1</td><td>0.5</td><td class="blue">−1</td></tr>
+<tr><td>5</td><td>0</td><td>0</td><td class="teal">0</td></tr>
+<tr><td>6</td><td>1</td><td>0.5</td><td class="orange">1</td></tr>
+<tr><td>8</td><td>3</td><td>4.5</td><td class="orange">3</td></tr>
+<tr><td>10</td><td>5</td><td>12.5</td><td class="orange">5</td></tr>
+</tbody>
+</table>
+</div>
+<p>观察表格中的 2 和 8：它们的损失完全一样，但导数的方向相反。仅仅知道损失是 4.5，并不足以知道应该让预测增大还是减小。<strong>导数补充了损失值本身不包含的方向信息。</strong></p>
+
+<h3>2.3 为什么不同任务必须使用不同的损失？</h3>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>损失</th><th>单样本形式</th><th>倾向与用途</th></tr></thead>
+<tbody>
+<tr><td>平方损失</td><td>(ŷ − y)²</td><td>连续值回归，对大误差敏感。</td></tr>
+<tr><td>绝对误差 MAE</td><td>|ŷ − y|</td><td>较不易被极端误差主导。</td></tr>
+<tr><td>Huber</td><td>小误差平方，大误差线性</td><td>在平滑性和抗异常值之间折中。</td></tr>
+<tr><td>二元交叉熵</td><td>−y ln p − (1−y) ln(1−p)</td><td>二分类和独立多标签概率建模。</td></tr>
+<tr><td>多类交叉熵</td><td>−∑ yᵢ ln pᵢ</td><td>互斥类别、语言模型等。</td></tr>
+<tr><td>分位数损失</td><td>max(τr, (τ−1)r)，r=y−ŷ</td><td>不对称代价、条件分位数预测。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>2.4 更深一层：损失决定模型在学习什么统计量</h3>
+<p>假设同样的输入 x 可能产生多个正确结果。比如相似房屋的实际成交价也可能不同。此时模型究竟应该预测什么？</p>
+<p>假设模型只能输出一个数字 a。如果目标是最小化期望平方损失：</p>
+<div class="math">R(a) = E[(Y − a)² | X = x]</div>
+<p>展开并对 a 求导，在二阶矩有限时：</p>
+<div class="math">
+R′(a) = 2a − 2E[Y | X = x]<br>
+R′(a) = 0<br>
+a* = E[Y | X = x]
+</div>
+<p>因此，平方损失对应的理想预测是<strong>条件均值</strong>。而绝对误差对应的理想预测是<strong>条件中位数</strong>。</p>
+<div class="two">
+<div class="mini">
+<span class="tag">假设观察值</span>
+<h4>1、2、3、4、100</h4>
+<p>有一个非常大的异常值。</p>
+<div class="math">均值 = 22<br>中位数 = 3</div>
+</div>
+<div class="mini">
+<span class="tag g">改变损失，改变答案</span>
+<h4>同一份数据，不同目标</h4>
+<p>最小化平方损失时，最佳常数是 22。</p>
+<p>最小化绝对误差时，最佳常数是 3。</p>
+</div>
+</div>
+<p>模型没有凭空决定什么是“正确的代表值”。是我们的目标函数决定了它应该逼近哪一种统计量。</p>
+
+<h3>2.5 分类任务为什么常用交叉熵？</h3>
+<p>假设需要从猫、狗、鸟三个类别中进行判断，真实类别是猫。神经网络最后给出三个未经归一化的得分：</p>
+<div class="math">z = [z₁, z₂, z₃]</div>
+<p>通过 Softmax 将得分转为概率：</p>
+<div class="math main">
+pᵢ = <span class="frac"><span>e<sup>zᵢ</sup></span><span>∑ⱼ e<sup>zⱼ</sup></span></span>
+</div>
+<p>指数函数使每个结果为正，除以总和使所有概率相加为 1。对于真实类别 k，硬标签交叉熵为：</p>
+<div class="math main">L = −ln p<sub>k</sub></div>
+<p>当模型赋予正确类别的概率越来越接近 1 时，损失趋近于 0；当正确类别概率趋近于 0 时，损失趋向正无穷。</p>
+
+<div class="lab">
+<div class="labhead"><span class="labnum">实验 02</span><b>预测概率、交叉熵与梯度</b></div>
+<div class="labbody">
+<p>真实类别为猫。改变猫的原始得分，观察三个类别的概率、损失和梯度如何同时变化。</p>
+<div class="controls">
+<label for="logit">猫的 Logit：z₁</label><output id="logitOut">2.0</output>
+<input id="logit" type="range" min="-7" max="9" step=".1" value="2">
+</div>
+<div class="row"><span class="pill">狗：z₂ = 1</span><span class="pill">鸟：z₃ = 0</span><button class="small" id="logitReset">重置</button></div>
+<div id="probBars" style="margin-top: 20px;">
+<div class="probrow"><b class="teal">猫 ✓</b><div class="probtrack"><div id="pbar0" class="probfill true"></div></div><span class="probval" id="pval0"></span></div>
+<div class="probrow"><span>狗</span><div class="probtrack"><div id="pbar1" class="probfill"></div></div><span class="probval" id="pval1"></span></div>
+<div class="probrow"><span>鸟</span><div class="probtrack"><div id="pbar2" class="probfill"></div></div><span class="probval" id="pval2"></span></div>
+</div>
+<div class="metrics">
+<div class="metric"><span class="k">交叉熵损失</span><span id="ceLoss" class="v blue"></span><span class="s">−ln p₁</span></div>
+<div class="metric"><span class="k">猫的得分梯度</span><span id="ceGrad" class="v teal"></span><span class="s">p₁ − 1</span></div>
+<div class="metric"><span class="k">当前最高概率</span><span id="cePred" class="v"></span><span class="s">预测类别</span></div>
+</div>
+<div class="graph"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="正确类别的得分变化对应的交叉熵曲线" id="ceGraph" viewBox="0 0 600 260"></svg></div>
+<div class="math" id="ceFormula"></div>
+<div id="ceStatus" class="status"></div>
+<p class="smalltext">这里的梯度是对三个 logits 的梯度，并不是直接对网络全部参数的梯度。后者还需要继续应用链式法则。</p>
+</div>
+</div>
+
+<h3>2.6 交叉熵与概率论之间的关系</h3>
+<p>如果我们认为训练样本在给定输入条件下独立，并希望模型为观察到的正确标签赋予尽可能高的概率，那么可以最大化似然：</p>
+<div class="math">𝓛(θ) = ∏<sub>i=1</sub><sup>N</sup> p<sub>θ</sub>(yᵢ | xᵢ)</div>
+<p>许多小概率连乘容易出现数值下溢。由于对数是严格单调递增的函数，最大化似然等价于最大化对数似然：</p>
+<div class="math">ln 𝓛(θ) = ∑<sub>i=1</sub><sup>N</sup> ln p<sub>θ</sub>(yᵢ | xᵢ)</div>
+<p>再取负号，将最大化转化为最小化：</p>
+<div class="math main">J(θ) = −<span class="frac"><span>1</span><span>N</span></span> ∑ᵢ ln p<sub>θ</sub>(yᵢ | xᵢ)</div>
+<p>这就是平均负对数似然。对于使用类别分布和硬标签的分类任务，它与交叉熵损失一致。</p>
+
+<details open="">
+<summary>深入推导：为什么 Softmax + 交叉熵的梯度是 p − y？</summary>
+<div class="detailcontent">
+<p>设真实目标分布为 q，且 ∑ᵢqᵢ = 1。交叉熵为：</p>
+<div class="math">L = −∑ᵢ qᵢ ln pᵢ</div>
+<p>将 Softmax 的对数代入：</p>
+<div class="math">ln pᵢ = zᵢ − ln ∑ⱼ e<sup>zⱼ</sup></div>
+<p>整理得到：</p>
+<div class="math">L = −∑ᵢqᵢzᵢ + ln ∑ⱼe<sup>zⱼ</sup></div>
+<p>对 z<sub>k</sub> 求偏导：</p>
+<div class="math">
+<span class="frac"><span>∂L</span><span>∂z<sub>k</sub></span></span>
+= −q<sub>k</sub> +
+<span class="frac"><span>e<sup>zₖ</sup></span><span>∑ⱼe<sup>zⱼ</sup></span></span>
+= p<sub>k</sub> − q<sub>k</sub>
+</div>
+<p>对于正确类别，q<sub>k</sub> = 1，得分梯度通常为负，梯度下降会直接推动这个得分增大；对于其他类别，q<sub>k</sub> = 0，得分梯度为正。</p>
+<p>即使交叉熵可以非常大，对单个 logit 的这个导数仍在 −1 到 1 之间。损失大小与梯度大小绝不是同一个概念。</p>
+</div>
+</details>
+
+<details>
+<summary>深入延伸：交叉熵、信息熵与 KL 散度</summary>
+<div class="detailcontent">
+<p>若真实分布是 q，预测分布是 p，则：</p>
+<div class="math">H(q, p) = −∑ᵢ qᵢ ln pᵢ</div>
+<p>它可以分解为：</p>
+<div class="math">H(q, p) = H(q) + D<sub>KL</sub>(q ‖ p)</div>
+<p>其中 H(q) 描述真实分布自身的不确定性，KL 散度描述预测分布相对真实分布的额外代价。当 q 固定时，最小化交叉熵等价于最小化 KL 散度。</p>
+<p>这也解释了为什么在具有内在随机性的任务中，即使模型完美学到了真实条件分布，期望交叉熵也未必能降到零。</p>
+</div>
+</details>
+<details>
+<summary>工程细节：为什么分类损失通常直接接收 logits？</summary>
+<div class="detailcontent">
+<p>当 z 很大时，直接计算 e<sup>z</sup> 可能溢出。实际实现使用稳定的 LogSumExp：</p>
+<div class="math">m = maxᵢ zᵢ<br>ln ∑ᵢ e<sup>zᵢ</sup> = m + ln ∑ᵢ e<sup>zᵢ−m</sup></div>
+<p>减去最大值不会改变 Softmax 分布，却能显著改善数值稳定性。使用 PyTorch 的 <code>CrossEntropyLoss</code> 时通常直接输入 logits，而不是先手动调用 Softmax。</p>
+</div>
+</details>
+
+<h3>2.7 损失不等于真实世界的最终目标</h3>
+<p>假设两个模型对正确类别分别给出 51% 和 99% 的概率，并且该类别都是最高概率类别。两者的分类准确率可能完全一样，但交叉熵差别很大。</p>
+<p>准确率关心“是否选对”，交叉熵还关心“给正确答案分配了多少概率”。对于很多任务，真正关心的指标不方便直接求导，因此需要使用可优化的代理目标。</p>
+<div class="definition warn">
+<span class="label">目标错位问题</span>
+优化器只能依据被提供的目标工作。若损失函数遗漏了真实任务中的重要代价，训练可以非常成功地降低损失，却仍然没有解决人类真正想解决的问题。
+</div>
+</section>
+
+<section id="backprop">
+<div class="chapterhead">
+<div class="chapterid">03</div>
+<div><h2>反向传播：高效计算因果链上的导数</h2><div class="en">Backpropagation · Reverse-mode automatic differentiation</div></div>
+</div>
+<div class="definition">
+<span class="label">严格定义</span>
+反向传播是沿计算图的逆拓扑顺序，反复应用微积分链式法则，高效计算标量目标对各个中间变量和参数的导数的算法。它是反向模式自动微分在神经网络中的典型应用。
+</div>
+<p>这一节是理解深度学习最关键的数学桥梁。我们要解决的问题是：</p>
+<p class="lead">最终损失发生在网络最末端，但第一层的某一个权重也影响了这个损失。怎样知道它究竟产生了多大的局部影响？</p>
+
+<h3>3.1 从变化率开始，而不是从公式开始</h3>
+<p>假设变量 x 发生一个很小的变化，引起 u 变化；u 的变化又引起 v 变化；v 最终影响 L：</p>
+<div class="flowrow">
+<div class="flownode"><span class="n">x</span><small>输入变量</small></div><div class="flowarrow">→</div>
+<div class="flownode"><span class="n">u</span><small>第一步计算</small></div><div class="flowarrow">→</div>
+<div class="flownode"><span class="n">v</span><small>第二步计算</small></div><div class="flowarrow">→</div>
+<div class="flownode"><span class="n">L</span><small>最终损失</small></div>
+</div>
+<p>对于足够小的变化量：</p>
+<div class="math">
+Δu ≈ <span class="frac"><span>du</span><span>dx</span></span> Δx<br>
+Δv ≈ <span class="frac"><span>dv</span><span>du</span></span> Δu<br>
+ΔL ≈ <span class="frac"><span>dL</span><span>dv</span></span> Δv
+</div>
+<p>将它们逐层代入：</p>
+<div class="math">
+ΔL ≈
+<span class="frac"><span>dL</span><span>dv</span></span>
+<span class="frac"><span>dv</span><span>du</span></span>
+<span class="frac"><span>du</span><span>dx</span></span> Δx
+</div>
+<p>在极限意义下得到链式法则：</p>
+<div class="math main">
+<span class="frac"><span>dL</span><span>dx</span></span> =
+<span class="frac"><span>dL</span><span>dv</span></span>
+<span class="frac"><span>dv</span><span>du</span></span>
+<span class="frac"><span>du</span><span>dx</span></span>
+</div>
+<p>直观理解：如果第一步将变化放大 2 倍，第二步放大 3 倍，第三步放大 4 倍，那么这一条路径在当前点附近的整体变化率就是 2 × 3 × 4 = 24。</p>
+<div class="definition green">
+<span class="label">反向传播最核心的规律</span>
+沿同一条依赖路径，局部导数相乘；当一个变量通过多条路径影响损失时，各条路径的导数贡献相加。
+</div>
+
+<h3>3.2 把简单模型拆成计算图</h3>
+<p>仍使用我们的例子，但不把它视为一条完整公式，而是分成若干基本运算：</p>
+<div class="math">
+u = wx<br>
+ŷ = u + b<br>
+e = ŷ − y<br>
+L = ½e²
+</div>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="简单线性模型计算图，蓝色前向传播，紫色为反向传播的导数" viewBox="0 0 620 345"><defs><marker id="cgf" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L7 3.5L0 7Z" fill="#497dc7"></path></marker><marker id="cgb" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L7 3.5L0 7Z" fill="#8e5fb3"></path></marker></defs><text x="18" y="25" font-size="14" fill="#255cd0" font-weight="700">前向：计算数值 →</text><g fill="#edf3ff" stroke="#a5c3ef" stroke-width="1.4"><rect x="16" y="46" width="85" height="38" rx="7"></rect><rect x="16" y="107" width="85" height="38" rx="7"></rect><rect x="141" y="78" width="87" height="58" rx="8"></rect><rect x="267" y="78" width="87" height="58" rx="8"></rect><rect x="392" y="78" width="87" height="58" rx="8"></rect><rect x="516" y="78" width="87" height="58" rx="8"></rect><rect x="267" y="18" width="87" height="34" rx="7"></rect><rect x="392" y="18" width="87" height="34" rx="7"></rect></g><g font-size="15" fill="#214a82" text-anchor="middle"><text x="58" y="70">w = 1</text><text x="58" y="131">x = 2</text><text x="184" y="100">乘法 ×</text><text x="184" y="122" font-weight="700">u = 2</text><text x="310" y="100">加法 +</text><text x="310" y="122" font-weight="700">ŷ = 2</text><text x="435" y="100">减法 −</text><text x="435" y="122" font-weight="700">e = −3</text><text x="559" y="100">平方 × ½</text><text x="559" y="122" font-weight="700">L = 4.5</text><text x="310" y="40">b = 0</text><text x="435" y="40">y = 5</text></g><g fill="none" stroke="#497dc7" stroke-width="1.7" marker-end="url(#cgf)"><path d="M101 65H120V95H140" stroke-linecap="round" stroke-linejoin="round"></path><path d="M101 126H120V119H140" stroke-linecap="round" stroke-linejoin="round"></path><path d="M228 107H266" stroke-linecap="round" stroke-linejoin="round"></path><path d="M354 107H391" stroke-linecap="round" stroke-linejoin="round"></path><path d="M479 107H515" stroke-linecap="round" stroke-linejoin="round"></path><path d="M310 52V77" stroke-linecap="round" stroke-linejoin="round"></path><path d="M435 52V77" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M16 162H604" stroke="#dce5ef" stroke-dasharray="5 4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><text x="18" y="186" font-size="14" fill="#7950b5" font-weight="700">← 反向：传递损失对各节点的导数</text><g fill="#f6effc" stroke="#cfb6e7" stroke-width="1.3"><rect x="516" y="214" width="87" height="58" rx="8"></rect><rect x="392" y="214" width="87" height="58" rx="8"></rect><rect x="267" y="214" width="87" height="58" rx="8"></rect><rect x="141" y="214" width="87" height="58" rx="8"></rect><rect x="16" y="214" width="87" height="58" rx="8"></rect><rect x="267" y="293" width="87" height="36" rx="7"></rect></g><g fill="#75489a" text-anchor="middle" font-size="14"><text x="559" y="235">∂L/∂L</text><text x="559" y="257" font-size="17" font-weight="700">1</text><text x="435" y="235">∂L/∂e</text><text x="435" y="257" font-size="17" font-weight="700">−3</text><text x="310" y="235">∂L/∂ŷ</text><text x="310" y="257" font-size="17" font-weight="700">−3</text><text x="184" y="235">∂L/∂u</text><text x="184" y="257" font-size="17" font-weight="700">−3</text><text x="59" y="235">∂L/∂w</text><text x="59" y="257" font-size="17" font-weight="700">−6</text><text x="310" y="316" font-size="13">∂L/∂b = −3</text></g><g fill="none" stroke="#8e5fb3" stroke-width="1.7" marker-end="url(#cgb)"><path d="M516 243H480" stroke-linecap="round" stroke-linejoin="round"></path><path d="M392 243H355" stroke-linecap="round" stroke-linejoin="round"></path><path d="M267 243H229" stroke-linecap="round" stroke-linejoin="round"></path><path d="M141 243H104" stroke-linecap="round" stroke-linejoin="round"></path><path d="M310 272V292" stroke-linecap="round" stroke-linejoin="round"></path></g><g fill="#8e5fb3" font-size="12" text-anchor="middle"><text x="497" y="231">×−3</text><text x="373" y="231">×1</text><text x="247" y="231">×1</text><text x="122" y="231">×2</text></g></svg>
+</div>
+
+<h3>3.3 为什么反向传播从 1 开始？</h3>
+<p>损失对它自身的导数等于 1：</p>
+<div class="math">∂L / ∂L = 1</div>
+<p>这就是标量损失反向传播的起始信号。之后，每个节点都把接收到的上游导数与自身的局部导数结合起来。</p>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>前向操作</th><th>输入</th><th>局部导数</th><th>上游导数为 g 时的反传结果</th></tr></thead>
+<tbody>
+<tr><td>z = a + b</td><td>a, b</td><td>1, 1</td><td>g, g</td></tr>
+<tr><td>z = a − b</td><td>a, b</td><td>1, −1</td><td>g, −g</td></tr>
+<tr><td>z = ab</td><td>a, b</td><td>b, a</td><td>gb, ga</td></tr>
+<tr><td>z = a²</td><td>a</td><td>2a</td><td>2ag</td></tr>
+<tr><td>z = e<sup>a</sup></td><td>a</td><td>e<sup>a</sup></td><td>ge<sup>a</sup></td></tr>
+<tr><td>z = ln a</td><td>a &gt; 0</td><td>1/a</td><td>g/a</td></tr>
+<tr><td>z = ReLU(a)</td><td>a</td><td>1 或 0</td><td>正区间传递 g，负区间传递 0</td></tr>
+<tr><td>z = sigmoid(a)</td><td>a</td><td>z(1−z)</td><td>gz(1−z)</td></tr>
+</tbody>
+</table>
+</div>
+<p>在我们的例子中，w 通过乘法节点影响 u：</p>
+<div class="math">
+<span class="frac"><span>∂L</span><span>∂w</span></span> =
+<span class="frac"><span>∂L</span><span>∂u</span></span>
+<span class="frac"><span>∂u</span><span>∂w</span></span>
+= (−3) × 2 = −6
+</div>
+<p>而 b 通过加法节点影响 ŷ：</p>
+<div class="math">
+<span class="frac"><span>∂L</span><span>∂b</span></span> =
+<span class="frac"><span>∂L</span><span>∂ŷ</span></span>
+<span class="frac"><span>∂ŷ</span><span>∂b</span></span>
+= (−3) × 1 = −3
+</div>
+
+<h3>3.4 更复杂的情况：一个参数通过多条路径影响结果</h3>
+<p>考虑函数：</p>
+<div class="math">u = w²，v = 3w，L = u + v</div>
+<p>这里 w 被重复使用。它既通过 u 这条路径影响损失，又通过 v 影响损失。</p>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一个变量通过两条路径影响最终损失，导数贡献相加" viewBox="0 0 550 220"><defs><marker id="brancha" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L7 3.5L0 7Z" fill="#6687b5"></path></marker></defs><g fill="#edf3ff" stroke="#a6c0e8" stroke-width="1.5"><rect x="20" y="81" width="100" height="52" rx="9"></rect><rect x="207" y="24" width="131" height="52" rx="9"></rect><rect x="207" y="138" width="131" height="52" rx="9"></rect><rect x="420" y="81" width="110" height="52" rx="9"></rect></g><g stroke="#6687b5" fill="none" stroke-width="1.7" marker-end="url(#brancha)"><path d="M120 100L206 54" stroke-linecap="round" stroke-linejoin="round"></path><path d="M120 114L206 160" stroke-linecap="round" stroke-linejoin="round"></path><path d="M338 50L419 98" stroke-linecap="round" stroke-linejoin="round"></path><path d="M338 164L419 116" stroke-linecap="round" stroke-linejoin="round"></path></g><g fill="#214a82" font-size="16" text-anchor="middle"><text x="70" y="113">w = 2</text><text x="272" y="56">u = w² = 4</text><text x="272" y="170">v = 3w = 6</text><text x="475" y="113">L = 10</text></g><g fill="#7950b5" font-size="14" text-anchor="middle" font-weight="600"><text x="154" y="55">贡献 4</text><text x="154" y="170">贡献 3</text><text x="275" y="112">dL/dw = 4 + 3 = 7</text></g></svg>
+</div>
+<div class="math">
+<span class="frac"><span>dL</span><span>dw</span></span>
+=
+<span class="frac"><span>∂L</span><span>∂u</span></span>
+<span class="frac"><span>du</span><span>dw</span></span>
++
+<span class="frac"><span>∂L</span><span>∂v</span></span>
+<span class="frac"><span>dv</span><span>dw</span></span>
+= 2w + 3
+</div>
+<p>当 w = 2 时，结果为 7。反向传播通过累加各条下游边返回的贡献，避免遗漏任何一条依赖路径。</p>
+<p>这正是参数共享、残差连接、循环神经网络和共享词嵌入等结构能够正确进行反向求导的基础。</p>
+
+<h3>3.5 真正的非线性神经网络如何反向传播？</h3>
+<p>下面使用一个含有 ReLU 激活函数、两层仿射变换的微型神经网络：</p>
+<div class="math">
+z = ux + c<br>
+a = ReLU(z)<br>
+ŷ = va + d<br>
+L = ½(ŷ − y)²
+</div>
+<p>令 x = 2，y = 5，c = −1，v = 3，d = 0。你可以改变第一层权重 u，亲眼观察某一个节点的局部导数如何影响整条反向传播路径。</p>
+<div class="lab">
+<div class="labhead"><span class="labnum">实验 03</span><b>追踪非线性网络的每一层导数</b></div>
+<div class="labbody">
+<div class="controls">
+<label for="reluU">第一层权重 u</label><output id="reluUOut">1.00</output>
+<input type="range" min="-1" max="2" step=".05" value="1" id="reluU">
+</div>
+<div class="row">
+<button class="small" data-u="0.2">负区间</button>
+<button class="small" data-u="0.5">零点</button>
+<button class="small active" data-u="1">默认示例</button>
+<button class="small" data-u="1.5">正区间</button>
+</div>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="神经网络前向计算与逐节点反向导数" id="reluGraph" viewBox="0 0 600 295"></svg>
+</div>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>参数</th><th>反向传播公式</th><th>当前梯度</th></tr></thead>
+<tbody>
+<tr><td>第二层 v</td><td>(ŷ − y)a</td><td class="mono" id="gv"></td></tr>
+<tr><td>第二层 d</td><td>ŷ − y</td><td class="mono" id="gd"></td></tr>
+<tr><td>第一层 u</td><td>(ŷ − y)v · ReLU′(z) · x</td><td class="mono" id="gu"></td></tr>
+<tr><td>第一层 c</td><td>(ŷ − y)v · ReLU′(z)</td><td class="mono" id="gc"></td></tr>
+</tbody>
+</table>
+</div>
+<div class="status" id="reluStatus"></div>
+<p class="smalltext">本实验采用常见自动微分实现的约定：ReLU 在 z = 0 处选取导数 0。严格来说，该点不可微。</p>
+</div>
+</div>
+
+<h3>3.6 默认参数下的完整手算</h3>
+<p>前向计算：</p>
+<div class="math">
+z = 1 × 2 − 1 = 1<br>
+a = ReLU(1) = 1<br>
+ŷ = 3 × 1 + 0 = 3<br>
+L = ½(3 − 5)² = 2
+</div>
+<p>从输出层开始：</p>
+<div class="math">
+∂L/∂ŷ = 3 − 5 = −2<br>
+∂L/∂v = −2 × 1 = −2<br>
+∂L/∂d = −2
+</div>
+<p>继续反向经过第二层权重：</p>
+<div class="math">∂L/∂a = −2 × 3 = −6</div>
+<p>由于 z = 1 &gt; 0，ReLU 的局部导数等于 1：</p>
+<div class="math">∂L/∂z = −6 × 1 = −6</div>
+<p>最后得到第一层参数的梯度：</p>
+<div class="math main">∂L/∂u = −6 × 2 = −12<br>∂L/∂c = −6</div>
+<p>注意：第一层的权重离损失最远，却可能拥有更大的梯度。距离远近本身不决定梯度大小，整条路径上的局部导数才起决定作用。</p>
+
+<h3>3.7 从标量反向传播推广到矩阵</h3>
+<p>对于真实神经网络，我们不会逐个神经元手算，而是采用矩阵运算。假设一层的输入为列向量：</p>
+<div class="math">z = Wa + b</div>
+<p>设 W 的形状为 m × n，a 的形状为 n × 1，z 和 b 的形状为 m × 1。已知上游梯度：</p>
+<div class="math">δ = ∂L / ∂z</div>
+<p>则这一层的反向传播公式为：</p>
+<div class="math main">
+∇<sub>W</sub>L = δa<sup>T</sup><br>
+∇<sub>b</sub>L = δ<br>
+∇<sub>a</sub>L = W<sup>T</sup>δ
+</div>
+<div class="tablewrap">
+<table>
+<thead><tr><th>梯度对象</th><th>形状</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td>∇<sub>W</sub>L</td><td>m × n</td><td>权重矩阵中每个数的偏导数</td></tr>
+<tr><td>∇<sub>b</sub>L</td><td>m × 1</td><td>偏置向量的偏导数</td></tr>
+<tr><td>∇<sub>a</sub>L</td><td>n × 1</td><td>传递给前一层的梯度</td></tr>
+</tbody>
+</table>
+</div>
+
+<details open="">
+<summary>推导：为什么权重梯度是 δaᵀ，为什么需要转置？</summary>
+<div class="detailcontent">
+<p>将矩阵乘法写成分量：</p>
+<div class="math">zᵢ = ∑ⱼ Wᵢⱼaⱼ + bᵢ</div>
+<p>权重 Wᵢⱼ 直接影响 zᵢ，其局部导数为 aⱼ。因此：</p>
+<div class="math">∂L/∂Wᵢⱼ = (∂L/∂zᵢ) · aⱼ = δᵢaⱼ</div>
+<p>将所有分量排列起来，恰好就是外积 δa<sup>T</sup>。</p>
+<p>而输入 aⱼ 影响所有 zᵢ，需要把各条路径贡献相加：</p>
+<div class="math">∂L/∂aⱼ = ∑ᵢ Wᵢⱼδᵢ</div>
+<p>将其写成矩阵形式就是 W<sup>T</sup>δ。转置并不是为了机械地凑出矩阵维度，而是反映梯度从输出坐标向输入坐标回传的数学结构。</p>
+</div>
+</details>
+
+<h3>3.8 整个多层网络的一般反向传播公式</h3>
+<p>设 δ<sup>(l)</sup> = ∂L/∂z<sup>(l)</sup>，则隐藏层误差信号可以从下一层递推：</p>
+<div class="math">
+δ<sup>(l)</sup> = (W<sup>(l+1)</sup>)<sup>T</sup>δ<sup>(l+1)</sup> ⊙ σ′(z<sup>(l)</sup>)
+</div>
+<p>符号 ⊙ 表示对应位置逐元素相乘。随后：</p>
+<div class="math">
+∇<sub>W⁽ˡ⁾</sub>L = δ<sup>(l)</sup>(a<sup>(l−1)</sup>)<sup>T</sup><br>
+∇<sub>b⁽ˡ⁾</sub>L = δ<sup>(l)</sup>
+</div>
+<p>对于带批次的计算，若样本按列排列，输入矩阵 A 的形状是 n × B，上游梯度 D 的形状是 m × B，则：</p>
+<div class="math">∇<sub>W</sub>L = DA<sup>T</sup><br>∇<sub>b</sub>L = ∑<sub>i=1</sub><sup>B</sup> D<sub>:,i</sub></div>
+<p>如果损失已经在 batch 上取过平均，D 中已包含相应的 1/B 系数，不应重复除以 B。</p>
+
+<h3>3.9 为什么反向传播如此重要？</h3>
+<p>假设模型有 P 个参数。一个朴素方法是每次微调一个参数，然后重新计算损失，通过数值差分估计偏导数。</p>
+<div class="math">
+<span class="frac"><span>∂L</span><span>∂θᵢ</span></span>
+≈
+<span class="frac"><span>L(θ + εeᵢ) − L(θ − εeᵢ)</span><span>2ε</span></span>
+</div>
+<p>中心差分通常需要约 2P 次完整前向计算。对于亿级参数，这显然不适合作为常规训练方法。</p>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>方法</th><th>基本思想</th><th>计算全部参数梯度的成本特征</th></tr></thead>
+<tbody>
+<tr><td>数值差分</td><td>实际扰动参数并测量变化</td><td>需要大量重复前向计算，且存在近似误差</td></tr>
+<tr><td>符号微分</td><td>将表达式直接变形为导数表达式</td><td>大型表达式可能发生膨胀</td></tr>
+<tr><td>前向模式自动微分</td><td>随前向运算传播方向导数</td><td>适合输入维数较少的情况</td></tr>
+<tr><td>反向模式自动微分</td><td>复用中间结果并逆向传播导数</td><td>对标量损失，通常只需一次前向和一次反向遍历</td></tr>
+</tbody>
+</table>
+</div>
+<p>在常见的计算图和基本运算假设下，反向模式计算全部参数梯度的时间成本与前向计算处于相同数量级，通常只是前向成本的若干倍，而不是再乘以参数数量 P。</p>
+
+<details>
+<summary>数学本质：反向传播实际上是向量—雅可比积</summary>
+<div class="detailcontent">
+<p>设一个复杂模块实现向量函数 y = f(x)，其雅可比矩阵为 J，其中 Jᵢⱼ = ∂yᵢ/∂xⱼ。</p>
+<p>如果已知损失对 y 的列向量梯度 g<sub>y</sub>，则：</p>
+<div class="math">g<sub>x</sub> = J<sup>T</sup>g<sub>y</sub></div>
+<p>采用行向量记法时写成 g<sub>y</sub><sup>T</sup>J，这就是向量—雅可比积（VJP）。</p>
+<p>高效自动微分系统通常不显式构造巨大的完整雅可比矩阵，而是直接计算这个乘积。这是大规模深度学习可行的重要原因之一。</p>
+</div>
+</details>
+<details>
+<summary>工程延伸：为什么训练比推理占用更多显存？</summary>
+<div class="detailcontent">
+<p>反向传播经常需要利用前向传播中产生的中间结果，例如激活值、矩阵乘法输入、归一化统计量等。因此训练时不仅要保存模型参数，还可能需要保存：</p>
+<ul><li>前向激活值和反向计算所需信息。</li><li>参数梯度。</li><li>优化器的动量及二阶矩状态。</li><li>部分训练策略使用的高精度参数副本。</li><li>临时计算缓冲区。</li></ul>
+<p>梯度检查点技术（Gradient Checkpointing）通过不保存部分激活、反向时重新计算它们，以额外计算换取更少的显存。</p>
+</div>
+</details>
+<div class="definition warn">
+<span class="label">容易混淆的地方</span>
+反向传播不是把错误答案倒着输入模型，也不是求神经网络的逆函数。它计算的是损失对各变量的局部导数。反向传播完成之后，参数通常还没有被修改。
+</div>
+</section>
+
+<section id="gradient">
+<div class="chapterhead">
+<div class="chapterid">04</div>
+<div><h2>梯度：参数空间中的局部方向信息</h2><div class="en">Gradient · Local sensitivity</div></div>
+</div>
+<div class="definition">
+<span class="label">严格定义</span>
+在标准欧氏坐标下，标量函数对所有自变量的偏导数组成的向量称为梯度。它刻画函数在当前点附近的一阶变化规律。
+</div>
+
+<h3>4.1 导数究竟是什么？</h3>
+<p>对单变量函数 f(x)，导数的定义是：</p>
+<div class="math main">
+f′(x) = lim<sub>h→0</sub>
+<span class="frac"><span>f(x+h) − f(x)</span><span>h</span></span>
+</div>
+<p>它回答的问题不是函数现在有多大，而是：<strong>如果输入在当前位置发生非常微小的变化，函数值将以怎样的速率改变？</strong></p>
+<p>例如：</p>
+<div class="math">f(w) = (w − 3)²<br>f′(w) = 2(w − 3)</div>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="抛物线不同位置的正负斜率与最低点" viewBox="0 0 600 285"><path d="M55 245H563M65 28V245" stroke="#8596aa" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path><g stroke="#e7ebf1"><path d="M65 185H550M65 125H550M65 65H550M145 35V245M305 35V245M465 35V245" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M65 65Q305 425 545 65" fill="none" stroke="#255cd0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path><path d="M93 113L197 217" stroke="#087e70" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M413 217L517 113" stroke="#b76014" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M245 245H365" stroke="#79899e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="145" cy="165" r="5.5" fill="#087e70"></circle><circle cx="305" cy="245" r="5.5" fill="#255cd0"></circle><circle cx="465" cy="165" r="5.5" fill="#b76014"></circle><g font-size="14" text-anchor="middle"><text x="151" y="82" fill="#087e70" font-weight="700">导数 −4</text><text x="151" y="102" fill="#087e70">增大 w 可下降</text><text x="460" y="82" fill="#b76014" font-weight="700">导数 +4</text><text x="460" y="102" fill="#b76014">减小 w 可下降</text><text x="305" y="207" fill="#255cd0" font-weight="700">导数 0</text><text x="305" y="226" fill="#255cd0">此处是最小值</text><text x="145" y="267" fill="#526579">1</text><text x="305" y="267" fill="#526579">3</text><text x="465" y="267" fill="#526579">5</text></g><text x="46" y="24" fill="#526579" font-size="14">L</text><text x="568" y="264" fill="#526579" font-size="14">w</text></svg>
+</div>
+<p>在 w = 1 时，导数为 −4。意思是若将 w 增加一个很小的正数 h，损失近似改变 −4h。取 h = 0.01：</p>
+<div class="math">预测变化 ≈ −4 × 0.01 = −0.04<br>真实变化 = (1.01−3)² − (1−3)²<br>= −0.0399</div>
+<p>一阶近似非常接近，但不是完全相等，因为函数本身存在弯曲。</p>
+
+<h3>4.2 从偏导数到高维梯度</h3>
+<p>当模型拥有许多参数时，损失是一个多元函数：</p>
+<div class="math">L = L(θ₁, θ₂, …, θ<sub>P</sub>)</div>
+<p>固定其余参数，只改变其中一个参数，得到对应的偏导数。将所有偏导数排列起来：</p>
+<div class="math main">
+∇<sub>θ</sub>L =
+[
+<span class="frac"><span>∂L</span><span>∂θ₁</span></span>,
+<span class="frac"><span>∂L</span><span>∂θ₂</span></span>,
+…,
+<span class="frac"><span>∂L</span><span>∂θ<sub>P</sub></span></span>
+]<sup>T</sup>
+</div>
+<p>在我们的简单模型中：</p>
+<div class="math">∇L(w,b) = [−6, −3]<sup>T</sup></div>
+<div class="two">
+<div class="mini"><span class="tag">w 的梯度 = −6</span><h4>局部敏感性更大</h4><p>固定 b，若 w 增加 0.001，损失一阶近似减少 0.006。</p></div>
+<div class="mini"><span class="tag g">b 的梯度 = −3</span><h4>局部敏感性较小</h4><p>固定 w，若 b 增加 0.001，损失一阶近似减少 0.003。</p></div>
+</div>
+<p>但这不能简单解释成“w 对模型的重要性是 b 的两倍”。梯度大小会受到输入尺度、参数单位、坐标选择和当前参数位置的影响。</p>
+
+<h3>4.3 为什么我们沿负梯度方向移动？</h3>
+<p>这是整个梯度学习过程最重要的理论依据之一。</p>
+<p>对当前参数 θ 做一个很小的扰动 Δθ，多元函数的一阶泰勒展开为：</p>
+<div class="math main">L(θ + Δθ) ≈ L(θ) + ∇L(θ)<sup>T</sup>Δθ</div>
+<p>设 g = ∇L，则损失的一阶变化为：</p>
+<div class="math">ΔL ≈ g<sup>T</sup>Δθ</div>
+<p>向量点积可以写成：</p>
+<div class="math">g<sup>T</sup>Δθ = ‖g‖ · ‖Δθ‖ · cos α</div>
+<p>其中 α 是两个向量之间的夹角。如果限定我们只能走固定长度的一步，那么：</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>方向</th><th>夹角</th><th>一阶变化</th></tr></thead>
+<tbody>
+<tr><td>与梯度同向</td><td>0°</td><td class="danger">最大幅度上升</td></tr>
+<tr><td>与梯度垂直</td><td>90°</td><td>一阶变化为零</td></tr>
+<tr><td>与梯度反向</td><td>180°</td><td class="teal">最大幅度下降</td></tr>
+</tbody>
+</table>
+</div>
+<p>因此，在欧氏距离限制下，非零负梯度方向就是局部一阶意义上的最速下降方向。</p>
+<div class="math main">Δθ = −η∇L(θ)</div>
+<p>将它代入一阶泰勒展开：</p>
+<div class="math">ΔL ≈ −η‖∇L(θ)‖²</div>
+<p>只要 η 为正，且梯度不为零，一阶近似就预测损失会下降。这是梯度下降能够工作的数学原因。</p>
+<div class="definition warn">
+<span class="label">关键限定：这是局部结论</span>
+负梯度保证的是一阶下降方向，而不是任意步长都能使真实损失降低。步长过大时，高阶项可能压倒一阶项，使损失反而增加。
+</div>
+
+<h3>4.4 在二维参数空间中看见梯度</h3>
+<p>对我们的单样本模型：</p>
+<div class="math">L(w,b) = ½(2w + b − 5)²</div>
+<p>它的参数空间是二维平面，每一点代表一组不同的 w、b。损失函数为平面中的每一点赋予一个高度。</p>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="参数空间中的平行等高线，展示负梯度方向与零损失直线" viewBox="0 0 600 380"><defs><clipPath id="geoClip"><rect x="78" y="28" width="440" height="286"></rect></clipPath><marker id="geog" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L8 4L0 8Z" fill="#087e70"></path></marker><marker id="geor" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L8 4L0 8Z" fill="#bc4251"></path></marker></defs><rect x="78" y="28" width="440" height="286" rx="3" fill="#f9fbfd"></rect><g clip-path="url(#geoClip)"><g fill="none" stroke-linecap="butt"><path d="M78 -59L518 821" stroke="#dce9fa" stroke-width="240" stroke-linecap="round" stroke-linejoin="round"></path><path d="M78 -59L518 821" stroke="#cbdff6" stroke-width="148" stroke-linecap="round" stroke-linejoin="round"></path><path d="M78 -59L518 821" stroke="#eaf8f4" stroke-width="45" stroke-linecap="round" stroke-linejoin="round"></path></g><g stroke="#e2e9f1" stroke-width="1"><path d="M78 28V314M166 28V314M254 28V314M342 28V314M430 28V314M518 28V314" stroke-linecap="round" stroke-linejoin="round"></path><path d="M78 50H518M78 138H518M78 226H518M78 314H518" stroke-linecap="round" stroke-linejoin="round"></path></g><g stroke="#8badd8" stroke-width="1.6" fill="none"><path d="M78 50L518 930M78 -38L518 842M78 -126L518 754M78 -214L518 666M78 -302L518 578M78 -390L518 490M78 -478L518 402M78 -566L518 314" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M78 -214L518 666" stroke="#087e70" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></path></g><rect x="78" y="28" width="440" height="286" fill="none" stroke="#b9c9da"></rect><g fill="#63788e" font-size="13" text-anchor="middle"><text x="78" y="335">0</text><text x="166" y="335">1</text><text x="254" y="335">2</text><text x="342" y="335">3</text><text x="430" y="335">4</text><text x="518" y="335">5</text><text x="57" y="55">2</text><text x="57" y="143">1</text><text x="57" y="231">0</text><text x="57" y="318">−1</text></g><text x="539" y="335" fill="#526579" font-size="16">w</text><text x="55" y="22" fill="#526579" font-size="16">b</text><path d="M166 226L271.6 173.2" stroke="#087e70" stroke-width="3" marker-end="url(#geog)" stroke-linecap="round" stroke-linejoin="round"></path><path d="M166 226L105 256.5" stroke="#bc4251" stroke-width="2.5" marker-end="url(#geor)" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="166" cy="226" r="6" fill="#255cd0" stroke="white" stroke-width="2"></circle><circle cx="218.8" cy="199.6" r="5" fill="#087e70" stroke="white" stroke-width="1.5"></circle><circle cx="271.6" cy="173.2" r="5.5" fill="#087e70" stroke="white" stroke-width="1.5"></circle><g font-size="13" font-weight="600"><text x="175" y="248" fill="#255cd0">初始参数 (1, 0)</text><text x="105" y="279" fill="#bc4251">正梯度</text><text x="140" y="175" fill="#087e70">负梯度</text><text x="282" y="164" fill="#087e70">极限点 (2.2, 0.6)</text><text x="342" y="75" fill="#087e70">零损失直线</text><text x="342" y="95" fill="#087e70">2w + b = 5</text></g><path d="M338 92L239 108" fill="none" stroke="#087e70" stroke-dasharray="4 3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><text x="300" y="362" font-size="13" fill="#526579" text-anchor="middle">等高线是损失相同的参数组合；梯度垂直于等高线。</text></svg>
+</div>
+<p>对于这个例子，所有满足 2w + b = 5 的点都具有零损失，因此最优参数不是唯一的，而是一条直线。负梯度方向与这些等高线垂直。</p>
+<p>这揭示了一个重要事实：<strong>损失相同，不意味着模型参数相同；甚至不意味着模型对其他输入的预测相同。</strong></p>
+
+<h3>4.5 梯度为零，为什么不一定意味着最优？</h3>
+<div class="three">
+<div class="mini">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="局部最小值" viewBox="0 0 200 115"><path d="M12 97H188" stroke="#d4dfeb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><path d="M20 20Q100 180 180 20" stroke="#087e70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="100" cy="100" r="5" fill="#087e70"></circle><path d="M65 100H135" stroke="#087e70" stroke-dasharray="4 3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h4>局部最小值</h4><p>例如 f(x) = x²，在 0 点导数为零，附近函数值更大。</p>
+</div>
+<div class="mini">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="局部最大值" viewBox="0 0 200 115"><path d="M12 97H188" stroke="#d4dfeb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><path d="M20 100Q100 -60 180 100" stroke="#bc4251" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="100" cy="20" r="5" fill="#bc4251"></circle><path d="M65 20H135" stroke="#bc4251" stroke-dasharray="4 3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h4>局部最大值</h4><p>例如 f(x) = −x²，在 0 点导数也是零，但附近函数值更小。</p>
+</div>
+<div class="mini">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="鞍点的两个不同方向截面" viewBox="0 0 200 115"><path d="M20 20Q100 100 180 20" stroke="#255cd0" stroke-width="2.7" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><path d="M20 100Q100 20 180 100" stroke="#b76014" stroke-width="2.7" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="100" cy="60" r="5" fill="#7950b5"></circle><path d="M65 60H135" stroke="#7950b5" stroke-dasharray="4 3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h4>鞍点</h4><p>例如 f(x,y) = x² − y²，在原点梯度为零，沿不同方向有升有降。图示为两个截面。</p>
+</div>
+</div>
+<p>除此之外，梯度也可能因为激活函数饱和、数值精度不足、平坦区域或计算图断开而极小或为零。</p>
+
+<h3>4.6 二阶信息：梯度告诉方向，曲率告诉弯曲程度</h3>
+<p>梯度是一阶导数。将所有二阶偏导数组成矩阵，就得到了 Hessian 矩阵：</p>
+<div class="math">Hᵢⱼ = ∂²L / (∂θᵢ∂θⱼ)</div>
+<p>二阶泰勒展开为：</p>
+<div class="math">
+L(θ + Δθ) ≈ L(θ) + g<sup>T</sup>Δθ + ½Δθ<sup>T</sup>HΔθ
+</div>
+<p>三项分别表示当前损失、一阶变化和曲率修正。当更新量较大或曲率很高时，最后一项就可能非常重要。</p>
+<ul>
+<li>正曲率：该方向像碗底，函数向上弯曲。</li>
+<li>负曲率：该方向像山顶，函数向下弯曲。</li>
+<li>接近零的曲率：该方向局部接近平坦或线性。</li>
+</ul>
+<p>如果一个方向非常陡，另一个方向非常平缓，同一个学习率可能在陡峭方向反复震荡，却在平缓方向进展缓慢。这将直接引出优化器的设计。</p>
+
+<h3>4.7 如何验证反向传播计算的梯度是正确的？</h3>
+<p>可以使用数值差分做梯度检查。虽然它不适合大规模日常训练，但非常适合验证小模型和自定义运算。</p>
+<div class="lab">
+<div class="labhead"><span class="labnum">实验 04</span><b>解析梯度与数值梯度对照</b></div>
+<div class="labbody">
+<p>使用一个非线性损失函数：</p>
+<div class="math">L(w) = ½[tanh(2w) − 0.4]²</div>
+<p>由链式法则得到精确数学表达式：</p>
+<div class="math">L′(w) = 2[tanh(2w) − 0.4]<br>· [1 − tanh²(2w)]</div>
+<div class="controls">
+<label for="checkW">当前参数 w</label><output id="checkWOut">0.30</output>
+<input id="checkW" type="range" min="-.8" max=".8" step=".01" value=".3">
+</div>
+<div class="controls">
+<label for="epsK">差分步长 ε = 10<sup>−k</sup></label><output id="epsOut">1e−5</output>
+<input id="epsK" type="range" min="0" max="16" step="1" value="5">
+</div>
+<div class="metrics">
+<div class="metric"><span class="k">解析梯度</span><span id="analyticGrad" class="v blue" style="font-size: 17px;"></span></div>
+<div class="metric"><span class="k">中心差分梯度</span><span id="numericGrad" class="v teal" style="font-size: 17px;"></span></div>
+<div class="metric"><span class="k">绝对误差</span><span id="gradErr" class="v" style="font-size: 17px;"></span></div>
+</div>
+<div class="graph"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="不同差分步长下的数值导数误差" id="checkGraph" viewBox="0 0 600 274"></svg></div>
+<p class="under">横轴为 k，越往右差分步长越小；纵轴为绝对误差的对数刻度，越低表示越准确。</p>
+<div class="status" id="checkStatus"></div>
+<button id="checkReset" class="small">恢复默认参数</button>
+</div>
+</div>
+<p>为什么 ε 不是越小越好？因为数值计算受到两种误差的共同影响：</p>
+<ul>
+<li><strong>截断误差：</strong>ε 太大时，差分与真正局部导数存在明显差异。</li>
+<li><strong>浮点舍入误差：</strong>ε 太小时，两个极其相近的函数值相减，可能丢失有效数字。</li>
+</ul>
+<p>自动微分使用局部导数规则计算解析导数，而不是通过微小扰动估算变化率。它仍可能受到浮点舍入影响，但没有采用有限差分所带来的那种截断误差。</p>
+
+<details>
+<summary>更深层的思考：负梯度为什么不是唯一的最速下降方向？</summary>
+<div class="detailcontent">
+<p>前面说负梯度是最速下降方向，隐含条件是使用欧氏距离来定义“相同步长”。如果对不同参数方向的距离进行不同加权，最速下降方向就会改变。</p>
+<p>设 M 为对称正定矩阵，考虑如下局部优化问题：</p>
+<div class="math">min<sub>Δθ</sub> [g<sup>T</sup>Δθ + (1/2η)Δθ<sup>T</sup>MΔθ]</div>
+<p>求导并令其等于零，得到：</p>
+<div class="math">Δθ = −ηM<sup>−1</sup>g</div>
+<p>当 M 是单位矩阵时，就是普通梯度下降。使用不同的矩阵可以改变各方向的更新尺度。这是预条件优化以及一些更高级优化方法的重要数学视角。</p>
+</div>
+</details>
+</section>
+
+<section id="optimizer">
+<div class="chapterhead green">
+<div class="chapterid">05</div>
+<div><h2>优化器：把梯度变成行动</h2><div class="en">Optimizer · Numerical optimization</div></div>
+</div>
+<div class="definition green">
+<span class="label">严格定义</span>
+优化器是一种数值算法。它根据当前参数、梯度、超参数以及可能保存的历史状态，计算参数更新量，并产生下一轮训练所需的新参数与新状态。
+</div>
+<p class="lead">梯度不是命令，而是信息。优化器才负责决定沿什么方向走、走多远、是否参考过去，以及不同参数是否应该采取不同的更新尺度。</p>
+
+<h3>5.1 最基础的优化器：梯度下降</h3>
+<div class="math main">θ<sub>t+1</sub> = θ<sub>t</sub> − ηg<sub>t</sub></div>
+<p>其中：</p>
+<ul>
+<li>θ<sub>t</sub>：当前参数。</li>
+<li>g<sub>t</sub>：当前点的梯度。</li>
+<li>η：学习率，通常为正数。</li>
+<li>−ηg<sub>t</sub>：本次参数更新量。</li>
+</ul>
+<p>对于我们的初始模型：</p>
+<div class="math">
+θ₀ = [1, 0]<sup>T</sup><br>
+g₀ = [−6, −3]<sup>T</sup><br>
+θ₁ = [1, 0]<sup>T</sup> − 0.1[−6, −3]<sup>T</sup><br>
+= [1.6, 0.3]<sup>T</sup>
+</div>
+<p>注意两个负号变成正号。梯度为负，说明参数增大时，损失在局部下降，因此梯度下降会增加该参数。</p>
+
+<h3>5.2 学习率到底控制什么？</h3>
+<p>学习率控制参数更新的尺度。它不是“学习程度百分比”。学习率为 0.1，不意味着模型学习了 10%，也不意味着损失必然下降 10%。</p>
+<p>我们可以对前面的模型进行严格推导，而不只依靠下山的比喻。</p>
+<p>定义误差：</p>
+<div class="math">e<sub>t</sub> = 2w<sub>t</sub> + b<sub>t</sub> − 5</div>
+<p>由梯度公式：</p>
+<div class="math">∂L/∂w = 2e<sub>t</sub>，∂L/∂b = e<sub>t</sub></div>
+<p>一次更新后：</p>
+<div class="math">w<sub>t+1</sub> = w<sub>t</sub> − 2ηe<sub>t</sub><br>b<sub>t+1</sub> = b<sub>t</sub> − ηe<sub>t</sub></div>
+<p>代入下一轮误差：</p>
+<div class="math">
+e<sub>t+1</sub> = 2(w<sub>t</sub> − 2ηe<sub>t</sub>) + b<sub>t</sub> − ηe<sub>t</sub> − 5<br>
+= e<sub>t</sub> − 5ηe<sub>t</sub>
+</div>
+<div class="math main">e<sub>t+1</sub> = (1 − 5η)e<sub>t</sub><br>L<sub>t+1</sub> = (1 − 5η)²L<sub>t</sub></div>
+<p>这不是近似公式，而是这个具体模型采用普通梯度下降时的精确递推关系。</p>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>学习率 η</th><th>误差倍率</th><th>损失倍率</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>1</td><td>1</td><td>不更新</td></tr>
+<tr><td>0.02</td><td>0.9</td><td>0.81</td><td>缓慢收敛</td></tr>
+<tr><td>0.10</td><td>0.5</td><td>0.25</td><td class="teal">稳定收敛</td></tr>
+<tr><td>0.20</td><td>0</td><td>0</td><td class="teal">一步到达零损失</td></tr>
+<tr><td>0.30</td><td>−0.5</td><td>0.25</td><td>交替跨越目标并收敛</td></tr>
+<tr><td>0.40</td><td>−1</td><td>1</td><td class="orange">等幅震荡</td></tr>
+<tr><td>0.45</td><td>−1.25</td><td>1.5625</td><td class="danger">震荡发散</td></tr>
+<tr><td>0.50</td><td>−1.5</td><td>2.25</td><td class="danger">更快发散</td></tr>
+</tbody>
+</table>
+</div>
+<p>要想从非零误差收敛，必须满足：</p>
+<div class="math">|1 − 5η| &lt; 1</div>
+<div class="math main">0 &lt; η &lt; 0.4</div>
+<p>这也解释了开头交互实验中的全部现象。你可以<a href="#playground">回到实验 01</a>，验证这些推导。</p>
+<div class="definition warn">
+<span class="label">不可直接套用到其他模型</span>
+0.2 是这个特定单样本模型的特殊学习率，0.4 是它的稳定边界。它们不是神经网络的通用推荐值。真实网络的曲率会随参数和数据发生变化。
+</div>
+
+<h3>5.3 随机梯度下降：为什么不每次看完所有数据？</h3>
+<p>如果数据集有上亿条样本，每次更新都先计算所有样本的梯度，计算和通信成本会很高。因此我们常常使用一小批样本来估计整体梯度。</p>
+<div class="math">
+g<sub>t</sub> = <span class="frac"><span>1</span><span>B</span></span> ∑<sub>i∈𝓑ₜ</sub> ∇<sub>θ</sub>ℓᵢ(θ<sub>t</sub>)
+</div>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>方式</th><th>每次使用的样本数</th><th>特点</th></tr></thead>
+<tbody>
+<tr><td>全批量梯度下降</td><td>整个训练集 N</td><td>在固定目标下梯度精确，但单步成本高。</td></tr>
+<tr><td>严格意义的 SGD</td><td>1 条</td><td>更新频繁，随机性较大。</td></tr>
+<tr><td>Mini-batch SGD</td><td>一小批 B 条</td><td>兼顾并行计算、更新频率和梯度噪声。</td></tr>
+</tbody>
+</table>
+</div>
+<p>在均匀随机采样等适当条件下，小批量梯度是完整经验风险梯度的无偏估计：</p>
+<div class="math">E[g<sub>t</sub> | θ<sub>t</sub>] = ∇J(θ<sub>t</sub>)</div>
+<p>但一次实际抽取的小批量梯度可能偏离完整梯度。在独立同分布采样且方差有限的简化条件下，平均梯度估计的方差随批量大小约按 1/B 缩小。</p>
+<p>因此，真实训练的损失通常不是每一步都降低。局部反弹、抖动和不同批次之间的损失差异都是可能出现的现象。</p>
+
+<h3>5.4 Momentum：增加对历史方向的记忆</h3>
+<p>普通 SGD 每次只使用当前梯度。如果当前位置的梯度方向频繁左右交替，就可能在狭长的谷地中反复摇摆。</p>
+<p>Momentum（动量法）增加一个状态变量，积累以前的更新趋势。以下采用常见的未归一化动量形式：</p>
+<div class="math main">
+v<sub>t</sub> = βv<sub>t−1</sub> + g<sub>t</sub><br>
+θ<sub>t+1</sub> = θ<sub>t</sub> − ηv<sub>t</sub>
+</div>
+<p>展开后：</p>
+<div class="math">v<sub>t</sub> = g<sub>t</sub> + βg<sub>t−1</sub> + β²g<sub>t−2</sub> + …</div>
+<ul>
+<li>连续多步方向一致时，历史贡献会累积。</li>
+<li>方向频繁交替时，历史贡献可能部分抵消。</li>
+<li>即使当前梯度为零，只要动量仍非零，参数也可能继续移动。</li>
+</ul>
+<p>另一种常见写法是 v<sub>t</sub> = βv<sub>t−1</sub> + (1−β)g<sub>t</sub>。这是归一化指数移动平均，与上面的写法相差一个尺度，需要配合学习率理解。</p>
+
+<h3>5.5 AdaGrad 与 RMSProp：不同参数使用不同的更新尺度</h3>
+<p>不同参数的梯度尺度可能相差很大。单一学习率不一定适合所有坐标。</p>
+<h4>AdaGrad：积累历史梯度平方</h4>
+<div class="math">
+s<sub>t</sub> = s<sub>t−1</sub> + g<sub>t</sub> ⊙ g<sub>t</sub><br>
+θ<sub>t+1</sub> = θ<sub>t</sub> − η ·
+<span class="frac"><span>g<sub>t</sub></span><span>√s<sub>t</sub> + ε</span></span>
+</div>
+<p>历史梯度平方累计值大的参数，更新会被更强地缩放。它对部分稀疏特征任务有价值，但累计量通常只增不减，可能导致后期有效步长过小。</p>
+<h4>RMSProp：让旧的平方梯度逐渐衰减</h4>
+<div class="math">
+s<sub>t</sub> = ρs<sub>t−1</sub> + (1−ρ)g<sub>t</sub>²<br>
+θ<sub>t+1</sub> = θ<sub>t</sub> − η ·
+<span class="frac"><span>g<sub>t</sub></span><span>√s<sub>t</sub> + ε</span></span>
+</div>
+<p>这里的平方、开方与除法均为逐元素运算。RMSProp 不永久保留所有历史平方梯度，而是更重视近期信息。</p>
+
+<h3>5.6 Adam：同时估计方向与尺度</h3>
+<p>Adam 的全称是 Adaptive Moment Estimation。它同时保存两类状态：</p>
+<div class="two">
+<div class="mini"><span class="tag">一阶矩 m</span><h4>梯度的指数移动平均</h4><p>反映近期梯度的方向与平均趋势。</p></div>
+<div class="mini"><span class="tag g">二阶原始矩 v</span><h4>梯度平方的指数移动平均</h4><p>反映近期各参数梯度的平方尺度。它不是直接估计 Hessian，也不等同于方差。</p></div>
+</div>
+<p>令 m₀ = 0，v₀ = 0。为方便索引，下面将第一次梯度记作 g₁，它在 θ₀ 处计算。</p>
+<ol class="formulaSteps">
+<li><b>更新一阶矩。</b><div class="math">m<sub>t</sub> = β₁m<sub>t−1</sub> + (1−β₁)g<sub>t</sub></div></li>
+<li><b>更新二阶原始矩。</b><div class="math">v<sub>t</sub> = β₂v<sub>t−1</sub> + (1−β₂)g<sub>t</sub>²</div></li>
+<li><b>对零初始化造成的初期偏差进行校正。</b><div class="math">m̂<sub>t</sub> = m<sub>t</sub> / (1−β₁<sup>t</sup>)<br>v̂<sub>t</sub> = v<sub>t</sub> / (1−β₂<sup>t</sup>)</div></li>
+<li><b>依据校正后的方向与尺度更新参数。</b><div class="math">θ<sub>t</sub> = θ<sub>t−1</sub> − η · <span class="frac"><span>m̂<sub>t</sub></span><span>√v̂<sub>t</sub> + ε</span></span></div></li>
+</ol>
+<p>常见的默认设置包括 β₁ = 0.9、β₂ = 0.999、ε = 10<sup>−8</sup>，但并非所有模型都应使用相同设置。</p>
+
+<details open="">
+<summary>用我们的两个参数具体手算 Adam 第一次更新</summary>
+<div class="detailcontent">
+<p>已知初始参数 [1, 0]，梯度 [−6, −3]，取 β₁ = 0.9、β₂ = 0.999。为便于比较，先令学习率为 0.1。</p>
+<div class="math">m₁ = 0.1[−6, −3] = [−0.6, −0.3]</div>
+<div class="math">v₁ = 0.001[36, 9] = [0.036, 0.009]</div>
+<p>偏差校正之后：</p>
+<div class="math">m̂₁ = [−6, −3]<br>v̂₁ = [36, 9]</div>
+<p>忽略极小的 ε：</p>
+<div class="math">Δθ ≈ −0.1[−6/6, −3/3]<br>= [0.1, 0.1]</div>
+<p>因此新参数约为 [1.1, 0.1]，更新后预测为 2.3，损失约为 3.645。</p>
+<p>同样的学习率 0.1，普通梯度下降第一次将损失降到 1.125，Adam 第一次则降到约 3.645。这并不能说明哪一个优化器普遍更好，而是说明<strong>相同的名义学习率并不意味着相同的实际更新量。</strong></p>
+</div>
+</details>
+
+<h3>5.7 用二维损失地形比较不同优化器</h3>
+<p>考虑一个狭长的二次损失函数：</p>
+<div class="math">L(u,v) = ½(u² + 25v²)</div>
+<p>它在 v 方向的曲率是 u 方向的 25 倍。最优解是 (0, 0)，但各方向对学习率的敏感程度不同。</p>
+<div class="lab">
+<div class="labhead"><span class="labnum">实验 05</span><b>优化器轨迹对比实验</b></div>
+<div class="labbody">
+<p>三个优化器从同一点 (4, 1) 出发。拖动迭代次数，或者点击播放，观察它们如何进入谷底。</p>
+<div class="controls">
+<label for="optLR">共同名义学习率 η</label><output id="optLROut">0.070</output>
+<input id="optLR" type="range" min=".005" max=".115" step=".005" value=".07">
+</div>
+<div class="controls">
+<label for="optStep">迭代次数</label><output id="optStepOut">12</output>
+<input id="optStep" type="range" min="0" max="120" step="1" value="12">
+</div>
+<div class="row">
+<button class="primary" id="optPlay">播放轨迹</button>
+<button id="optNext">前进 1 步</button>
+<button id="optReset">重置</button>
+</div>
+<div class="legend" style="margin-top: 18px;">
+<span><i class="dot" style="background: rgb(37, 92, 208);"></i>普通梯度下降</span>
+<span><i class="dot" style="background: rgb(183, 96, 20);"></i>Momentum</span>
+<span><i class="dot" style="background: rgb(8, 126, 112);"></i>Adam</span>
+</div>
+<div class="graph"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="三个优化器在二维椭圆等高线上的轨迹" id="optGraph" viewBox="0 0 600 325"></svg></div>
+<p class="under">灰色椭圆为损失等高线，中心十字为最低点。为清楚显示，两个坐标轴使用不同的绘图比例。</p>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>优化器</th><th>当前 u</th><th>当前 v</th><th>当前损失</th></tr></thead>
+<tbody id="optRows"></tbody>
+</table>
+</div>
+<h4>损失随迭代次数变化</h4>
+<div class="graph"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="三种优化器的损失变化对数曲线" id="optChart" viewBox="0 0 600 265"></svg></div>
+<p class="under">纵轴使用对数刻度，曲线越低，目标值越小。虚线标出当前查看的迭代位置。</p>
+<div class="status" id="optStatus"></div>
+<p class="smalltext">实验使用完整精确梯度，而非随机小批量。Momentum 的 β = 0.85；Adam 的 β₁ = 0.9、β₂ = 0.999、ε = 10⁻⁸。轨迹超出视窗时会被裁剪，数值表仍显示真实计算结果。此实验用于理解机制，而非给优化器排名。</p>
+</div>
+</div>
+
+<h3>5.8 AdamW：为什么要将权重衰减与梯度更新分离？</h3>
+<p>假设把 L2 正则化加入目标函数：</p>
+<div class="math">J(θ) = L(θ) + ½λ‖θ‖²</div>
+<p>它的梯度为：</p>
+<div class="math">∇J(θ) = ∇L(θ) + λθ</div>
+<p>对于不带动量的普通梯度下降：</p>
+<div class="math">θ′ = (1 − ηλ)θ − η∇L(θ)</div>
+<p>这与对参数进行乘法衰减具有简单的等价关系。但是对 Adam 这样的自适应优化器，若把 λθ 直接加到梯度中，它也会进入动量和自适应尺度的计算，因而不再等价于简单统一的权重衰减。</p>
+<p>AdamW 将衰减项与自适应梯度更新解耦：</p>
+<div class="math main">θ′ = (1 − ηλ)θ − η · <span class="frac"><span>m̂</span><span>√v̂ + ε</span></span></div>
+<p>实践中，部分参数（例如某些偏置、归一化层参数）可能被排除在权重衰减之外，具体应根据模型结构和训练配置决定。</p>
+
+<h3>5.9 优化器的差异到底是什么？</h3>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>优化器</th><th>主要额外状态</th><th>核心机制</th><th>主要注意点</th></tr></thead>
+<tbody>
+<tr><td>SGD</td><td>无动量时无额外矩状态</td><td>直接按当前梯度更新</td><td>对学习率、梯度尺度敏感</td></tr>
+<tr><td>Momentum</td><td>历史速度</td><td>累积持续方向</td><td>可能越过最优点</td></tr>
+<tr><td>AdaGrad</td><td>累计平方梯度</td><td>按坐标自适应缩放</td><td>学习后期步长可能过小</td></tr>
+<tr><td>RMSProp</td><td>平方梯度移动平均</td><td>近期尺度自适应</td><td>需要选择衰减与学习率</td></tr>
+<tr><td>Adam</td><td>一阶矩、二阶矩</td><td>动量与尺度自适应</td><td>需要更多状态存储，不保证普遍最优</td></tr>
+<tr><td>AdamW</td><td>一阶矩、二阶矩</td><td>Adam + 解耦权重衰减</td><td>衰减强度需要合理设置</td></tr>
+</tbody>
+</table>
+</div>
+
+<details>
+<summary>高级延伸：牛顿法为什么使用 Hessian 的逆？</summary>
+<div class="detailcontent">
+<p>如果我们不只相信一阶近似，还利用二阶曲率信息，可考虑最小化局部二次模型：</p>
+<div class="math">Q(Δθ) = L + g<sup>T</sup>Δθ + ½Δθ<sup>T</sup>HΔθ</div>
+<p>在 H 正定的情况下，对更新量求导并令其为零：</p>
+<div class="math">g + HΔθ = 0<br>Δθ = −H<sup>−1</sup>g</div>
+<p>这就是牛顿步。它能够在不同曲率方向上调整移动尺度。对于正定二次函数，精确牛顿法可一步到达最小点。</p>
+<p>但对于有 P 个参数的深度网络，完整 Hessian 有 P² 个元素，显式存储和求解通常很昂贵。此外，非凸网络的 Hessian 可能不正定或不可逆，因此需要阻尼、近似曲率或其他稳定措施。</p>
+<p>Adam 使用梯度平方统计量进行自适应缩放，但它不是精确牛顿法，也不是直接计算 Hessian 的对角元素。</p>
+</div>
+</details>
+<details>
+<summary>学习率调度：为什么训练初期和后期不一定使用同一个学习率？</summary>
+<div class="detailcontent">
+<p>训练不同阶段的梯度、曲率和噪声水平可能不同，因此学习率也可以随时间改变。</p>
+<ul>
+<li><b>Warmup：</b>初期从较小学习率逐步提高，缓解训练初期的不稳定。</li>
+<li><b>阶梯衰减：</b>在指定阶段把学习率乘以小于 1 的系数。</li>
+<li><b>余弦衰减：</b>按照平滑余弦曲线逐渐降低学习率。</li>
+<li><b>平台期衰减：</b>当监测指标长期没有改善时降低学习率。</li>
+</ul>
+<p>一种常见余弦调度形式为：</p>
+<div class="math">η<sub>t</sub> = η<sub>min</sub> + ½(η<sub>max</sub>−η<sub>min</sub>)[1+cos(πt/T)]</div>
+<p>学习率调度改变的是优化过程，不是直接改变模型的函数结构。</p>
+</div>
+</details>
+</section>
+
+<section id="parameters">
+<div class="chapterhead green">
+<div class="chapterid">06</div>
+<div><h2>新参数：学习真正发生的位置</h2><div class="en">Parameter update · Model state</div></div>
+</div>
+<div class="definition green">
+<span class="label">严格定义</span>
+新参数是优化器计算出的更新量作用于旧参数后得到的一组新数值。它们将参与下一次前向传播，从而可能改变模型对相同或不同输入的预测。
+</div>
+<div class="math main">θ<sub>t+1</sub> = θ<sub>t</sub> + Δθ<sub>t</sub></div>
+
+<h3>6.1 什么发生了变化，什么没有变化？</h3>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>对象</th><th>更新前</th><th>更新后</th></tr></thead>
+<tbody>
+<tr><td>模型结构</td><td>ŷ = wx + b</td><td>ŷ = wx + b</td></tr>
+<tr><td>输入 x</td><td>2</td><td>2</td></tr>
+<tr><td>目标 y</td><td>5</td><td>5</td></tr>
+<tr><td>权重 w</td><td>1</td><td class="teal">1.6</td></tr>
+<tr><td>偏置 b</td><td>0</td><td class="teal">0.3</td></tr>
+<tr><td>模型函数</td><td>ŷ = x</td><td class="teal">ŷ = 1.6x + 0.3</td></tr>
+<tr><td>预测</td><td>2</td><td class="teal">3.5</td></tr>
+<tr><td>损失</td><td>4.5</td><td class="teal">1.125</td></tr>
+</tbody>
+</table>
+</div>
+<p>输入没有变化，目标没有变化，模型结构也没有变化。真正发生变化的是模型内部的参数，因此同样的输入现在产生了不同的输出。</p>
+<p>这就是一次参数学习最直接的体现。</p>
+
+<h3>6.2 为什么需要反复迭代？</h3>
+<p>梯度只提供当前点附近的信息。参数更新后，模型已经移动到新的位置，旧梯度不再一定能准确描述新位置的变化规律。</p>
+<p>因此需要重新预测、重新计算损失、重新进行反向传播。</p>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>更新次数</th><th>w</th><th>b</th><th>预测</th><th>误差</th><th>损失</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>1</td><td>0</td><td>2</td><td>−3</td><td>4.5</td></tr>
+<tr><td>1</td><td>1.6</td><td>0.3</td><td>3.5</td><td>−1.5</td><td>1.125</td></tr>
+<tr><td>2</td><td>1.9</td><td>0.45</td><td>4.25</td><td>−0.75</td><td>0.28125</td></tr>
+<tr><td>3</td><td>2.05</td><td>0.525</td><td>4.625</td><td>−0.375</td><td>0.0703125</td></tr>
+<tr><td>4</td><td>2.125</td><td>0.5625</td><td>4.8125</td><td>−0.1875</td><td>0.017578125</td></tr>
+<tr><td>5</td><td>2.1625</td><td>0.58125</td><td>4.90625</td><td>−0.09375</td><td>0.00439453125</td></tr>
+<tr><td>∞ 极限</td><td class="teal">2.2</td><td class="teal">0.6</td><td class="teal">5</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+<p class="under">上述结果使用固定学习率 η = 0.1，忽略有限精度产生的舍入误差。</p>
+<p>在这个例子里，每一次更新中，误差变成原来的一半，损失变成原来的四分之一。</p>
+
+<h3>6.3 为什么最终收敛到 2.2 和 0.6？</h3>
+<p>回顾更新公式：</p>
+<div class="math">Δw = −2ηe<br>Δb = −ηe</div>
+<p>每一次更新都满足 Δw = 2Δb，因此：</p>
+<div class="math">w<sub>t</sub> − 2b<sub>t</sub> = w₀ − 2b₀ = 1</div>
+<p>当模型收敛到零损失时，另一个条件为：</p>
+<div class="math">2w + b = 5</div>
+<p>联立两个方程：</p>
+<div class="math main">
+w − 2b = 1<br>
+2w + b = 5<br>
+⇒ w = 2.2，b = 0.6
+</div>
+<p>这说明最终参数不仅受到训练数据的约束，也受到初始参数与优化轨迹的影响。普通梯度下降从这个初始点出发，最终到达零损失解集中距离初始点最近的点。</p>
+
+<h3>6.4 更重要的问题：损失为零，模型就真的学会了吗？</h3>
+<p>只凭一个样本 x = 2，y = 5，下面三种函数都可以完美拟合：</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>模型</th><th>x = 2</th><th>x = 0</th><th>x = 10</th></tr></thead>
+<tbody>
+<tr><td>ŷ = 2x + 1</td><td class="teal">5</td><td>1</td><td>21</td></tr>
+<tr><td>ŷ = 2.5x</td><td class="teal">5</td><td>0</td><td>25</td></tr>
+<tr><td>ŷ = 2.2x + 0.6</td><td class="teal">5</td><td>0.6</td><td>22.6</td></tr>
+</tbody>
+</table>
+</div>
+<p>这三个模型在训练样本上完全一致，却在其他输入上给出不同答案。</p>
+<p>如果真正的数据规律是 y = 2x + 1，那么我们之前训练得到的模型虽然损失为零，却仍然没有恢复真实规律。如果再提供一个无噪声样本 x = 0，y = 1，线性模型就能被这两个不同输入的样本唯一确定。</p>
+<div class="definition warn">
+<span class="label">整个机器学习领域最重要的区别之一</span>
+<strong>优化成功不等于泛化成功。</strong>优化研究如何降低训练目标，泛化研究模型在未见过的数据上是否仍然表现良好。真实应用最终关心的是后者。
+</div>
+
+<h3>6.5 参数、超参数和优化器状态的区别</h3>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>类型</th><th>示例</th><th>如何产生或改变</th><th>普通推理是否需要</th></tr></thead>
+<tbody>
+<tr><td>模型参数</td><td>W、b、Embedding</td><td>通常通过训练优化</td><td>需要</td></tr>
+<tr><td>模型非参数状态</td><td>BatchNorm 运行统计量</td><td>按模块规则更新</td><td>相关模块需要</td></tr>
+<tr><td>超参数</td><td>学习率、批量大小、层数</td><td>由设计者、调度器或搜索算法指定</td><td>结构相关配置需要，训练配置通常不需要</td></tr>
+<tr><td>梯度</td><td>∂L/∂W</td><td>反向传播计算</td><td>通常不需要</td></tr>
+<tr><td>优化器状态</td><td>Momentum 速度、Adam 的 m 和 v</td><td>优化器迭代维护</td><td>通常不需要</td></tr>
+</tbody>
+</table>
+</div>
+<p>如果只想使用训练完成的模型，一般不需要保存全部优化器状态。但如果希望从中断位置精确延续训练，通常还需要恢复优化器、学习率调度器、训练步数、随机数状态等信息。</p>
+
+<h3>6.6 训练循环的完整数学表达</h3>
+<p>将所有概念放到统一框架中，设优化器内部状态为 s：</p>
+<div class="math">
+<span class="line">①　ŷ<sub>t</sub> = f(X<sub>t</sub>; θ<sub>t</sub>)</span>
+<span class="line">②　L<sub>t</sub> = ℓ(ŷ<sub>t</sub>, Y<sub>t</sub>)</span>
+<span class="line">③　反向遍历当前计算图</span>
+<span class="line">④　g<sub>t</sub> = ∇<sub>θ</sub>L<sub>t</sub></span>
+<span class="line">⑤　(Δθ<sub>t</sub>, s<sub>t+1</sub>) = U(g<sub>t</sub>, θ<sub>t</sub>, s<sub>t</sub>)</span>
+<span class="line">⑥　θ<sub>t+1</sub> = θ<sub>t</sub> + Δθ<sub>t</sub></span>
+</div>
+<p>这里 U 表示优化器的更新规则，学习率等超参数被包含在其中。下一次迭代继续使用 θ<sub>t+1</sub>。</p>
+</section>
+
+<section id="deep">
+<div class="chapterhead">
+<div class="chapterid">07</div>
+<div><h2>从两个参数到大语言模型</h2><div class="en">Scaling up · Deep networks and language models</div></div>
+</div>
+<p class="lead">当参数从两个变成数十亿个时，计算规模、模型结构、数据工程与系统实现都发生了巨大变化，但这套梯度学习闭环仍然是主干。</p>
+
+<h3>7.1 语言模型到底在预测什么？</h3>
+<p>以自回归语言模型为例，训练时的一个基础任务，是根据已经出现的 Token 预测下一个 Token。</p>
+<p>假设为了直观演示，将一句话简化切分为：</p>
+<div class="flowrow">
+<div class="flownode"><b>今天</b><small>Token 1</small></div><div class="flowarrow">→</div>
+<div class="flownode"><b>天气</b><small>Token 2</small></div><div class="flowarrow">→</div>
+<div class="flownode"><b>非常</b><small>Token 3</small></div><div class="flowarrow">→</div>
+<div class="flownode" style="background: rgb(234, 248, 244); border-color: rgb(156, 207, 194);"><b class="teal">好</b><small>Token 4</small></div>
+</div>
+<p class="smalltext">这里仅为教学示意，真实 Token 的划分取决于分词器，未必等于汉字或词语。</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>可见上下文</th><th>训练目标</th></tr></thead>
+<tbody>
+<tr><td>今天</td><td>天气</td></tr>
+<tr><td>今天 天气</td><td>非常</td></tr>
+<tr><td>今天 天气 非常</td><td>好</td></tr>
+</tbody>
+</table>
+</div>
+<p>在每个有效位置，模型产生词表中所有候选 Token 的 logits。经过 Softmax，可以得到条件概率分布：</p>
+<div class="math">p<sub>θ</sub>(x<sub>t</sub> | x<sub>&lt;t</sub>)</div>
+<p>整个序列的概率由概率链式法则得到：</p>
+<div class="math">p<sub>θ</sub>(x₁,…,x<sub>T</sub>) = ∏<sub>t=1</sub><sup>T</sup> p<sub>θ</sub>(x<sub>t</sub> | x<sub>&lt;t</sub>)</div>
+<p>对应的平均负对数似然损失为：</p>
+<div class="math main">L = − <span class="frac"><span>1</span><span>T</span></span> ∑<sub>t=1</sub><sup>T</sup> ln p<sub>θ</sub>(x<sub>t</sub> | x<sub>&lt;t</sub>)</div>
+<p>这里 T 表示参与损失计算的有效目标位置数。真实训练通常需要处理起始符、填充位置、掩码和不同序列长度。</p>
+<p>因果掩码使模型无法在当前位置偷看未来目标。训练时通常可以利用已知前缀并行计算许多位置的预测，而生成时则通常需要逐步产生后续 Token。</p>
+
+<h3>7.2 Transformer 如何接入这六个环节？</h3>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="自回归Transformer的前向和反向训练过程" viewBox="0 0 600 520"><defs><marker id="tf1" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L7 3.5L0 7Z" fill="#497dc7"></path></marker><marker id="tf2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" marker-start="none" marker-end="none"><path d="M0 0L7 3.5L0 7Z" fill="#8e5fb3"></path></marker></defs><text x="30" y="27" font-size="15" fill="#255cd0" font-weight="700">前向计算</text><text x="412" y="27" font-size="15" fill="#7950b5" font-weight="700">反向传播</text><g fill="#edf3ff" stroke="#aec7ef" stroke-width="1.4"><rect x="30" y="43" width="315" height="42" rx="8"></rect><rect x="30" y="106" width="315" height="48" rx="8"></rect><rect x="30" y="176" width="315" height="130" rx="10"></rect><rect x="30" y="330" width="315" height="46" rx="8"></rect><rect x="30" y="398" width="315" height="46" rx="8"></rect></g><g text-anchor="middle" fill="#214a82" font-size="15"><text x="187" y="69">文本 → Token ID</text><text x="187" y="126">词嵌入与位置信息</text><text x="187" y="144" font-size="12">Embedding / Position</text><text x="187" y="200" font-weight="700">Transformer 层 × N</text><rect x="48" y="214" width="279" height="33" rx="6" fill="#fff" stroke="#bdd4ef"></rect><rect x="48" y="256" width="279" height="33" rx="6" fill="#fff" stroke="#bdd4ef"></rect><text x="187" y="236" font-size="14">因果自注意力、归一化与残差</text><text x="187" y="278" font-size="14">前馈网络、非线性与残差</text><text x="187" y="358">输出投影 → 词表 logits</text><text x="187" y="426">与正确 Token 计算交叉熵</text></g><g stroke="#497dc7" stroke-width="1.7" fill="none" marker-end="url(#tf1)"><path d="M187 85V105" stroke-linecap="round" stroke-linejoin="round"></path><path d="M187 154V175" stroke-linecap="round" stroke-linejoin="round"></path><path d="M187 306V329" stroke-linecap="round" stroke-linejoin="round"></path><path d="M187 376V397" stroke-linecap="round" stroke-linejoin="round"></path></g><g fill="#f7f0fc" stroke="#cebae0" stroke-width="1.3"><rect x="404" y="106" width="166" height="48" rx="8"></rect><rect x="404" y="211" width="166" height="62" rx="8"></rect><rect x="404" y="330" width="166" height="46" rx="8"></rect><rect x="404" y="398" width="166" height="46" rx="8"></rect></g><g fill="#7950b5" font-size="14" text-anchor="middle"><text x="487" y="135">嵌入参数梯度</text><text x="487" y="236">逐层反向求导</text><text x="487" y="256" font-size="12">累积各参数的梯度</text><text x="487" y="358">输出层梯度</text><text x="487" y="426">p − y</text></g><g fill="none" stroke="#8e5fb3" stroke-width="1.7" marker-end="url(#tf2)"><path d="M345 421H403" stroke-linecap="round" stroke-linejoin="round"></path><path d="M487 398V377" stroke-linecap="round" stroke-linejoin="round"></path><path d="M487 330V274" stroke-linecap="round" stroke-linejoin="round"></path><path d="M487 211V155" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M570 130H585V484H540" fill="none" stroke="#087e70" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path><rect x="30" y="465" width="510" height="41" rx="8" fill="#eaf8f4" stroke="#9ccfc2"></rect><text x="285" y="491" font-size="15" font-weight="700" fill="#087e70" text-anchor="middle">汇总参数梯度 → 优化器更新 → 下一轮参数</text></svg>
+</div>
+<p>Transformer 的内部比线性模型复杂得多。自注意力机制的一种标准形式是：</p>
+<div class="math">Attention(Q,K,V) = Softmax(<span class="frac"><span>QK<sup>T</sup></span><span>√d<sub>k</sub></span></span> + M)V</div>
+<p>Q、K、V 是由输入经过可训练投影得到的查询、键和值矩阵；M 在此表示掩码。其内部仍是矩阵乘法、缩放、加法与 Softmax 等可以进行自动微分的运算。</p>
+<p>所以，不管有多少层注意力网络，网络最终仍可以通过目标函数的梯度来调整这些投影矩阵及其他可训练参数。</p>
+
+<h3>7.3 为什么预测下一个 Token 能产生复杂能力？</h3>
+<p>为了在丰富且多样的上下文中准确预测后续内容，模型往往需要学习语言结构、语义关联、事实模式、代码规律和不同形式的上下文依赖。</p>
+<p>这些结构有助于降低预测损失，因此可以在训练过程中逐渐形成分布式内部表示。</p>
+<p>但需要明确区分：</p>
+<ul>
+<li>下一个 Token 预测是一个明确的训练目标。</li>
+<li>语言能力和某些推理能力是模型在训练中可能获得的能力。</li>
+<li>这种目标并不自动保证事实真实、推理正确、行为安全或者符合使用者意图。</li>
+</ul>
+<p>现代语言模型还可能经过指令微调、偏好优化或强化学习等额外阶段。这些阶段的目标函数和数据构造方式不同，但许多参数更新环节仍然使用梯度与优化器。</p>
+
+<h3>7.4 为什么深层网络会出现梯度消失与梯度爆炸？</h3>
+<p>标量复合函数的导数等于许多局部导数相乘。假设沿某条简化路径，每一层的局部导数都为 0.5：</p>
+<div class="math">0.5<sup>10</sup> ≈ 0.000977<br>0.5<sup>50</sup> ≈ 8.88 × 10<sup>−16</sup></div>
+<p>反向信号会变得极小，早期层参数可能难以有效更新。</p>
+<p>反过来，如果每层局部导数均为 2：</p>
+<div class="math">2<sup>10</sup> = 1024<br>2<sup>50</sup> ≈ 1.13 × 10<sup>15</sup></div>
+<p>反向信号可能变得巨大，导致训练震荡、数值溢出甚至出现 NaN。</p>
+<p>在一般神经网络中，这种现象涉及雅可比矩阵的连续乘积、方向、奇异值和不同路径的叠加，而不是简单地把每一层导数压缩成一个数字。不过这个例子足以说明问题的根源。</p>
+
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>方法</th><th>主要解决思路</th></tr></thead>
+<tbody>
+<tr><td>Xavier / He 初始化</td><td>根据输入输出维度与激活特点选择初始权重尺度，减轻信号逐层失衡。</td></tr>
+<tr><td>ReLU 等激活</td><td>在部分区域保持较大的局部导数，避免全程处于饱和区。</td></tr>
+<tr><td>残差连接</td><td>提供跳过若干变换的直接梯度路径。</td></tr>
+<tr><td>归一化</td><td>改善激活尺度与训练条件，具体效果取决于结构与实现。</td></tr>
+<tr><td>梯度裁剪</td><td>限制过大的梯度范数，缓解梯度爆炸造成的不稳定。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>7.5 残差连接为什么有帮助？</h3>
+<p>假设某一层采用：</p>
+<div class="math">y = x + F(x)</div>
+<p>局部雅可比矩阵为：</p>
+<div class="math main">∂y/∂x = I + J<sub>F</sub>(x)</div>
+<p>在反向传播中：</p>
+<div class="math">g<sub>x</sub> = g<sub>y</sub> + J<sub>F</sub>(x)<sup>T</sup>g<sub>y</sub></div>
+<p>这意味着即使 F 分支给出的梯度贡献较小，仍存在一条通过恒等映射直接传递的路径。它能帮助深层网络进行优化，但不构成梯度绝不会消失或爆炸的数学保证。</p>
+
+<h3>7.6 训练时的学习与对话时的学习有什么不同？</h3>
+<div class="two">
+<div class="mini">
+<span class="tag">参数学习</span>
+<h4>训练或微调</h4>
+<p>通过损失、反向传播和优化器修改模型参数，使模型在后续输入上表现出不同的长期行为。</p>
+</div>
+<div class="mini">
+<span class="tag g">上下文学习</span>
+<h4>常规推理时的适应</h4>
+<p>模型利用当前上下文提供的信息产生不同回答，不必修改模型权重。上下文、缓存与外部记忆不同于模型参数。</p>
+</div>
+</div>
+<p>因此，一个语言模型能够依据你在对话中给出的新规则回答问题，并不必然意味着它在这一轮对话中进行了参数更新。</p>
+</section>
+
+<section id="engineering">
+<div class="chapterhead">
+<div class="chapterid">08</div>
+<div><h2>真实训练中的工程问题</h2><div class="en">Training practice · Diagnostics</div></div>
+</div>
+<h3>8.1 Epoch、Batch、Step 之间是什么关系？</h3>
+<div class="tablewrap">
+<table>
+<thead><tr><th>名词</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td>Sample</td><td>一个训练样本</td></tr>
+<tr><td>Batch</td><td>一次共同参与计算的一批样本</td></tr>
+<tr><td>Batch Size</td><td>一批中的样本数量</td></tr>
+<tr><td>Iteration</td><td>一次训练循环，具体定义依实现而异</td></tr>
+<tr><td>Optimizer Step</td><td>一次实际的优化器参数更新</td></tr>
+<tr><td>Epoch</td><td>通常指完整遍历一次训练数据集</td></tr>
+</tbody>
+</table>
+</div>
+<p>假设训练集有 10,000 条样本，Batch Size 为 100，不丢弃样本，则每个 Epoch 有 100 个 Batch。</p>
+<div class="math">10,000 ÷ 100 = 100 个 Batch</div>
+<p>若每个 Batch 都更新一次参数，训练 20 个 Epoch 就会产生 2,000 次参数更新。</p>
+<p>若每累积 4 个 Batch 的梯度才更新一次，那么在这个例子中每个 Epoch 只有 25 次更新，20 个 Epoch 一共有 500 次更新。</p>
+
+<h3>8.2 为什么反向传播之前经常需要清空梯度？</h3>
+<p>像 PyTorch 这样的框架通常会将新的梯度累加到参数的 <code>.grad</code> 上，而不是自动覆盖。</p>
+<div class="math">grad<sub>stored</sub> ← grad<sub>stored</sub> + grad<sub>new</sub></div>
+<p>如果希望每个批次独立更新，通常需要在每次反向计算前清空旧梯度。否则下一次参数更新可能混入不希望保留的历史梯度。</p>
+<p>这与 Adam 的动量状态不同。梯度缓存是否清空由训练循环控制，而优化器的历史状态通常需要在多个更新步骤之间持续保存。</p>
+
+<h3>8.3 梯度累积为什么可以模拟更大的批量？</h3>
+<p>若四个等大小微批次的平均梯度分别为 g₁、g₂、g₃、g₄，则合并后的平均梯度为：</p>
+<div class="math">g = (g₁ + g₂ + g₃ + g₄) / 4</div>
+<p>因此，可以让每个微批次损失除以 4 后分别反向传播，待全部完成后再执行一次参数更新。</p>
+<p>但微批次与大批次不一定完全等价。例如 BatchNorm 依赖每个微批次的统计量，随机操作、样本有效长度差异以及有限精度也可能导致结果不同。若各微批次有效样本数不同，应按实际样本数或有效 Token 数加权。</p>
+
+<h3>8.4 梯度裁剪到底裁剪什么？</h3>
+<p>一种常见方法是全局梯度范数裁剪。设最大允许范数为 c：</p>
+<div class="math main">g′ = g · min(1, c / ‖g‖)</div>
+<p>当梯度范数不超过 c 时，不改变梯度；超过时，按相同比例缩小全部梯度分量。零梯度直接保持为零，实际实现通常会加入很小的数值保护项。</p>
+<p>这种裁剪保持非零梯度的方向，但限制其长度。它可以缓解梯度爆炸，却无法自动修复错误的损失函数或不合理的模型结构。</p>
+
+<h3>8.5 为什么参数通常随机初始化？</h3>
+<p>假设同一隐藏层的多个神经元拥有完全一样的初始参数，并且它们在网络结构中处于对称位置。如果后续反向传播也给出相同梯度，它们将始终保持相同，难以分工学习不同特征。</p>
+<p>随机初始化的重要作用之一是<strong>打破对称性</strong>，另一个作用是控制初始信号的尺度。</p>
+<p>这并不意味着所有参数都必须随机初始化。许多层的偏置可以初始化为零，某些归一化系数也常使用固定初始值，关键是整体结构是否保持不希望出现的对称性。</p>
+
+<h3>8.6 为什么训练损失越来越低，测试表现反而变差？</h3>
+<div class="graph">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="训练损失持续下降而验证损失先降后升的过拟合示意曲线" viewBox="0 0 600 300"><rect x="329" y="29" width="226" height="215" fill="#fff5e7"></rect><g stroke="#e5ebf2"><path d="M60 60H555M60 120H555M60 180H555M60 240H555" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></g><path d="M60 25V244H560" fill="none" stroke="#8194a8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M65 42C120 118 150 165 232 194S395 226 550 231" stroke="#255cd0" stroke-width="3.1" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><path d="M65 35C124 120 190 181 260 187S318 190 340 185S446 157 550 83" stroke="#b76014" stroke-width="3.1" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><path d="M300 32V244" stroke="#087e70" stroke-dasharray="6 4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="300" cy="188.8" r="5" fill="#087e70"></circle><text x="300" y="21" fill="#087e70" font-size="13" text-anchor="middle">验证损失最低附近</text><text x="443" y="53" font-size="15" fill="#b76014" text-anchor="middle" font-weight="700">过拟合区域</text><text x="448" y="119" fill="#b76014" font-size="14">验证损失</text><text x="438" y="211" fill="#255cd0" font-size="14">训练损失</text><text x="44" y="27" font-size="14" text-anchor="end" fill="#526579">损失</text><text x="309" y="272" font-size="14" text-anchor="middle" fill="#526579">训练进度 →</text><text x="310" y="292" font-size="11" text-anchor="middle" fill="#758597">原理示意，非实际训练数据</text></svg>
+</div>
+<p>如果模型不仅学习到了数据中可以泛化的规律，还学习了训练集特有的噪声、偶然关联和异常细节，训练误差可能继续下降，而未见样本上的误差开始上升。这就是过拟合的一种典型表现。</p>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>数据划分</th><th>用途</th><th>是否用于普通参数更新</th></tr></thead>
+<tbody>
+<tr><td>训练集</td><td>计算训练损失和梯度</td><td>是</td></tr>
+<tr><td>验证集</td><td>调节超参数、选择模型、判断停止时机</td><td>通常否</td></tr>
+<tr><td>测试集</td><td>最终独立评估泛化表现</td><td>否</td></tr>
+</tbody>
+</table>
+</div>
+<p>常见的泛化改善方法包括增加有代表性的数据、数据增强、权重衰减、Dropout、早停、降低不必要的模型复杂度，以及避免训练与评估之间的数据泄漏。</p>
+
+<h3>8.7 训练异常时应该怎样定位问题？</h3>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>现象</th><th>可能原因</th><th>优先检查</th></tr></thead>
+<tbody>
+<tr><td>损失完全不变</td><td>没有实际更新、学习率为零、梯度断开</td><td>检查梯度、优化器参数列表和 step 前后权重</td></tr>
+<tr><td>损失迅速增大</td><td>步长过大、梯度爆炸、数据尺度异常</td><td>降低学习率、检查输入与梯度范数</td></tr>
+<tr><td>损失出现 NaN</td><td>无效对数、除零、溢出、异常数据</td><td>寻找首次出现非有限数值的运算</td></tr>
+<tr><td>梯度为 None</td><td>参数未参与计算图、被冻结或被 detach</td><td>检查 requires_grad 与路径连通性</td></tr>
+<tr><td>梯度全部为零</td><td>饱和、死亡 ReLU、目标已平坦或数值问题</td><td>检查激活分布、初始化与损失计算</td></tr>
+<tr><td>训练好、验证差</td><td>过拟合、分布偏移、评估流程不一致</td><td>检查数据划分、正则化和评估模式</td></tr>
+<tr><td>准确率不变但损失降低</td><td>概率分布改善但最大类别未改变</td><td>同时查看概率、交叉熵和任务指标</td></tr>
+<tr><td>梯度正常但参数不变</td><td>参数未加入优化器、数值精度不足或更新被跳过</td><td>检查真实参数差值、精度和混合精度状态</td></tr>
+</tbody>
+</table>
+</div>
+<div class="definition green">
+<span class="label">非常实用的调试方法</span>
+先让模型尝试拟合极小的固定数据集，例如几个或几十个样本。如果一个表达能力足够的模型连简单小样本都无法拟合，应优先检查训练闭环是否正确，而不是立即扩大模型和数据规模。
+</div>
+
+<details>
+<summary>混合精度训练为什么需要损失缩放？</summary>
+<div class="detailcontent">
+<p>较低精度的浮点格式可以提高部分硬件上的计算效率和降低显存占用，但某些格式的动态范围有限。以 FP16 为例，较小的梯度可能发生下溢。</p>
+<p>若将损失乘以缩放因子 S，根据微分的线性性：</p>
+<div class="math">∇(SL) = S∇L</div>
+<p>反向传播时先得到放大的梯度，再在实际更新前除以 S，可以帮助某些中间梯度避免下溢。动态损失缩放还可以在检测到溢出时调整缩放因子或跳过更新。</p>
+<p>若还需要梯度裁剪，一般应先恢复未缩放梯度，再执行裁剪。BF16 的指数范围与 FP16 不同，通常不需要同样形式的损失缩放。</p>
+</div>
+</details>
+</section>
+
+<section id="code">
+<div class="chapterhead">
+<div class="chapterid">09</div>
+<div><h2>把数学原理翻译成程序</h2><div class="en">From mathematics to code</div></div>
+</div>
+<p class="lead">如果你能把前面的六个概念一一对应到程序中的具体语句，就已经跨过了从理论理解到实际训练的重要门槛。</p>
+
+<h3>9.1 不依赖任何深度学习框架，从零手写</h3>
+<p>下面的程序只需要 Python 3。它没有使用 PyTorch，没有自动求导，没有复杂矩阵库。每一个梯度都是我们自己根据链式法则写出的。</p>
+<div class="codebox">
+<div class="codehead"><span>Python · 手动反向传播</span><button class="small copycode">复制代码</button></div>
+<pre><code># 一个参数学习的完整闭环
+x = 2.0
+y = 5.0
+
+# 初始参数
+w = 1.0
+b = 0.0
+
+# 超参数
+learning_rate = 0.1
+
+for step in range(10):
+
+    # ① 预测：前向传播
+    y_pred = w * x + b
+
+    # ② 损失
+    error = y_pred - y
+    loss = 0.5 * error ** 2
+
+    # ③ 反向传播：从损失开始
+    d_loss_d_pred = error
+
+    # 局部导数
+    d_pred_d_w = x
+    d_pred_d_b = 1.0
+
+    # ④ 梯度：链式法则
+    grad_w = d_loss_d_pred * d_pred_d_w
+    grad_b = d_loss_d_pred * d_pred_d_b
+
+    # 显示本次更新之前的状态
+    print(
+        f"step={step:2d} "
+        f"w={w:.6f} b={b:.6f} "
+        f"pred={y_pred:.6f} "
+        f"loss={loss:.8f}"
+    )
+
+    # ⑤ 优化器：计算更新量
+    delta_w = -learning_rate * grad_w
+    delta_b = -learning_rate * grad_b
+
+    # ⑥ 新参数
+    w = w + delta_w
+    b = b + delta_b
+
+# 最后一次更新后重新预测
+final_pred = w * x + b
+final_loss = 0.5 * (final_pred - y) ** 2
+
+print("最终参数：", w, b)
+print("最终预测：", final_pred)
+print("最终损失：", final_loss)</code></pre>
+</div>
+<p>根据前面的递推公式，程序前几行应输出：</p>
+<div class="codebox">
+<div class="codehead"><span>按公式计算的预期输出</span></div>
+<pre>step= 0 w=1.000000 b=0.000000 pred=2.000000 loss=4.50000000
+step= 1 w=1.600000 b=0.300000 pred=3.500000 loss=1.12500000
+step= 2 w=1.900000 b=0.450000 pred=4.250000 loss=0.28125000
+step= 3 w=2.050000 b=0.525000 pred=4.625000 loss=0.07031250</pre>
+</div>
+<p>这段程序中的梯度是先全部依据旧参数计算好，再一起更新。对于复杂网络，如果在梯度还没有计算完时就原地修改部分权重，可能导致后续计算不再对应同一个参数点。</p>
+
+<h3>9.2 用 PyTorch 自动完成反向传播</h3>
+<p>下一个版本需要安装 PyTorch。数学目标与上面的版本完全一致。</p>
+<div class="codebox">
+<div class="codehead"><span>Python · PyTorch 自动微分</span><button class="small copycode">复制代码</button></div>
+<pre><code>import torch
+
+# 使用双精度，便于观察数值
+dtype = torch.float64
+
+x = torch.tensor(2.0, dtype=dtype)
+y = torch.tensor(5.0, dtype=dtype)
+
+# 可训练参数
+w = torch.tensor(
+    1.0, dtype=dtype, requires_grad=True
+)
+b = torch.tensor(
+    0.0, dtype=dtype, requires_grad=True
+)
+
+# 定义优化器
+optimizer = torch.optim.SGD([w, b], lr=0.1)
+
+for step in range(10):
+
+    # 清除上一次保存的梯度
+    optimizer.zero_grad(set_to_none=True)
+
+    # ① 前向传播
+    y_pred = w * x + b
+
+    # ② 损失
+    loss = 0.5 * (y_pred - y).square()
+
+    # ③ 反向传播
+    loss.backward()
+
+    # ④ 梯度已经保存在参数的 .grad 里
+    print(
+        f"step={step} "
+        f"loss={loss.item():.8f} "
+        f"grad_w={w.grad.item():.6f} "
+        f"grad_b={b.grad.item():.6f}"
+    )
+
+    # ⑤ 优化器计算更新
+    # ⑥ 并将更新实际作用于参数
+    optimizer.step()
+
+# 推理不需要建立反向计算图
+with torch.no_grad():
+    pred = w * x + b
+    print("最终参数：", w.item(), b.item())
+    print("最终预测：", pred.item())</code></pre>
+</div>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>代码语句</th><th>底层发生的事情</th></tr></thead>
+<tbody>
+<tr><td><code>requires_grad=True</code></td><td>声明需要相应变量的梯度，并让相关运算参与自动微分跟踪。</td></tr>
+<tr><td><code>y_pred = w*x+b</code></td><td>执行前向运算，并构建自动微分所需的图信息。</td></tr>
+<tr><td><code>loss = ...</code></td><td>把预测转换为标量优化目标。</td></tr>
+<tr><td><code>loss.backward()</code></td><td>沿依赖关系逆向求导，累积叶子参数梯度。</td></tr>
+<tr><td><code>w.grad</code></td><td>读取损失对 w 的偏导数。</td></tr>
+<tr><td><code>optimizer.step()</code></td><td>执行优化算法，更新参数及相关状态。</td></tr>
+<tr><td><code>zero_grad()</code></td><td>清空或重置已有梯度缓存，避免非预期累积。</td></tr>
+<tr><td><code>torch.no_grad()</code></td><td>在该作用域内关闭普通反向自动微分记录，常用于推理。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>9.3 再向前一步：训练一条真正可识别的直线</h3>
+<p>前面的单样本无法唯一确定两个参数。现在提供五个不同输入，使训练数据服从真实规律 y = 2x + 1。</p>
+<div class="codebox">
+<div class="codehead"><span>Python · 完整小型回归训练</span><button class="small copycode">复制代码</button></div>
+<pre><code>import torch
+from torch import nn
+
+torch.manual_seed(42)
+
+# 五个样本，每个样本只有一个特征
+X = torch.tensor([
+    [-2.0], [-1.0], [0.0], [1.0], [2.0]
+])
+
+Y = 2.0 * X + 1.0
+
+# 一个输入，一个输出，内部有 w 和 b
+model = nn.Linear(1, 1)
+
+# MSELoss 默认计算平均平方误差
+# 注意这里没有乘以 1/2
+criterion = nn.MSELoss()
+
+optimizer = torch.optim.SGD(
+    model.parameters(),
+    lr=0.1
+)
+
+model.train()
+
+for epoch in range(100):
+
+    optimizer.zero_grad(set_to_none=True)
+
+    # 预测
+    prediction = model(X)
+
+    # 损失
+    loss = criterion(prediction, Y)
+
+    # 反向传播并计算梯度
+    loss.backward()
+
+    # 更新模型参数
+    optimizer.step()
+
+    if epoch % 20 == 0:
+        print(
+            "epoch:", epoch,
+            "更新前损失:", loss.item()
+        )
+
+print("训练得到的权重:", model.weight.item())
+print("训练得到的偏置:", model.bias.item())
+
+# 对未参与训练的输入进行预测
+model.eval()
+
+with torch.no_grad():
+    new_x = torch.tensor([[10.0]])
+    new_y = model(new_x)
+    print("x=10 时的预测:", new_y.item())</code></pre>
+</div>
+<p>在正常数值条件下，这个模型应收敛到接近 w = 2、b = 1 的参数，并对 x = 10 给出接近 21 的预测。</p>
+<div class="definition">
+<span class="label">关于代码中两个容易混淆的概念</span>
+<p><code>model.eval()</code> 改变 Dropout、BatchNorm 等模块的运行行为，但不等于关闭梯度计算。</p>
+<p><code>torch.no_grad()</code> 关闭自动微分记录，但不会自动把模型切换到评估模式。常规推理通常会同时使用二者。</p>
+</div>
+
+<h3>9.4 一份最通用的训练伪代码</h3>
+<div class="codebox">
+<div class="codehead"><span>训练闭环 · Pseudocode</span></div>
+<pre>初始化模型参数 θ
+初始化优化器状态 s
+
+重复以下过程，直到满足停止条件：
+
+    取出一批训练数据 X, Y
+
+    清除旧梯度
+
+    预测结果 = 模型(X, θ)
+
+    损失 = 目标函数(预测结果, Y)
+
+    沿计算图反向传播
+
+    梯度 = 损失对 θ 的导数
+
+    更新量, 新状态 = 优化器(
+        参数, 梯度, 历史状态, 超参数
+    )
+
+    参数 = 参数 + 更新量
+    历史状态 = 新状态
+
+    按需评估验证集
+    按需调整学习率
+    按需保存检查点
+
+选择适当的模型进行最终评估</pre>
+</div>
+<p>从最简单的线性回归到大型 Transformer，具体实现会显著不同，但在基于反向传播的梯度训练中，这个核心结构具有广泛适用性。</p>
+</section>
+
+<section id="quiz">
+<div class="chapterhead">
+<div class="chapterid">10</div>
+<div><h2>检验你是否真正理解</h2><div class="en">Conceptual self-assessment</div></div>
+</div>
+<p>下面的问题不考名词记忆，而是检验你能否根据底层机制推断训练过程中会发生什么。选择后可立即查看解析，并可以重新选择。</p>
+<div class="row between">
+<span id="score">0 / 8</span>
+<button id="quizReset" class="small">重新测试</button>
+</div>
+<div style="height: 7px; background: rgb(230, 236, 243); border-radius: 10px; overflow: hidden; margin-top: 10px;">
+<div id="scoreBar" style="height: 100%; background: rgb(8, 126, 112); width: 0%; transition: width 0.3s;"></div>
+</div>
+<div id="quizList"></div>
+<div id="quizResult" class="status neutral">完成全部题目后，查看你的理解情况。</div>
+</section>
+
+<section id="summary">
+<div class="chapterhead green">
+<div class="chapterid">11</div>
+<div><h2>把所有知识重新统一起来</h2><div class="en">A unified mental model</div></div>
+</div>
+<p class="lead">当你真正理解这六个概念之后，你应该能够同时从计算、微积分、几何、概率和优化五个视角观察同一个学习过程。</p>
+
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>视角</th><th>怎样理解训练</th></tr></thead>
+<tbody>
+<tr><td>函数视角</td><td>在一个由参数决定的函数族中，寻找适合数据的映射。</td></tr>
+<tr><td>微积分视角</td><td>利用链式法则计算损失对每个参数的局部敏感性。</td></tr>
+<tr><td>几何视角</td><td>在高维参数空间中，寻找目标函数较低的区域。</td></tr>
+<tr><td>概率视角</td><td>在适当的概率模型下，提高观测数据的条件似然或逼近目标分布。</td></tr>
+<tr><td>优化视角</td><td>在有限计算预算下，利用局部信息和历史状态反复改善参数。</td></tr>
+<tr><td>统计学习视角</td><td>通过有限训练样本学习能够迁移到未见数据的模式。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>六个名词的终极对照</h3>
+<div class="tablewrap wide">
+<table>
+<thead><tr><th>概念</th><th>最核心的问题</th><th>数学本质</th></tr></thead>
+<tbody>
+<tr><td>01 预测</td><td>模型现在认为答案是什么？</td><td>ŷ = f(x;θ)</td></tr>
+<tr><td>02 损失</td><td>当前答案与目标相差多少？</td><td>L = ℓ(ŷ,y)</td></tr>
+<tr><td>03 反向传播</td><td>如何高效地算出全部导数？</td><td>逆向应用链式法则与梯度累加</td></tr>
+<tr><td>04 梯度</td><td>每个参数的微小变化将造成什么影响？</td><td>g = ∇<sub>θ</sub>L</td></tr>
+<tr><td>05 优化器</td><td>据此应该如何行动？</td><td>Δθ = U(g,θ,s,…)</td></tr>
+<tr><td>06 新参数</td><td>模型经过本次学习变成了什么？</td><td>θ′ = θ + Δθ</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>最值得记住的十条底层规律</h3>
+<ol>
+<li><strong>模型是一个可调节的函数。</strong>参数决定当前的输入输出映射。</li>
+<li><strong>损失函数定义了学习的方向性目标。</strong>没有明确代价，就无法知道什么结果更好。</li>
+<li><strong>损失值本身不告诉我们应该改变哪个参数。</strong>方向信息来自导数。</li>
+<li><strong>反向传播是一种求导算法。</strong>它的核心是复合函数的链式法则。</li>
+<li><strong>梯度是一组局部敏感性信息。</strong>它不是参数，也不是最终更新量。</li>
+<li><strong>负梯度是局部一阶、欧氏距离意义下的最速下降方向。</strong>它不保证任意步长都有效。</li>
+<li><strong>学习率与曲率共同决定更新是否稳定。</strong>走得太快可能比不走更糟。</li>
+<li><strong>优化器决定如何使用梯度。</strong>相同梯度可以产生不同的更新量。</li>
+<li><strong>更新参数才真正改变模型的参数化行为。</strong>下一轮必须在新位置重新计算。</li>
+<li><strong>降低训练损失只是手段，泛化才是多数实际任务的最终目的。</strong></li>
+</ol>
+
+<div style="background: rgb(16, 44, 69); color: white; padding: 27px 23px; border-radius: 15px; margin: 26px 0px;">
+<div class="eyebrow" style="margin-bottom: 11px;">The central equation</div>
+<h3 style="margin: 0px 0px 14px; font-size: 22px; color: white;">用一个公式，压缩整个学习闭环</h3>
+<div style="font-family: Cambria, Georgia, serif; font-size: clamp(19px, 3.5vw, 27px); text-align: center; line-height: 2; padding: 17px 7px; color: rgb(157, 232, 217); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 11px;">
+θ<sub>t+1</sub> = θ<sub>t</sub> − η∇<sub>θ</sub>ℓ(f(x;θ<sub>t</sub>), y)
+</div>
+<p style="font-size: 13px; color: rgb(184, 209, 227); margin: 12px 0px 17px;">这里展示的是普通梯度下降。更复杂的优化器会在梯度与更新量之间加入历史状态和尺度变换。</p>
+<p style="color: rgb(227, 238, 247); font-size: 16px; margin-bottom: 0px;">模型先用当前参数做出预测，再通过损失函数评价预测，利用反向传播计算梯度，优化器根据梯度决定如何修改参数。修改后的参数构成新的模型状态，再去面对下一批数据。</p>
+</div>
+
+<h3>推荐继续学习的资料</h3>
+<p class="smalltext">以下按知识层次排列，便于在掌握本文后进一步深入。</p>
+<div class="tablewrap mid">
+<table>
+<thead><tr><th>主题</th><th>推荐资料</th></tr></thead>
+<tbody>
+<tr><td>微积分与线性代数</td><td>Gilbert Strang 的线性代数教材；多元微积分中的梯度、链式法则与泰勒展开。</td></tr>
+<tr><td>机器学习基础</td><td>Christopher Bishop，《Pattern Recognition and Machine Learning》，2006。</td></tr>
+<tr><td>深度学习原理</td><td>Goodfellow、Bengio、Courville，《Deep Learning》，2016，重点阅读第 6、7、8 章。</td></tr>
+<tr><td>反向传播</td><td>Rumelhart、Hinton、Williams，Learning representations by back-propagating errors，1986。</td></tr>
+<tr><td>自动微分</td><td>Baydin 等，Automatic Differentiation in Machine Learning: a Survey，2018。</td></tr>
+<tr><td>Adam</td><td>Kingma、Ba，Adam: A Method for Stochastic Optimization，2015。</td></tr>
+<tr><td>AdamW</td><td>Loshchilov、Hutter，Decoupled Weight Decay Regularization，2019。</td></tr>
+<tr><td>残差网络</td><td>He 等，Deep Residual Learning for Image Recognition，2016。</td></tr>
+<tr><td>Transformer</td><td>Vaswani 等，Attention Is All You Need，2017。</td></tr>
+<tr><td>数值优化</td><td>Nocedal、Wright，《Numerical Optimization》，第二版，2006。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="definition green">
+<span class="label">最后，用第一性原理重新表述一次</span>
+<p>机器之所以能够通过梯度进行学习，是因为我们把它的行为表示为可调节的函数，把期望的行为表示为可计算的目标，再借助微积分获得各参数的局部变化信息，最后使用数值优化不断调整这些参数。</p>
+<p><strong>预测是尝试，损失是评价，反向传播是求导，梯度是信息，优化器是决策，新参数是学习后的结果。</strong></p>
+</div>
+<div class="row noprint">
+<button class="primary" id="backPlayground">回到训练模拟器</button>
+<button id="exportBottom">保存完整 HTML</button>
+<button id="backHome">返回开头</button>
+</div>
+</section>
+<div class="footer">深度学习第一性原理 · 交互式学习手册<br>单文件 HTML · 无需外部图形、字体或数学渲染库</div>
+</main>
+
+<dialog id="sourceDialog">
+<div class="row between"><b>保存完整的交互式 HTML</b><button id="closeSource" class="small">关闭</button></div>
+<p class="smalltext">可下载为独立 HTML 文件，在浏览器中打开后使用全部交互实验。若当前预览环境限制下载，请全选下方源码，复制到文本编辑器中，以 UTF-8 编码保存为 <b>deep-learning.html</b>。</p>
+<div class="row"><button id="downloadFile" class="primary">下载 .html 文件</button><button id="selectSource">全选源码</button></div>
+<textarea id="sourceText" readonly="" aria-label="完整HTML源码"></textarea>
+</dialog>
+
+
+<script>
+(function(){
+"use strict";
+const originalHTML="<!DOCTYPE html>\n"+document.documentElement.outerHTML;
+const $=id=>document.getElementById(id);
+const all=s=>Array.from(document.querySelectorAll(s));
+const C={blue:"#255cd0",green:"#087e70",orange:"#b76014",red:"#bc4251",purple:"#7950b5",sub:"#61758a",grid:"#e2e9f1",ink:"#172b3a"};
+const fmt=(n,d=5)=>{
+ if(!Number.isFinite(n))return "超出范围";
+ if(n===0)return "0";
+ if(Math.abs(n)>=1e5||Math.abs(n)<Math.pow(10,-d))return n.toExponential(2);
+ return String(Number(n.toFixed(d)));
+};
+const text=(x,y,s,col=C.sub,size=13,anchor="middle",weight=400)=>`<text x="${x}" y="${y}" fill="${col}" font-size="${size}" text-anchor="${anchor}" font-weight="${weight}">${s}</text>`;
+const line=(x1,y1,x2,y2,col=C.grid,w=1,dash="")=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:""}/>`;
+const circle=(x,y,r,col)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="#fff" stroke-width="1.8"/>`;
+const path=(pts,col,w=2.5)=>`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const gridRect=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fbfcfe" stroke="#dce5ef" rx="4"/>`;
+function setStatus(el,txt,kind=""){
+ el.className="status"+(kind?" "+kind:"");
+ el.textContent=txt;
+}
+function jump(id){
+ const el=$(id);
+ if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("nav").addEventListener("change",e=>jump(e.target.value));
+$("backPlayground").addEventListener("click",()=>jump("playground"));
+$("backHome").addEventListener("click",()=>jump("home"));
+const sections=Array.from($("nav").options).map(o=>o.value);
+let scrollPending=false;
+function scrollUpdate(){
+ let h=document.documentElement.scrollHeight-innerHeight;
+ let pct=Math.max(0,Math.min(100,Math.round(100*scrollY/Math.max(1,h))));
+ $("readbar").style.width=pct+"%";
+ $("readpct").textContent=pct+"%";
+ let current="home";
+ for(let id of sections){if($(id).getBoundingClientRect().top<125)current=id;}
+ if(document.activeElement!==$("nav"))$("nav").value=current;
+ scrollPending=false;
+}
+window.addEventListener("scroll",()=>{
+ if(!scrollPending){scrollPending=true;requestAnimationFrame(scrollUpdate);}
+},{passive:true});
+window.addEventListener("resize",scrollUpdate);
+function showSource(){
+ $("sourceText").value=originalHTML;
+ if(typeof $("sourceDialog").showModal==="function")$("sourceDialog").showModal();
+ else $("sourceDialog").setAttribute("open","");
+}
+$("exportBtn").addEventListener("click",showSource);
+$("exportBottom").addEventListener("click",showSource);
+$("closeSource").addEventListener("click",()=>$("sourceDialog").close());
+$("selectSource").addEventListener("click",()=>{
+ $("sourceText").focus();$("sourceText").select();
+});
+$("downloadFile").addEventListener("click",()=>{
+ const blob=new Blob([originalHTML],{type:"text/html;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download="deep-learning.html";
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),3000);
+});
+all(".copycode").forEach(btn=>{
+ btn.addEventListener("click",async()=>{
+  const pre=btn.closest(".codebox").querySelector("pre");
+  try{
+   await navigator.clipboard.writeText(pre.textContent);
+   btn.textContent="已复制";
+  }catch(err){
+   const r=document.createRange();
+   r.selectNodeContents(pre);
+   const selection=window.getSelection();
+   selection.removeAllRanges();selection.addRange(r);
+   btn.textContent="已选中，请复制";
+  }
+  setTimeout(()=>btn.textContent="复制代码",2400);
+ });
+});
+
+/* 完整训练闭环 */
+let w=1,b=0,step=0,phase=0,history=[];
+function current(){
+ const lr=Number($("lr").value);
+ const pred=2*w+b;
+ const e=pred-5;
+ const L=.5*e*e;
+ const gw=2*e,gb=e;
+ const dw=-lr*gw,db=-lr*gb;
+ const nw=w+dw,nb=b+db;
+ const np=2*nw+nb;
+ const nl=.5*(np-5)**2;
+ return {lr,pred,e,L,gw,gb,dw,db,nw,nb,np,nl};
+}
+function snapshot(){
+ const d=current();
+ history.push({step,w,b,pred:d.pred,L:d.L});
+ if(history.length>7)history.shift();
+}
+function renderTrain(){
+ const d=current();
+ const {lr,pred,e,L,gw,gb,dw,db,nw,nb,np,nl}=d;
+ $("stepNo").textContent=`第 ${step} 次更新后`;
+ $("currentParams").textContent=`w = ${fmt(w)}，b = ${fmt(b)}`;
+ $("lrOut").textContent=lr.toFixed(2);
+ $("c0").textContent="ŷ = "+fmt(pred);
+ $("c1").textContent="L = "+fmt(L);
+ $("c2").textContent="∂L/∂ŷ = "+fmt(e);
+ $("c3").textContent=`[${fmt(gw,4)}, ${fmt(gb,4)}]`;
+ $("c4").textContent=`Δ = [${fmt(dw,4)}, ${fmt(db,4)}]`;
+ $("c5").textContent=`[${fmt(nw,4)}, ${fmt(nb,4)}]`;
+ const infos=[
+  ["01 · 模型正在计算答案","当前模型为 ŷ = wx + b。将输入 x = 2 代入模型，得到预测。",`ŷ = ${fmt(w)} × 2 + (${fmt(b)}) = ${fmt(pred)}`],
+  ["02 · 将预测偏差变成代价","误差保留方向，平方损失衡量错误程度。损失越小，当前样本的拟合越好。",`L = ½ × (${fmt(pred)} − 5)² = ${fmt(L)}`],
+  ["03 · 沿计算图反向求导","先从损失对预测值求导。这个导数是传向更早计算节点的起点之一。",`∂L/∂ŷ = ŷ − y = ${fmt(pred)} − 5 = ${fmt(e)}`],
+  ["04 · 获得每个参数的偏导数","由于 ∂ŷ/∂w = x = 2，而 ∂ŷ/∂b = 1，因此将上游导数分别乘以 2 和 1。",`∇L = [2 × (${fmt(e)}), ${fmt(e)}] = [${fmt(gw)}, ${fmt(gb)}]`],
+  ["05 · 梯度下降计算更新量","对每个参数，取梯度的相反方向，并用学习率控制更新尺度。此时尚未真正更新。",`Δθ = −${lr.toFixed(2)} × [${fmt(gw)}, ${fmt(gb)}] = [${fmt(dw)}, ${fmt(db)}]`],
+  ["06 · 预览经过本轮学习的新参数","将更新量加到旧参数上，用新参数再预测一次。点击下方执行更新，才会进入下一轮。",`w′ = ${fmt(nw)}，b′ = ${fmt(nb)}，ŷ′ = ${fmt(np)}，L′ = ${fmt(nl)}`]
+ ];
+ $("stepExplain").innerHTML=`<b>${infos[phase][0]}</b>${infos[phase][1]}<span class="mono">${infos[phase][2]}</span>`;
+ all("#chain button").forEach((btn,i)=>{btn.classList.toggle("chosen",i===phase);btn.setAttribute("aria-pressed",String(i===phase));});
+ $("prevPhase").disabled=phase===0;
+ $("nextPhase").disabled=phase===5;
+ all("[data-lr]").forEach(btn=>btn.classList.toggle("active",Math.abs(Number(btn.dataset.lr)-lr)<1e-8));
+ $("oldLoss").textContent=fmt(L,6);
+ $("newLoss").textContent=fmt(nl,6);
+ const delta=L>1e-26?(nl/L-1)*100:0;
+ $("lossDelta").textContent=L<1e-26?"已接近 0":(delta>0?"+":"")+fmt(delta,2)+"%";
+ $("lossDelta").style.color=delta>1e-7?C.red:delta<-.00001?C.green:C.sub;
+ $("newLoss").style.color=delta>1e-7?C.red:C.green;
+ let status="",kind="";
+ if(Math.abs(e)>1e7){status="数值已明显发散，模拟器暂停。请重置后减小学习率。";kind="bad";}
+ else if(Math.abs(e)<1e-12){status="预测已经在数值精度范围内接近目标 5。当前梯度接近零，继续更新几乎没有变化。";}
+ else if(lr===0){status="学习率为零：梯度即使存在，也不会改变参数。";kind="neutral";}
+ else if(lr<.2){status=`稳定收敛：误差保留原来的 ${fmt((1-5*lr)*100,2)}%，每次更新的损失是原来的 ${fmt((1-5*lr)**2*100,3)}%。`;}
+ else if(Math.abs(lr-.2)<1e-8){status="恰好一步到达目标：本模型在 η = 0.20 时，下一次误差在数学上等于零。";}
+ else if(lr<.4){status="跨越目标后收敛：预测会在正确答案两侧来回变化，但误差的绝对值不断缩小。";kind="warning";}
+ else if(Math.abs(lr-.4)<1e-8){status="等幅震荡：误差正负号反复变化，但绝对值不变，损失不会下降。";kind="warning";}
+ else{status="发散：每一轮更新都跨过目标太远。即使梯度计算完全正确，损失仍会持续增大。";kind="bad";}
+ setStatus($("lrStatus"),status,kind);
+ $("trainOnce").disabled=$("trainTen").disabled=Math.abs(e)>1e7;
+ $("history").innerHTML=history.map((r,i)=>`<tr ${i===history.length-1?'style="background:#eef8f5"':""}><td>${r.step}</td><td>${fmt(r.w,6)}</td><td>${fmt(r.b,6)}</td><td>${fmt(r.pred,6)}</td><td>${fmt(r.L,7)}</td></tr>`).join("");
+ drawBowl(d);
+}
+function drawBowl(d){
+ const span=Math.max(.2,Math.max(Math.abs(d.e),Math.abs(d.np-5))*1.2);
+ const x0=62,y0=30,W=506,H=225,ymax=.5*span*span*1.08;
+ const X=v=>x0+W*(v-5+span)/(2*span),Y=v=>y0+H-H*v/ymax;
+ let s=gridRect(x0,y0,W,H);
+ for(let i=0;i<=4;i++){
+  const v=ymax*i/4,yy=Y(v);
+  s+=line(x0,yy,x0+W,yy)+text(x0-8,yy+4,fmt(v,2),C.sub,11.5,"end");
+  const xx=x0+i*W/4;
+  s+=line(xx,y0,xx,y0+H)+text(xx,276,fmt(5-span+i*span/2,3),C.sub,12);
+ }
+ s+=text(20,20,"损失 L",C.sub,13,"start",600);
+ s+=text(315,301,"模型预测 ŷ",C.sub,13);
+ const pts=[];
+ for(let i=0;i<=130;i++){const v=5-span+2*span*i/130;pts.push([X(v),Y(.5*(v-5)**2)]);}
+ s+=path(pts,C.blue,2.4);
+ s+=line(X(5),y0,X(5),y0+H,C.orange,1.4,"5 4");
+ s+=text(X(5),20,"目标 ŷ = 5",C.orange,13,"middle",600);
+ const a=X(d.pred),aa=Y(d.L),c=X(d.np),cc=Y(d.nl);
+ s+=line(a,aa,c,cc,C.green,2,"5 4");
+ s+=circle(X(5),Y(0),5,C.orange);
+ s+=circle(a,aa,6.7,C.blue);
+ if(Math.hypot(a-c,aa-cc)<12){
+  s+=`<circle cx="${c}" cy="${cc}" r="9" fill="none" stroke="${C.green}" stroke-width="2.4"/>`;
+  s+=text(Math.max(128,Math.min(500,c)),Math.max(49,cc-17),"当前与更新后重合",C.green,12.5,"middle",600);
+ }else{
+  s+=circle(c,cc,6.4,C.green);
+  s+=text(Math.max(106,Math.min(526,a)),Math.max(47,aa-14),"当前 "+fmt(d.pred,3),C.blue,13,"middle",600);
+  let ty=Math.max(49,cc-15);
+  if(Math.abs(a-c)<100&&Math.abs(aa-cc)<35)ty=cc+24>252?cc-38:cc+24;
+  s+=text(Math.max(110,Math.min(515,c)),ty,"下次 "+fmt(d.np,3),C.green,13,"middle",600);
+ }
+ $("lossGraph").innerHTML=s;
+}
+all("#chain button").forEach(btn=>btn.addEventListener("click",()=>{phase=Number(btn.dataset.idx);renderTrain();}));
+$("prevPhase").addEventListener("click",()=>{phase=Math.max(0,phase-1);renderTrain();});
+$("nextPhase").addEventListener("click",()=>{phase=Math.min(5,phase+1);renderTrain();});
+$("lr").addEventListener("input",renderTrain);
+all("[data-lr]").forEach(btn=>btn.addEventListener("click",()=>{$("lr").value=btn.dataset.lr;renderTrain();}));
+function advance(n){
+ for(let i=0;i<n;i++){
+  const d=current();if(Math.abs(d.e)>1e7)break;
+  w=d.nw;b=d.nb;step++;snapshot();
+ }
+ renderTrain();
+}
+$("trainOnce").addEventListener("click",()=>advance(1));
+$("trainTen").addEventListener("click",()=>advance(10));
+$("trainReset").addEventListener("click",()=>{w=1;b=0;step=0;phase=0;history=[];$("lr").value=".1";snapshot();renderTrain();});
+snapshot();renderTrain();
+
+/* 概率与交叉熵 */
+function softmax(z){
+ const m=Math.max(...z);
+ const vals=z.map(a=>Math.exp(a-m));
+ const sum=vals.reduce((a,b)=>a+b,0);
+ return vals.map(a=>a/sum);
+}
+function renderCE(){
+ const z=Number($("logit").value);
+ const p=softmax([z,1,0]),loss=-Math.log(p[0]);
+ $("logitOut").textContent=z.toFixed(1);
+ p.forEach((v,i)=>{$("pbar"+i).style.width=(v*100)+"%";$("pval"+i).textContent=(v*100).toFixed(2)+"%";});
+ $("ceLoss").textContent=loss.toFixed(4);
+ $("ceGrad").textContent=(p[0]-1).toFixed(4);
+ $("cePred").textContent=z===1?"猫 / 狗":z>1?"猫":"狗";
+ $("cePred").style.color=z>1?C.green:z===1?C.orange:C.red;
+ $("ceFormula").innerHTML=`∇<sub>z</sub>L = p − [1, 0, 0]<br>= [${(p[0]-1).toFixed(4)}, ${p[1].toFixed(4)}, ${p[2].toFixed(4)}]`;
+ setStatus($("ceStatus"),z<1?"当前最高概率类别不是猫。猫的得分梯度为负，梯度下降在 logits 空间中会提高猫的相对得分。":z===1?"猫和狗得分相同，处于最高概率并列状态。":p[0]<.95?"虽然分类已正确，但正确类别概率还可以提高，因此损失与梯度并未消失。":"正确类别概率已接近 1，损失和得分梯度都很小。",z<1?"bad":z===1?"warning":"");
+ let x0=51,y0=25,W=515,H=184;
+ const X=v=>x0+(v+7)/16*W,Y=v=>y0+H-v/9*H;
+ let s=gridRect(x0,y0,W,H);
+ for(let i=0;i<=3;i++){s+=line(x0,Y(i*3),x0+W,Y(i*3))+text(x0-10,Y(i*3)+4,String(i*3),C.sub,12,"end");}
+ for(let v=-7;v<=9;v+=4)s+=line(X(v),y0,X(v),y0+H)+text(X(v),229,String(v));
+ let pts=[];
+ for(let i=0;i<=160;i++){let v=-7+16*i/160;pts.push([X(v),Y(-Math.log(softmax([v,1,0])[0]))]);}
+ s+=path(pts,C.blue,2.8);
+ s+=line(X(z),y0,X(z),y0+H,C.green,1.4,"4 4")+circle(X(z),Y(loss),6.2,C.green);
+ s+=text(Math.min(505,Math.max(110,X(z))),Math.max(42,Y(loss)-15),"L = "+loss.toFixed(3),C.green,14,"middle",600);
+ s+=text(17,17,"交叉熵",C.sub,13,"start",600)+text(310,252,"正确类别的原始得分 z₁");
+ $("ceGraph").innerHTML=s;
+}
+$("logit").addEventListener("input",renderCE);
+$("logitReset").addEventListener("click",()=>{$("logit").value=2;renderCE();});
+renderCE();
+
+/* 非线性网络 */
+function renderReLU(){
+ const u=Number($("reluU").value),z=2*u-1,a=Math.max(0,z),pred=3*a,e=pred-5,L=.5*e*e;
+ const gate=z>0?1:0,ga=e*3,gz=ga*gate;
+ $("reluUOut").textContent=u.toFixed(2);
+ all("[data-u]").forEach(btn=>btn.classList.toggle("active",Math.abs(Number(btn.dataset.u)-u)<1e-8));
+ $("gv").textContent=fmt(e*a);$("gd").textContent=fmt(e);
+ $("gu").textContent=fmt(gz*2);$("gc").textContent=fmt(gz);
+ const centers=[79,226,373,520];
+ let s=`<defs><marker id="reluf" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="${C.blue}"/></marker><marker id="relub" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="${C.purple}"/></marker></defs>`;
+ s+=text(18,25,"前向传播 →",C.blue,15,"start",700);
+ const labels=["z = ux + c","a = ReLU(z)","ŷ = va + d","L = ½(ŷ−y)²"];
+ const values=[z,a,pred,L];
+ centers.forEach((cx,i)=>{
+  const inactive=i===1&&!gate;
+  s+=`<rect x="${cx-60}" y="43" width="120" height="68" rx="9" fill="${inactive?"#fff1e1":"#edf3ff"}" stroke="${inactive?"#e6b67e":"#a6c2ee"}"/>`;
+  s+=text(cx,68,labels[i],inactive?C.orange:C.blue,13.5);
+  s+=text(cx,94,fmt(values[i]),inactive?C.orange:C.blue,20,"middle",700);
+  if(i<3)s+=`<path d="M${cx+60} 77H${centers[i+1]-61}" stroke="${C.blue}" stroke-width="1.7" marker-end="url(#reluf)"/>`;
+ });
+ s+=line(18,137,580,137,"#d7e2ef",1,"5 4");
+ s+=text(18,162,"← 反向传播",C.purple,15,"start",700);
+ const dlabels=["∂L/∂z","∂L/∂a","∂L/∂ŷ","∂L/∂L"];
+ const dvalues=[gz,ga,e,1];
+ centers.forEach((cx,i)=>{
+  const inactive=i===0&&!gate;
+  s+=`<rect x="${cx-60}" y="184" width="120" height="66" rx="9" fill="${inactive?"#fff1e1":"#f6effc"}" stroke="${inactive?"#e2b479":"#c9afe2"}"/>`;
+  s+=text(cx,208,dlabels[i],inactive?C.orange:C.purple,14);
+  s+=text(cx,234,fmt(dvalues[i]),inactive?C.orange:C.purple,20,"middle",700);
+  if(i>0)s+=`<path d="M${cx-60} 217H${centers[i-1]+61}" stroke="${i===1&&!gate?C.orange:C.purple}" stroke-width="1.7" marker-end="url(#relub)"/>`;
+ });
+ s+=text(150,275,"× "+gate+"（ReLU′）",gate?C.purple:C.orange,13,"middle",600);
+ s+=text(300,275,"× 3",C.purple,13);
+ s+=text(448,275,"× "+fmt(e),C.purple,13);
+ $("reluGraph").innerHTML=s;
+ if(z<0)setStatus($("reluStatus"),"ReLU 处于负区间，局部导数是 0。虽然损失仍为 12.5，但第一层参数梯度为零，甚至第二层权重 v 的梯度也是零；输出偏置 d 仍有梯度。","warning");
+ else if(z===0)setStatus($("reluStatus"),"当前恰好位于 ReLU 的不可微点。本实验选择导数 0，因此下游梯度无法通过该激活传给第一层。","warning");
+ else setStatus($("reluStatus"),`ReLU 处于正区间，局部导数为 1。反向信号可以通过：∂L/∂u = ${fmt(e)} × 3 × 1 × 2 = ${fmt(gz*2)}。`);
+}
+$("reluU").addEventListener("input",renderReLU);
+all("[data-u]").forEach(btn=>btn.addEventListener("click",()=>{$("reluU").value=btn.dataset.u;renderReLU();}));
+renderReLU();
+
+/* 数值梯度检查 */
+function renderCheck(){
+ const w=Number($("checkW").value),k=Number($("epsK").value);
+ const f=x=>.5*(Math.tanh(2*x)-.4)**2;
+ const a=Math.tanh(2*w),exact=2*(a-.4)*(1-a*a);
+ const approx=h=>(f(w+h)-f(w-h))/(2*h);
+ const values=Array.from({length:17},(_,i)=>{
+  const h=10**(-i),v=approx(h);
+  return {i,v,err:Math.abs(v-exact)};
+ });
+ const now=values[k];
+ $("checkWOut").textContent=w.toFixed(2);
+ $("epsOut").textContent="10^−"+k;
+ $("analyticGrad").textContent=exact.toFixed(7);
+ $("numericGrad").textContent=now.v.toFixed(7);
+ $("gradErr").textContent=now.err.toExponential(2);
+ $("gradErr").style.color=now.err<1e-6?C.green:C.orange;
+ const x0=66,y0=28,W=500,H=190;
+ const X=i=>x0+W*i/16;
+ const Y=e=>y0+H*(1-Math.max(0,Math.min(1,(Math.log10(Math.max(e,1e-17))+17)/18)));
+ let s=gridRect(x0,y0,W,H);
+ for(let i=0;i<=16;i+=2){s+=line(X(i),y0,X(i),y0+H)+text(X(i),238,String(i),C.sub,12);}
+ for(let v=-16;v<=0;v+=4){s+=line(x0,Y(10**v),x0+W,Y(10**v))+text(x0-9,Y(10**v)+4,"1e"+v,C.sub,12,"end");}
+ s+=text(14,17,"绝对误差",C.sub,12,"start",600)+text(317,261,"差分指数 k（ε = 10⁻ᵏ）");
+ s+=path(values.map(v=>[X(v.i),Y(v.err)]),C.blue,2.5);
+ values.forEach(v=>{s+=circle(X(v.i),Y(v.err),v.i===k?6:3.3,v.i===k?C.green:C.blue);});
+ s+=line(X(k),y0,X(k),y0+H,C.green,1.3,"4 4");
+ s+=text(Math.max(115,Math.min(510,X(k))),Math.max(42,Y(now.err)-15),now.err.toExponential(2),C.green,13,"middle",600);
+ $("checkGraph").innerHTML=s;
+ const best=values.reduce((a,b)=>a.err<b.err?a:b);
+ const extra=` 此时在图中所试的整数 k 里，误差最小的一个是 k = ${best.i}。`;
+ if(k<=2)setStatus($("checkStatus"),"差分步长相对较大，曲率造成的截断误差通常更加明显。"+extra,"warning");
+ else if(k>=12)setStatus($("checkStatus"),"步长极小，接近的浮点数相减可能损失有效数字，误差可能重新增大。"+extra,"warning");
+ else setStatus($("checkStatus"),"比较数值梯度与解析梯度。适当的差分步长可以在截断误差和舍入误差之间取得平衡。"+extra);
+}
+$("checkW").addEventListener("input",renderCheck);
+$("epsK").addEventListener("input",renderCheck);
+$("checkReset").addEventListener("click",()=>{$("checkW").value=".3";$("epsK").value="5";renderCheck();});
+renderCheck();
+
+/* 三种优化器比较 */
+const methods=[
+ {name:"梯度下降",color:C.blue,id:"sgd"},
+ {name:"Momentum",color:C.orange,id:"momentum"},
+ {name:"Adam",color:C.green,id:"adam"}
+];
+function trajectory(method,lr){
+ let u=4,v=1,m1=0,m2=0,s1=0,s2=0;
+ let r=[{u,v,L:.5*(u*u+25*v*v)}];
+ for(let t=1;t<=120;t++){
+  const gu=u,gv=25*v;
+  if(method==="sgd"){
+   u-=lr*gu;v-=lr*gv;
+  }else if(method==="momentum"){
+   m1=.85*m1+gu;m2=.85*m2+gv;
+   u-=lr*m1;v-=lr*m2;
+  }else{
+   m1=.9*m1+.1*gu;m2=.9*m2+.1*gv;
+   s1=.999*s1+.001*gu*gu;s2=.999*s2+.001*gv*gv;
+   const a=1-.9**t,q=1-.999**t;
+   u-=lr*(m1/a)/(Math.sqrt(s1/q)+1e-8);
+   v-=lr*(m2/a)/(Math.sqrt(s2/q)+1e-8);
+  }
+  r.push({u,v,L:.5*(u*u+25*v*v)});
+ }
+ return r;
+}
+let timer=null;
+function stopPlay(){
+ if(timer!==null)clearInterval(timer);timer=null;
+ $("optPlay").textContent="播放轨迹";
+}
+function renderOpt(){
+ const lr=Number($("optLR").value),n=Number($("optStep").value);
+ $("optLROut").textContent=lr.toFixed(3);$("optStepOut").textContent=n;
+ $("optNext").disabled=n>=120;
+ const data=methods.map(m=>({...m,d:trajectory(m.id,lr)}));
+ $("optRows").innerHTML=data.map(m=>{
+  const p=m.d[n];
+  return `<tr><td style="color:${m.color}">${m.name}</td><td>${fmt(p.u,5)}</td><td>${fmt(p.v,5)}</td><td>${fmt(p.L,6)}</td></tr>`;
+ }).join("");
+ const x0=55,y0=25,W=518,H=251;
+ const X=u=>x0+W*(u+5)/10,Y=v=>y0+H*(1.5-v)/3;
+ let s=`<defs><clipPath id="optClip"><rect x="${x0}" y="${y0}" width="${W}" height="${H}"/></clipPath></defs>`;
+ s+=gridRect(x0,y0,W,H);
+ s+=`<g clip-path="url(#optClip)">`;
+ [64,40,25,16,10,6,3,1,.3].forEach(l=>{
+  const rx=Math.sqrt(2*l)*W/10,ry=Math.sqrt(2*l/25)*H/3;
+  s+=`<ellipse cx="${X(0)}" cy="${Y(0)}" rx="${rx}" ry="${ry}" fill="#edf3f9" fill-opacity=".23" stroke="#c9d6e4" stroke-width="1.1"/>`;
+ });
+ s+=line(X(0),y0,X(0),y0+H,"#b7c6d6",1.2,"4 4");
+ s+=line(x0,Y(0),x0+W,Y(0),"#b7c6d6",1.2,"4 4");
+ data.forEach(m=>{
+  const arr=m.d.slice(0,n+1);
+  let d="";
+  const clip=(val,min,max)=>Math.max(min,Math.min(max,val));
+  for(let i=1;i<arr.length;i++){
+   const a=arr[i-1],b=arr[i];
+   if(Math.abs(a.v)>1e5&&Math.abs(b.v)>1e5)continue;
+   d+=`M${clip(X(a.u),-1e6,1e6)} ${clip(Y(a.v),-1e6,1e6)}L${clip(X(b.u),-1e6,1e6)} ${clip(Y(b.v),-1e6,1e6)}`;
+  }
+  s+=`<path d="${d}" fill="none" stroke="${m.color}" stroke-width="2" stroke-opacity=".88" stroke-linejoin="round"/>`;
+  arr.forEach((p,i)=>{
+   if(i>0&&i<n&&Math.abs(p.u)<5&&Math.abs(p.v)<1.5&&i%Math.max(1,Math.floor(n/22))===0)s+=`<circle cx="${X(p.u)}" cy="${Y(p.v)}" r="2.5" fill="${m.color}"/>`;
+  });
+ });
+ const cx=X(0),cy=Y(0);
+ s+=line(cx-6,cy,cx+6,cy,C.ink,2)+line(cx,cy-6,cx,cy+6,C.ink,2);
+ s+=circle(X(4),Y(1),5,C.ink);
+ data.forEach(m=>{
+  const p=m.d[n];
+  if(Math.abs(p.u)<=5&&Math.abs(p.v)<=1.5)s+=circle(X(p.u),Y(p.v),5.7,m.color);
+ });
+ s+="</g>";
+ for(let v=-4;v<=4;v+=2)s+=text(X(v),296,String(v));
+ for(let v=-1.5;v<=1.5;v+=.5)s+=text(x0-9,Y(v)+4,String(v),C.sub,12,"end");
+ s+=text(30,18,"v",C.sub,14,"start",600)+text(585,296,"u",C.sub,14);
+ s+=text(X(4)-3,Y(1)-12,"起点",C.ink,12,"middle",600);
+ s+=text(313,317,"目标：到达 (0, 0)",C.sub,12);
+ $("optGraph").innerHTML=s;
+ const maxPower=Math.max(2,Math.ceil(Math.log10(Math.max(...data.flatMap(m=>m.d.map(p=>p.L))))));
+ const minPower=-10;
+ const xx0=65,yy0=22,ww=500,hh=194;
+ const XX=t=>xx0+ww*t/120,YY=L=>yy0+hh*(maxPower-Math.log10(Math.max(L,10**minPower)))/(maxPower-minPower);
+ let ch=gridRect(xx0,yy0,ww,hh);
+ const inc=Math.max(2,Math.ceil((maxPower-minPower)/5));
+ for(let k=minPower;k<=maxPower;k+=inc){
+  const yy=YY(10**k);
+  ch+=line(xx0,yy,xx0+ww,yy)+text(xx0-9,yy+4,"1e"+k,C.sub,11,"end");
+ }
+ for(let t=0;t<=120;t+=20){ch+=line(XX(t),yy0,XX(t),yy0+hh)+text(XX(t),235,String(t),C.sub,12);}
+ data.forEach(m=>{
+  ch+=path(m.d.map((p,i)=>[XX(i),YY(p.L)]),m.color,2.2);
+ });
+ ch+=line(XX(n),yy0,XX(n),yy0+hh,C.ink,1.4,"4 4");
+ data.forEach(m=>{ch+=circle(XX(n),YY(m.d[n].L),4.5,m.color);});
+ ch+=text(15,15,"损失",C.sub,12,"start",600)+text(310,256,"更新次数");
+ $("optChart").innerHTML=ch;
+ if(lr>.08000001)setStatus($("optStatus"),"普通梯度下降在 v 方向发散，因为 |1−25η| > 1。其轨迹可能离开图形视窗，损失急剧增大。其他优化器使用不同更新机制，稳定条件也不同。","bad");
+ else if(Math.abs(lr-.08)<1e-8)setStatus($("optStatus"),"普通梯度下降的 v 分量等幅震荡，因为 1−25η = −1。即使 u 分量不断下降，整体也无法到达最低点。","warning");
+ else if(lr>.04)setStatus($("optStatus"),"普通梯度下降在 v 方向交替震荡并收敛，而 u 方向下降较慢。注意动量的惯性以及 Adam 对不同坐标的自适应缩放。");
+ else setStatus($("optStatus"),"普通梯度下降目前在两个方向上都不会跨过原点，但 u 方向可能收敛很慢。增加迭代次数，比较不同更新机制。");
+}
+$("optLR").addEventListener("input",()=>{stopPlay();renderOpt();});
+$("optStep").addEventListener("input",()=>{stopPlay();renderOpt();});
+$("optPlay").addEventListener("click",()=>{
+ if(timer!==null){stopPlay();return;}
+ if(Number($("optStep").value)>=120)$("optStep").value=0;
+ $("optPlay").textContent="暂停";
+ timer=setInterval(()=>{
+  const n=Number($("optStep").value);
+  if(n>=120){stopPlay();return;}
+  $("optStep").value=n+1;renderOpt();
+  if(n+1>=120)stopPlay();
+ },150);
+});
+$("optNext").addEventListener("click",()=>{stopPlay();$("optStep").value=Math.min(120,Number($("optStep").value)+1);renderOpt();});
+$("optReset").addEventListener("click",()=>{stopPlay();$("optLR").value=".07";$("optStep").value=0;renderOpt();});
+renderOpt();
+
+/* 自测 */
+const quiz=[
+ {q:"如果损失 L = 100，你能否仅据此判断应该增大还是减小某个权重 w？",opts:["能，损失大就应该减小权重。","不能，还需要知道损失对 w 的偏导数。","能，损失为正就应该增加权重。"],a:1,why:"损失值是当前的高度，而梯度是局部斜率。相同的高度可以对应方向完全相反的斜率。"},
+ {q:"执行 loss.backward() 后，以下哪个结果通常已经发生？",opts:["所有权重都已按照学习率更新。","模型已经自动找到全局最优参数。","计算图中的相关导数已经计算，叶子参数梯度通常被累积。"],a:2,why:"反向传播的职责是求导。普通 PyTorch 训练中，实际修改参数的是 optimizer.step()。"},
+ {q:"某参数 w = 2，梯度为 −4，使用学习率 0.1 的普通梯度下降。新参数是多少？",opts:["1.6","2.4","−0.4"],a:1,why:"w′ = 2 − 0.1 × (−4) = 2.4。负梯度值意味着增大参数会在当前点附近降低损失。"},
+ {q:"当一个变量通过两条路径影响损失时，如何得到它的总导数？",opts:["将两条路径的导数贡献相加。","只使用距离损失最近的路径。","把两条并行路径的导数贡献相乘。"],a:0,why:"同一条路径内的局部导数相乘，不同路径的贡献相加。这是计算图反向传播的基本原则。"},
+ {q:"在本文单样本模型中，若学习率等于 0.4，初始误差非零，将发生什么？",opts:["一步到达零损失。","误差不断缩小。","误差正负交替，绝对值与损失保持不变。"],a:2,why:"误差倍率为 1−5×0.4 = −1，因此出现等幅震荡。这个稳定边界来自特定模型的曲率。"},
+ {q:"某个可微点的梯度等于零，是否证明它是全局最小值？",opts:["是，因为模型已经无法继续下降。","否，该点也可能是局部最大值、鞍点或其他驻点。","是，只要损失为正就成立。"],a:1,why:"梯度为零仅说明一阶变化消失。判断局部性质还需要高阶信息，判断全局最优则需要更强的条件。"},
+ {q:"两个模型训练损失都为零，是否意味着它们对新数据的预测一样？",opts:["不一定，它们可能对应完全不同的函数。","一定，因为损失已经没有差异。","只要使用同一个优化器就一定相同。"],a:0,why:"有限训练数据只能约束部分输入上的行为。多个函数可能同时完美拟合训练样本，但在未见输入上相差很大。"},
+ {q:"为什么 Adam 和普通 SGD 在相同梯度、相同名义学习率下，可能产生不同的新参数？",opts:["Adam 不需要梯度。","Adam 修改了训练标签。","Adam 使用历史矩估计和逐坐标自适应尺度。"],a:2,why:"梯度是输入信息，不是唯一的更新指令。不同优化器通过不同的状态和缩放规则将梯度变为实际更新量。"}
+];
+let answers=Array(quiz.length).fill(-1);
+function buildQuiz(){
+ $("quizList").innerHTML=quiz.map((item,i)=>`<div class="quizitem" id="quiz${i}"><h4>${i+1}. ${item.q}</h4>${item.opts.map((o,j)=>`<button data-qi="${i}" data-qj="${j}">${String.fromCharCode(65+j)}. ${o}</button>`).join("")}<div class="quizfeedback" id="qf${i}" aria-live="polite"></div></div>`).join("");
+ all("[data-qi]").forEach(btn=>btn.addEventListener("click",()=>{
+  const i=Number(btn.dataset.qi),j=Number(btn.dataset.qj);
+  answers[i]=j;
+  const item=quiz[i];
+  all(`#quiz${i} button`).forEach((a,k)=>{
+   a.classList.toggle("correct",k===item.a);
+   a.classList.toggle("wrong",k===j&&j!==item.a);
+  });
+  $("qf"+i).innerHTML=`<b style="color:${j===item.a?C.green:C.red}">${j===item.a?"回答正确。":"正确答案是 "+String.fromCharCode(65+item.a)+"。"}</b> ${item.why}`;
+  updateQuiz();
+ }));
+ updateQuiz();
+}
+function updateQuiz(){
+ const score=answers.reduce((s,a,i)=>s+(a===quiz[i].a?1:0),0);
+ const done=answers.filter(a=>a!==-1).length;
+ $("score").textContent=`${score} / ${quiz.length}　`;
+ $("scoreBar").style.width=100*score/quiz.length+"%";
+ if(done<quiz.length)setStatus($("quizResult"),`已作答 ${done} / ${quiz.length} 题。可以随时重新选择答案。`,"neutral");
+ else if(score===quiz.length)setStatus($("quizResult"),"全部正确。你已经掌握这套闭环的主要概念。下一步可以尝试不看公式，独立推导一个两层神经网络的梯度，并用数值差分验证。");
+ else setStatus($("quizResult"),`当前答对 ${score} 题。建议回到对应章节重新阅读解析，再尝试独立解释错误选项为什么不成立。`,"warning");
+}
+$("quizReset").addEventListener("click",()=>{answers=Array(quiz.length).fill(-1);buildQuiz();});
+buildQuiz();
+scrollUpdate();
+})();
+</script></body></html>

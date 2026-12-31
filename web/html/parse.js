@@ -26,7 +26,9 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
   const attribute = /\s+([a-zA-Z][\w-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/y;
   const end = /\s*(\/?)>/y;
   while (pos < source.length) {
-    check(++count <= limits.nodes);
+    if (++count > limits.nodes) {
+      throw new MarkupError("页面解析预算超出上限 (" + limits.nodes + ")，请拆分内容");
+    }
     const parent = stack.at(-1);
     if (source.startsWith("<!--", pos)) {
       const stop = source.indexOf("-->", pos + 4);
