@@ -167,8 +167,14 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
             web_modes, _ = server.load_contracts()
         for prompt in web_modes.values():
             policy, syntax = prompt.split("DIL 2.0", 1)
-            self.assertIn("优先用真实图片", policy)
-            self.assertIn("<AsyncImage", syntax)
+            self.assertIn("用户提到具体实物就优先搜图，即使没问外观", policy)
+            self.assertIn('<AsyncImage query="简短公开检索词" type="web"', syntax)
+        stock_caps = dict(web_caps, images={"web": False, "stock": True})
+        with patch.object(server, "runtime_capabilities", return_value=stock_caps):
+            stock_modes, _ = server.load_contracts()
+        for prompt in stock_modes.values():
+            self.assertNotIn("用户提到具体实物就优先搜图", prompt)
+            self.assertIn('type="stock"', prompt)
         for prompt in (*server.REPAIR_PROMPTS.values(), server.conversation_prompt({})):
             for guide in decisions:
                 self.assertNotIn(guide, prompt)
@@ -180,7 +186,7 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
             modes, repairs = server.load_contracts()
         for prompt in [*modes.values(), repairs["dil"]]:
             for unsupported in (server.INTERACTION_CHOICE, "DIL.useState", "<slider", "<tabs", "<accordion", "图表",
-                                "<Chart", "<AsyncImage", "imageType=", "优先用真实图片"):
+                                "<Chart", "<AsyncImage", "imageType=", "用户提到具体实物就优先搜图"):
                 self.assertNotIn(unsupported, prompt)
             self.assertIn(server.DIL_SVG_GUIDE, prompt)
         for prompt in modes.values():
