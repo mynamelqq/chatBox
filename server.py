@@ -197,6 +197,7 @@ DIL_SVG_GUIDE = (
 )
 INTERACTION_GUIDE = (
     "状态先声明 {@body const [v,setV] = DIL.useState(init)}，派生值 {@body const result = expr}。"
+    "同条回复的 DIL 块即使隔着 Markdown 也共享根作用域：变量只声明一次，后续复用；独立组件的重名变量放入各自 <scope>。"
     "控件用 value={v} onChange={setV}（复选框/开关用 checked={v}），按钮用 onClick={() => setV(next)} 或 action=\"copyText|resetScope\"。"
     "图形和说明共享状态，动态文字写在 <text>{expr}</text> 内，外层 Markdown 是静态的。\n"
     "互斥分支 {#if cond}…{:else if other}…{:else}…{/if}，重复 {#each list as item, i}…{/each}，重排在 i 后加 (item.id)。"

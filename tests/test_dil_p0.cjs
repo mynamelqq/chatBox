@@ -11,6 +11,16 @@ async function main() {
   const exprMod = await import(modUrl("web/dil/expr.js"));
   const parserMod = await import(modUrl("web/dil/parser.js"));
   {
+    const {parse} = await import(modUrl("web/html/parse.js"));
+    const limits = require("../web/render/catalog.json").app.limits;
+    const source = '<html><body><main>' + 'x'.repeat(100000) + '<p>item</p>'.repeat(2876) +
+      '<script>void 0</script></main></body></html>';
+    assert.equal(parse(source, limits)[0].children[0].children[0].children.length, 2878);
+    assert.ok(parse(source.replace('</main></body></html>', ''), limits, true, true, true).length);
+    assert.throws(() => parse('<html><body>' + '<p>item</p>'.repeat(4000) +
+      '<script>void 0</script></body></html>', limits));
+  }
+  {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async url => new Response(require("node:fs").readFileSync(url));
     const {splitMessageBlocks} = await import(modUrl("web/render/protocol.js"))

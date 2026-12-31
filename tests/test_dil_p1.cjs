@@ -493,6 +493,14 @@ async function main() {
     assert.equal(aborted.aborted, true);
     assert.ok(findNode(c2, n => n.kind === "text").childNodes[0].text.includes("Shared: 99"), "previous DOM preserved after aborted transaction");
 
+    const duplicate = ctrl2.update('{@body const [x, setX] = DIL.useState(0)}<text>{x}</text>', { phase: "final" });
+    assert.equal(duplicate.committed, false, "duplicate root declarations across islands must fail");
+    const isolated = ctrl2.update('<scope id="independent">' +
+      '{@body const [x, setX] = DIL.useState(7)}<text>{x}</text></scope>', { phase: "final" });
+    assert.equal(isolated.committed, true, "independent declarations may reuse names inside a scope");
+    assert.equal(findNode(c2, n => n.kind === "text").childNodes[0].text.trim(), "7");
+    assert.equal(runtime.getStateSnapshot("root").x.value, 99);
+
     ctrl1.destroy();
     ctrl2.destroy();
     runtime.destroy();

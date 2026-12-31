@@ -26,7 +26,6 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
   const attribute = /\s+([a-zA-Z][\w-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/y;
   const end = /\s*(\/?)>/y;
   while (pos < source.length) {
-    check(++count <= limits.nodes);
     const parent = stack.at(-1);
     if (source.startsWith("<!--", pos)) {
       const stop = source.indexOf("-->", pos + 4);
@@ -38,10 +37,16 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
       const next = source.indexOf("<", pos);
       const value = source.slice(pos, next < 0 ? source.length : next);
       if (next < 0 && partial) {
-        if (parent !== root && !parent.svg) parent.children.push(decode(value.replace(/&(?:#x?[\da-f]*|[a-z]*)$/i,"")));
+        if (parent !== root && !parent.svg) {
+          check(++count <= limits.nodes);
+          parent.children.push(decode(value.replace(/&(?:#x?[\da-f]*|[a-z]*)$/i,"")));
+        }
         break;
       }
-      if (parent !== root || value.trim()) parent.children.push(decode(value));
+      if (parent !== root || value.trim()) {
+        check(++count <= limits.nodes);
+        parent.children.push(decode(value));
+      }
       pos += value.length;
       continue;
     }
@@ -88,6 +93,7 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
       stack.pop();
       stack.at(-1).children.push(parent);
     }
+    check(++count <= limits.nodes);
     check(stack.length <= limits.depth);
     const node = { name, attrs, children: [] };
     if (svg) {
@@ -114,6 +120,7 @@ export function parse(source, limits, partial = false, appPreview = false, inlin
         pos = cursor;
         break;
       }
+      check(++count <= limits.nodes);
       node.children.push(source.slice(pos, stop.index));
       pos = terminator.lastIndex;
       parent.children.push(node);

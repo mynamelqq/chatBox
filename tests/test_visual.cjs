@@ -136,6 +136,22 @@ module.exports = async function testVisual(page) {
     if (daily.style.justifyContent !== "space-between" || daily.style.alignItems !== "flex-start" ||
         daily.firstChild.style.marginTop !== "7px") throw Error("daily layout");
     await validateApp(app.example);
+    // The parser budget counts source nodes, including text, while preserving
+    // the sandbox and final script checks for a large WebApp response.
+    const manyItems = '<p>item</p>'.repeat(2876);
+    const largeApp = '<!doctype html><html><body><main>' + 'x'.repeat(100000) + manyItems +
+      '<p id="ready">Pending</p></main>' +
+      '<script>document.getElementById("ready").textContent = "Ready";</script></body></html>';
+    const largePreview = await validateApp(largeApp, true);
+    const largeFinal = await validateApp(largeApp);
+    if (!largePreview.markup.includes('<p>item</p>') ||
+        (largeFinal.markup.match(/<p>item<\/p>/g) || []).length !== 2876 ||
+        largeFinal.scripts.length !== 1) throw Error("large app preview/final mismatch");
+    const overBudget = '<html><body>' + '<p>item</p>'.repeat(4000) +
+      '<script>void 0</script></body></html>';
+    if (await validateApp(overBudget).then(() => true, () => false)) throw Error("app node budget bypass");
+    if (await validateApp(largeApp.replace('<main>', '<main><img src="https://test.invalid/x">'))
+        .then(() => true, () => false)) throw Error("large app attribute validation bypass");
     for (const [invalid, expected] of [
       ["<main></div>", "应先闭合 <main>"],
       ["<script>let = ;</script>", "第 1 段应用脚本第 1 行"],
@@ -670,6 +686,28 @@ module.exports = async function testVisual(page) {
       '<app><svg viewBox="0 0 100 100" style="background:url(https://evil.test/x)"></svg><script>void 0</script></app>'
     ).then(() => false, () => true);
     if (!badRejected) throw Error("unsafe inline svg style must be rejected");
+  });
+  await page.evaluate(async () => {
+    const { createAppFrame } = await import("/static/app-frame/frame.js");
+    const host = document.createElement("div");
+    host.id = "large-app-test";
+    document.body.append(host);
+    const card = createAppFrame(() => {});
+    host.append(card.element);
+    window.largeAppCard = card;
+    const source = '<html><body><main>' + 'x'.repeat(100000) + '<p>item</p>'.repeat(2876) +
+      '<p id="ready">Pending</p></main><script>' +
+      'document.getElementById("ready").textContent = "Ready";</script></body></html>';
+    void card.update({ phase: "final", source });
+  });
+  const largeFrame = page.frameLocator("#large-app-test iframe");
+  await largeFrame.locator("#ready").waitFor({ timeout: 12000 });
+  assert.equal(await largeFrame.locator("#ready").textContent(), "Ready");
+  assert.equal(await largeFrame.locator("main p").count(), 2877);
+  await page.evaluate(() => {
+    window.largeAppCard.destroy();
+    document.querySelector("#large-app-test").remove();
+    delete window.largeAppCard;
   });
   assert.deepEqual(errors,[]);
 };

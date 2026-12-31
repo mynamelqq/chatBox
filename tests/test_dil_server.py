@@ -219,6 +219,7 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
                 self.assertRegex(prompt, rf"<{tag}[ >]")
             for syntax in ("DIL.useState(", "onChange={", "onClick={", "{#if ", "{#each ",
                            "<text>{expr}</text>", "Markdown 是静态的", "共享状态",
+                           "隔着 Markdown 也共享根作用域", "变量只声明一次", "各自 <scope>",
                            "驱动图形形变", "可选 unit/xTitle/yTitle/stacked/height",
                            "scatter 为 [x,y]", "sankey 为 [起,终,量]", "gauge 为 [0-100]",
                            "candlestick 为 [开,收,低,高]", "<WebApp", "<icon name=", "完整 Lucide 图标库"):
@@ -230,7 +231,7 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(rule, server.ANSWER_STRUCTURE_GUIDE)
         caps = dict(server.runtime_capabilities(), images={"web": True, "stock": True})
         with patch.object(server, "runtime_capabilities", return_value=caps):
-            self.assertLessEqual(len(server.conversation_prompt(server.load_dil_catalog())), 5000)
+            self.assertLessEqual(len(server.conversation_prompt(server.load_dil_catalog())), 5100)
 
     def test_visual_hierarchy_and_color_roles(self):
         for prompt in server.CHAT_CONTRACTS.values():
