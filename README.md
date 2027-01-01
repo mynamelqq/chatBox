@@ -3,6 +3,10 @@
   chatPrism
 </h1>
 
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
+
 **我实现了 ChatGPT 网页版同款的视觉渲染机制！**
 
 受 [OpenAI 的 Intelligent UI 设计](https://openai.com/zh-Hans-CN/index/how-we-built-intelligent-ui/)启发，我做了 **chatPrism**。它支持我在 ChatGPT 回答中见过的大部分 UI 组件，可以自行部署、接入多种模型。

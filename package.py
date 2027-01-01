@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "dist" / "chatPrism-release.zip"
 FILES = (
     "README.md",
+    "README.en.md",
     "docs/architecture.md",
     "docs/svg-rendering.md",
     "docs/gc-references.svg",
