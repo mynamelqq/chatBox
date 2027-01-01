@@ -57,6 +57,12 @@
             <option value="medium">思考 · 中</option>
             <option value="high">思考 · 高</option>
           </select>
+          <button id="quick-web" class="quick-toggle" type="button" hidden disabled aria-label="联网搜索" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+            </svg>
+            <span>联网搜索</span>
+          </button>
           <button id="send-button" class="send-button" type="submit" aria-label="发送消息" disabled>
             <span aria-hidden="true">↑</span>
           </button>
@@ -96,12 +102,6 @@
         <input id="model-name" class="field-control" type="text" placeholder="模型名称" />
         <label class="field-label" for="api-key">API Key</label>
         <input id="api-key" class="field-control" type="password" autocomplete="new-password" placeholder="留空则保持当前 Key" />
-        <label class="field-label" for="visual-mode">视觉提示词</label>
-        <select id="visual-mode" class="field-control">
-          <option value="compact">精简 · 基础组件说明</option>
-          <option value="full">完整 · 全部组件属性</option>
-          <option value="specialized">专项 · 控件与媒体属性</option>
-        </select>
         <div class="thinking-label"><label>思考强度</label><output id="thinking-value">medium</output></div>
         <div id="thinking-level" class="thinking-options" role="group" aria-label="思考强度">
           <button type="button" data-level="low">低</button>

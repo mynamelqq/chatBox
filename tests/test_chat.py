@@ -40,7 +40,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.app = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, ANTHROPIC_API_KEY="cloud-test", VLLM_API_KEY="", ANTHROPIC_MAX_TOKENS="32768",
                         ANTHROPIC_BASE_URL="https://example.invalid", CHAT_PROVIDER_FORMAT="openai",
-                        UPSTREAM_PROXY_URL="http://proxy.invalid"), patch("dotenv.load_dotenv"), patch.object(Path, "mkdir"):
+                        FIRECRAWL_API_KEY="", UPSTREAM_PROXY_URL="http://proxy.invalid"), patch("dotenv.load_dotenv"), patch.object(Path, "mkdir"):
             spec.loader.exec_module(self.app)
         self.app.DATA_DIR = path.parent
         self.sid = (await self.app.create_session())["id"]
@@ -81,22 +81,21 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("three-render", s.BASE_PROMPT)
         self.assertIn("three-render", s.REPAIR_PROMPTS["three"])
         self.assertIn("DIL 2.0", s.REPAIR_PROMPTS["dil"])
-        # Include image search instructions in each mode's prompt budget.
+        # Include image search instructions in the prompt budget.
         with patch.dict(os.environ, PEXELS_API_KEY="stock-test", SERPER_API_KEY="web-test"):
             enabled, _ = s.load_contracts()
         dil_catalog = s.load_dil_catalog()
         self.assertIn(s.SVG_DESIGN, prompt)
         self.assertIn(s.SVG_STYLE, prompt)
-        for mode, limit in {"compact": 4200, "full": 6000, "specialized": 4500}.items():
-            self.assertTrue(s.CHAT_CONTRACTS[mode].startswith("你是 Intelligent UI Assistant。"))
-            self.assertTrue(s.CHAT_CONTRACTS[mode].startswith(s.RESPONSE_GUIDE))
-            self.assertIn(s.build_visual_contract(dil_catalog, mode), s.CHAT_CONTRACTS[mode])
-            self.assertIn(s.DIL_SVG_GUIDE, s.CHAT_CONTRACTS[mode])
-            self.assertNotIn("面试", s.CHAT_CONTRACTS[mode])
-            self.assertLessEqual(len(enabled[mode]), limit)
-            self.assertLessEqual(len(s.CHAT_CONTRACTS[mode]), limit)
-            if mode == "full":
-                self.assertIn("Props schema:", s.CHAT_CONTRACTS[mode])
+        self.assertEqual(set(s.CHAT_CONTRACTS), {"compact"})
+        self.assertTrue(s.CHAT_CONTRACTS["compact"].startswith("你是 Intelligent UI Assistant。"))
+        self.assertTrue(s.CHAT_CONTRACTS["compact"].startswith(s.RESPONSE_GUIDE))
+        self.assertIn(s.build_visual_contract(dil_catalog), s.CHAT_CONTRACTS["compact"])
+        self.assertIn(s.DIL_SVG_GUIDE, s.CHAT_CONTRACTS["compact"])
+        self.assertNotIn("面试", s.CHAT_CONTRACTS["compact"])
+        self.assertLessEqual(len(enabled["compact"]), 5100)
+        self.assertLessEqual(len(s.CHAT_CONTRACTS["compact"]), 5100)
+        self.assertIn("Props schema:", s.REPAIR_PROMPTS["dil"])
         for value in [*catalog["fences"].values(), *catalog["html"]["attributes"].values(),
                       *catalog["app"]["libs"], *catalog["app"]["theme"], *catalog["app"]["utilities"],
                       *catalog["chart"]["types"], *catalog["three"]["shapes"]]:
@@ -168,9 +167,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("纯文字", prompt)
             self.assertIn("窄屏", prompt)
             self.assertIn("candlestick", prompt)
-            self.assertIn("空间布局", prompt)
-            self.assertIn("连接路径", prompt)
-            self.assertIn("保留正文即可", prompt)
+            self.assertIn("画空间、结构、路径、过程或比例", prompt)
+            self.assertIn("不能则用正文或表格", prompt)
             self.assertIn("省去组件", prompt)
             self.assertEqual(prompt.count(s.SVG_CHOICE_GUIDE), 1)
             self.assertNotRegex(prompt, r"多画图|另画细节|每节配图|每节一图|每个章节都|至少.{0,3}张图")
@@ -331,7 +329,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                     payload = json.loads(self.requests[-1].content)
                     self.assertTrue(payload["stream"])
                     self.assertEqual(payload["messages"], [
-                        {"role": "system", "content": s.CHAT_CONTRACTS[mode]},
+                        {"role": "system", "content": s.BASE_PROMPT},
                         {"role": "user", "content": question},
                     ])
 
@@ -352,7 +350,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.history(), ["解释内部结构"])
         self.assertEqual((await s.session_messages(self.sid))[-1]["content"], self.answer)
 
-    async def test_visual_modes(self):
+    async def test_legacy_visual_modes_always_use_compact(self):
         s = self.app
         self.assertIn(s.APP_LAYOUT, s.REPAIR_PROMPTS["app"])
         self.assertIn("uiSteps(", s.REPAIR_PROMPTS["app"])
@@ -364,17 +362,16 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         for mode in ("compact", "specialized", "full"):
             saved = await s.update_settings(s.SettingsUpdate(visual_mode=mode, provider_format="openai",
                 base_url=s.runtime_settings["base_url"], model=s.runtime_settings["model"]))
-            self.assertEqual(saved.visual_mode, mode)
-            with s.db_connection() as db:
-                self.assertEqual(db.execute("SELECT value FROM settings WHERE key='visual_mode'").fetchone()[0],mode)
+            self.assertEqual(saved.visual_mode, "compact")
+            self.assertNotIn("visual_mode", s.runtime_settings)
             await self.send("同一问题")
             prompt = json.loads(self.requests[-1].content)["messages"][0]["content"]
-            self.assertEqual(prompt, s.CHAT_CONTRACTS[mode])
+            self.assertEqual(prompt, s.BASE_PROMPT)
             self.assertTrue(prompt.startswith(s.RESPONSE_GUIDE))
             self.assertEqual(prompt.count("简体中文"), 1)
             self.assertNotIn("three-render", prompt)
-            self.assertEqual("Controls and media:" in prompt, mode == "specialized")
-            self.assertEqual("Props schema:" in prompt, mode == "full")
+            self.assertNotIn("Controls and media:", prompt)
+            self.assertNotIn("Props schema:", prompt)
 
     def test_closed_component_counts(self):
         example = "````markdown\n```svg-render\n<svg/>\n```\n````\n"
@@ -547,6 +544,276 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
                 await s.chat(s.ChatRequest(**args, resume_from=0))
         self.assertEqual(len(self.requests), 1)
         self.assertEqual([m["content"] for m in await s.session_messages(self.sid)], ["draw", "".join(parts)])
+
+    async def test_web_settings_and_isolation(self):
+        s = self.app
+        self.assertFalse(s.settings_view().web_available)
+        await self.send("no key")
+        self.assertNotIn("tools", json.loads(self.requests[-1].content))
+        s.FIRECRAWL_API_KEY = "test-firecrawl"
+        self.assertTrue(s.settings_view().web_available)
+        self.assertTrue(s.settings_view().web_enabled)
+        self.assertNotIn(s.FIRECRAWL_API_KEY, s.settings_view().model_dump_json())
+        await s.quick_settings(s.QuickSettings(web_enabled=False))
+        s.runtime_settings["web_enabled"] = True
+        s.initialize_database()
+        self.assertFalse(s.settings_view().web_enabled)
+        await self.send("offline")
+        self.assertNotIn("tools", json.loads(self.requests[-1].content))
+        await s.quick_settings(s.QuickSettings(web_enabled=True, local_enabled=True))
+        self.assertFalse(s.settings_view().web_available)
+        await self.send("local")
+        self.assertNotIn("tools", json.loads(self.requests[-1].content))
+        for fmt in ("anthropic", "gemini"):
+            s.runtime_settings.update(provider_format=fmt, local_enabled=False)
+            self.assertFalse(s.settings_view().web_available)
+
+    async def test_web_search_replay_and_scrape(self):
+        s = self.app
+        s.FIRECRAWL_API_KEY = "test-firecrawl"
+        args = dict(session_id=self.sid, request_id=uuid.uuid4())
+        url = "https://example.org/doc"
+        answer = "资料 [[web:1]]"
+        models = []
+
+        def mock(req):
+            data = json.loads(req.content)
+            if req.url.host == "api.firecrawl.dev":
+                self.assertEqual(req.headers["authorization"], "Bearer test-firecrawl")
+                if req.url.path == "/v2/search":
+                    self.assertEqual(data["sources"], ["web"])
+                    result = {"web": [{"title": "文档", "url": url + "#heading", "description": "摘要"},
+                                      {"url": url}, {"url": "javascript:bad()"}]}
+                    if data["query"] == "second":
+                        result["web"].append({"url": "https://example.org/another"})
+                else:
+                    self.assertEqual(req.url.path, "/v2/scrape")
+                    self.assertEqual(data["url"], url)
+                    result = {"markdown": "article content"}
+                return httpx.Response(200, json={"success": True, "data": result})
+            self.assertEqual(req.headers["authorization"], "Bearer cloud-test")
+            models.append(data)
+            if len(models) == 1:
+                self.assertEqual([x["function"]["name"] for x in data["tools"]], ["web_search", "web_scrape"])
+                self.frames = [
+                    {"choices": [{"delta": {"tool_calls": [
+                        {"index": 0, "id": "a", "function": {"name": "web_search", "arguments": '{"query":"'}},
+                        {"index": 1, "id": "b", "function": {"name": "web_search", "arguments": '{"query":"second"}'}}
+                    ]}}]},
+                    {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": 'first"}'}}]},
+                                  "finish_reason": "tool_calls"}]}]
+            elif len(models) == 2:
+                self.assertEqual([m["tool_call_id"] for m in data["messages"][-2:]], ["a", "b"])
+                self.frames = [{"choices": [{"delta": {"tool_calls": [{"id": "c", "index": 0,
+                    "function": {"name": "web_scrape", "arguments": json.dumps({"url": url})}}]},
+                    "finish_reason": "tool_calls"}]}]
+            else:
+                self.assertIn("article content", data["messages"][-1]["content"])
+                self.frames = [{"choices": [{"delta": {"content": answer}, "finish_reason": "stop"}]}]
+            return self.upstream(req)
+
+        client = httpx.AsyncClient
+        with patch.object(httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(mock))):
+            response = await s.chat(s.ChatRequest(**args, content="search"))
+            frames = [frame async for frame in response.body_iterator]
+            resume = await s.chat(s.ChatRequest(**args, resume_from=1))
+            self.assertEqual([frame async for frame in resume.body_iterator], frames[1:])
+        self.assertEqual(len(models), 3)
+        self.assertTrue(frames[-1].startswith("event: done"), frames)
+        self.assertEqual(len(frames), 4)
+        self.assertNotIn("article content", "".join(frames))
+        sources = json.loads(frames[1][6:])["web"]["sources"]
+        self.assertEqual([x["url"] for x in sources], [url, "https://example.org/another"])
+        s.FIRECRAWL_API_KEY = ""
+        stored = (await s.session_messages(self.sid))[-1]
+        self.assertEqual(stored["web"]["sources"], sources)
+        self.assertEqual(stored["content"], answer)
+        self.frames = None
+        await self.send(retry=stored["id"])
+        self.assertNotIn("web", (await s.session_messages(self.sid))[-1])
+
+    async def test_web_responses_direct_read(self):
+        s = self.app
+        s.FIRECRAWL_API_KEY = "test-firecrawl"
+        s.runtime_settings["provider_format"] = "openai-response"
+        call = {"type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "web_scrape", "arguments": ""}
+        reasoning = {"type": "reasoning", "id": "rs_1", "summary": []}
+        self.frames = [{"type": "response.output_item.done", "output_index": 0, "item": reasoning},
+                       {"type": "response.output_item.added", "output_index": 1, "item": call},
+                       {"type": "response.function_call_arguments.delta", "output_index": 1, "delta": '{"url":'},
+                       {"type": "response.function_call_arguments.delta", "output_index": 1, "delta": '"https://example.org/"}'},
+                       {"type": "response.completed"}]
+        upstream = self.upstream
+
+        def mock(req):
+            if req.url.host == "api.firecrawl.dev":
+                self.assertEqual(req.url.path, "/v2/scrape")
+                return httpx.Response(200, json={"success": True, "data": {"markdown": "secret page text"}})
+            data = json.loads(req.content)
+            self.assertEqual(data["tools"][1]["name"], "web_scrape")
+            if self.requests:
+                self.assertEqual(data["input"][-3], reasoning)
+                self.assertEqual(data["input"][-1]["call_id"], "call_1")
+                self.assertEqual(data["input"][-1]["type"], "function_call_output")
+                self.assertIn("secret page text", data["input"][-1]["output"])
+                self.frames = [{"type": "response.output_text.delta", "delta": "summary"},
+                               {"type": "response.completed"}]
+            return upstream(req)
+
+        with patch.object(self, "upstream", mock):
+            result = await self.send("summarize")
+        self.assertIn("event: done", result)
+        self.assertNotIn("secret page text", result)
+        self.assertIsNone((await s.session_messages(self.sid))[-1]["web"]["search"])
+
+    async def test_web_scrape_truncation_and_turn_limit(self):
+        tools = self.app.web_tools
+        turn = tools.WebTurn("unused")
+        limit = tools.MAX_PAGE_CHARS
+        first = "甲" * (limit - 200) + "。"
+        pages = ["简短正文", first + "\n\n" + "后文" * limit, "乙" * limit, "丙" * limit]
+        with patch.object(turn, "fetch", side_effect=[{"markdown": text} for text in pages]) as fetch:
+            results = [await turn.execute(None, "web_scrape", json.dumps({"url": f"https://example.org/{i}"}))
+                       for i in range(5)]
+        self.assertEqual(fetch.call_count, 4)
+        self.assertEqual(results[0]["markdown"], pages[0])
+        self.assertEqual(results[1]["markdown"], first)
+        self.assertEqual(results[2]["markdown"], pages[2])
+        self.assertEqual([r["truncated"] for r in results[:4]], [False, True, False, True])
+        self.assertEqual(turn.truncated_pages, 2)
+        self.assertEqual(sum(len(r["markdown"]) for r in results[:4]), tools.MAX_TURN_PAGE_CHARS)
+        self.assertIn("error", results[4])
+        self.assertIsNone(turn.metadata()["search"])
+        self.assertNotIn("markdown", str(turn.metadata()))
+
+    async def test_web_combined_result_budget_for_both_protocols(self):
+        tools = self.app.web_tools
+        for responses in (False, True):
+            turn = tools.WebTurn("unused")
+            model = {"input": []} if responses else {"messages": []}
+            adapter = tools.ToolRound(responses)
+            hits = [{"url": f"https://example.org/{i}/" + "x" * 1800,
+                     "description": "长摘要" * 200} for i in range(6)]
+            with patch.object(turn, "fetch", side_effect=[{"web": hits}, {"markdown": '引"\\文' * 5000},
+                                                        {"markdown": "🙂" * 9000}]) as fetch:
+                search = await turn.execute(None, "web_search", '{"query":"test"}')
+                self.assertEqual(len(search["results"]), 6)
+                adapter.append_result(model, {"call_id":"s"}, search)
+                for i in range(2):
+                    result = await turn.execute(None, "web_scrape", json.dumps({"url": hits[i]["url"]}))
+                    adapter.append_result(model, {"call_id":str(i)}, result)
+                    if turn.exhausted:
+                        break
+                self.assertTrue(turn.exhausted)
+                self.assertTrue(result["truncated"])
+                self.assertLess(len(result["markdown"]), tools.MAX_PAGE_CHARS)
+                count = fetch.call_count
+                self.assertIn("error", await turn.execute(None, "web_search", '{"query":"again"}'))
+                self.assertEqual(fetch.call_count, count)
+            outputs = ([item["output"] for item in model["input"]] if responses
+                       else [item["content"] for item in model["messages"]])
+            self.assertEqual(sum(map(len, outputs)), tools.MAX_RESULT_CHARS - turn.result_chars)
+            self.assertLessEqual(sum(map(len, outputs)), tools.MAX_RESULT_CHARS)
+            self.assertEqual(json.loads(outputs[-1]), result)
+
+    async def test_web_search_budget_preserves_ui_and_complete_urls(self):
+        tools = self.app.web_tools
+        turn = tools.WebTurn("unused")
+        turn.result_chars = 800
+        hits = [{"url": f"https://example.org/{i}", "description": "摘" * 300} for i in range(6)]
+        with patch.object(turn, "fetch", return_value={"web": hits}):
+            result = await turn.execute(None, "web_search", '{"query":"test"}')
+        self.assertTrue(result["truncated"])
+        self.assertTrue(turn.exhausted)
+        self.assertLessEqual(len(tools.result_json(result)), 800)
+        self.assertEqual(len(turn.metadata()["sources"]), 6)
+        self.assertEqual(result["results"][0]["url"], hits[0]["url"])
+        self.assertLess(len(result["results"]), 6)
+
+    async def test_web_limits_and_failure(self):
+        tools = self.app.web_tools
+        turn = tools.WebTurn("private-key")
+        for url in ("file:///tmp/a", "https://localhost", "http://127.0.0.1", "http://[::1]",
+                    "http://192.168.1.1", "https://user:pwd@example.com", "https://0x7f000001"):
+            self.assertIsNone(tools.public_url(url))
+        with patch.object(turn, "fetch", side_effect=httpx.ReadTimeout("private-key")) as fetch:
+            invalid = await turn.execute(None, "web_scrape", '{"url":"http://localhost"}')
+            self.assertIn("error", invalid)
+            fetch.assert_not_called()
+            for _ in range(10):
+                result = await turn.execute(None, "web_search", '{"query":"web"}')
+                self.assertNotIn("private-key", str(result))
+            self.assertEqual(fetch.call_count, tools.MAX_CALLS - 1)
+            self.assertEqual(turn.metadata()["search"], "failed")
+
+    async def test_web_gateway_rejection_uses_plain_chat(self):
+        self.app.FIRECRAWL_API_KEY = "test-firecrawl"
+        original = self.upstream
+
+        def mock(req):
+            if "tools" in json.loads(req.content):
+                return httpx.Response(400, json={"error": {"message": "Tools are not supported"}})
+            return original(req)
+
+        with patch.object(self, "upstream", mock):
+            response = await self.send("hello")
+        self.assertIn("本次回答未联网", response)
+        self.assertIn("event: done", response)
+        self.assertEqual(self.history(), ["hello"])
+        self.assertTrue(self.app.settings_view().web_enabled)
+
+    async def test_web_repair_preserves_sources_without_tools(self):
+        s = self.app
+        s.FIRECRAWL_API_KEY = "test-firecrawl"
+        prefix = "📌 数据 [[web:1]]\n"
+        self.answer = prefix + "~~~chart-render\n{}\n~~~"
+        await self.send("chart")
+        original = (await s.session_messages(self.sid))[-1]
+        web = {"search":"ok", "sources":[{"id":1, "url":"https://example.org/", "searched":True}]}
+        with s.db_connection() as db:
+            db.execute("UPDATE messages SET web_metadata=? WHERE id=?", (json.dumps(web), original["id"]))
+        self.answer = '~~~chart-render\n{"type":"bar","labels":["A"],"series":[{"data":[1]}]}\n~~~'
+        result = await self.send(retry=original["id"], repair={"kind":"chart","start":len(prefix),"reason":"empty"})
+        self.assertIn("event: done",result)
+        self.assertNotIn("tools",json.loads(self.requests[-1].content))
+        repaired = (await s.session_messages(self.sid))[-1]
+        self.assertEqual(repaired["content"],prefix+self.answer)
+        self.assertEqual(repaired["web"],web)
+
+    async def test_web_responses_completed_and_budget(self):
+        s = self.app
+        s.FIRECRAWL_API_KEY = "test-firecrawl"
+        s.runtime_settings["provider_format"] = "openai-response"
+        upstream = self.upstream
+        calls = []
+
+        def mock(req):
+            if req.url.host == "api.firecrawl.dev":
+                calls.append(req)
+                return httpx.Response(200, json={"success":True,"data":{"web":[{"url":"https://example.org"}]}})
+            if len(self.requests) < s.web_tools.MAX_ROUNDS:
+                self.frames = [{"type":"response.completed","response":{"output":[{
+                    "type":"function_call", "name":"web_search", "arguments":'{"query":"example"}',
+                    "call_id":f"search_{len(self.requests)}"}]}}]
+            else:
+                self.assertNotIn("tools", json.loads(req.content))
+                self.frames = [{"type":"response.output_text.delta","delta":"完成 [[web:1]]"},
+                               {"type":"response.completed"}]
+            return upstream(req)
+
+        with patch.object(self, "upstream", mock):
+            response = await self.send("search")
+        self.assertEqual(len(calls),1)
+        self.assertIn("event: done", response)
+        self.assertEqual(response.count('"web":'),1)
+        rows = await s.session_messages(self.sid)
+        self.assertEqual(len(rows[-1]["web"]["sources"]),1)
+        s.FIRECRAWL_API_KEY = ""
+        s.runtime_settings["provider_format"] = "openai"
+        self.frames = None
+        await self.send("follow-up")
+        self.assertIn("https://example.org/",self.history()[-2])
+        self.assertNotIn("[[web:",self.history()[-2])
 
     async def test_local_isolation(self):
         self.app.runtime_settings["local_enabled"] = True

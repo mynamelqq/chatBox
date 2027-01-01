@@ -48,7 +48,11 @@ module.exports = async function testVisual(page) {
     const progress = layout('~~~html\n<progress data-ui=" PROGRESS " value="35%"></progress>\n~~~',false);
     if (progress.nodes.length !== 1 || progress.nodes[0].value !== 35 || progress.nodes[0].max !== 100 ||
         progress.nodes[0].dataset.ui !== "progress") throw Error("card normalization");
+    const staticDoc = await validateApp('<main>静态正文</main>');
+    if (staticDoc.markup !== '<main>静态正文</main>' || staticDoc.scripts.length || staticDoc.kit)
+      throw Error("static app validation");
     for (const invalid of [
+      () => validateApp('<main onclick="alert(1)">test</main>'),
       () => readData("{x:window.alert(1)}"), () => readData("{x: [1,2"),
       () => parseChart("{type:'line', labels:['A','B'], data:[1]}"),
       () => parseScene("{shape:'box', position:{x:0,y:1}}"),

@@ -133,7 +133,8 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
             fallback, repairs = server.load_contracts()
         shared = (server.RESPONSE_GUIDE, server.ANSWER_STRUCTURE_GUIDE, server.KNOWLEDGE_DEVELOPMENT_GUIDE,
                   server.FORMAT_GUIDE, server.RESPONSE_CHECK)
-        for mode in ("compact", "full", "specialized"):
+        self.assertEqual(set(fallback), {"compact"})
+        for mode in server.CHAT_CONTRACTS:
             for prompt in (server.CHAT_CONTRACTS[mode], fallback[mode]):
                 self.assertTrue(prompt.startswith(shared[0]))
                 self.assertTrue(prompt.endswith(shared[-1]))
@@ -199,10 +200,10 @@ class DilServerTests(unittest.IsolatedAsyncioTestCase):
         catalog = server.load_dil_catalog()
         catalog["components"]["display"]["extra-test-tag"] = {"props": ["extra-test-prop"]}
         for mode in server.CHAT_CONTRACTS:
-            prompt = server.conversation_prompt(catalog, mode)
+            prompt = server.conversation_prompt(catalog)
             self.assertIn("<extra-test-tag>", prompt)
-            self.assertEqual("extra-test-prop" in prompt, mode == "full")
-            self.assertEqual("常用属性：" in prompt, mode != "full")
+            self.assertNotIn("extra-test-prop", prompt)
+            self.assertIn("常用属性：", prompt)
             self.assertIn("card 内边距 padding 对应 4/6/8/10/14px", prompt)
             self.assertIn("gap 和其他容器的 padding 使用 4/6/10/14/18px", prompt)
             if mode == "compact":

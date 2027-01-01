@@ -328,7 +328,9 @@ export function createAppFrame(resize) {
       };
       element.append(button);
     }
-    if (!preview && !scene?.partial) status.begin(doc.libs.includes("three") ? "正在加载三维场景" : "正在启动应用");
+    const isStatic = !preview && !doc.scripts.length;
+    if (!preview && !scene?.partial) status.begin(isStatic ? "正在显示页面" :
+      doc.libs.includes("three") ? "正在加载三维场景" : "正在启动应用");
     try {
       const nonce = crypto.randomUUID();
       const srcdoc = await assemble(doc, nonce, preview);
@@ -349,8 +351,8 @@ export function createAppFrame(resize) {
         frame.inert = true;
         frame.dataset.preview = "true";
       }
-      frame.title = "交互应用";
-      frame.setAttribute("aria-label", "交互应用，操作不保存");
+      frame.title = isStatic ? "静态页面" : "交互应用";
+      frame.setAttribute("aria-label", isStatic ? "静态页面" : "交互应用，操作不保存");
       frame.setAttribute("sandbox", "allow-scripts");
       frame.referrerPolicy = "no-referrer";
       frame.allow = ["camera", "microphone", "geolocation", "clipboard-read", "clipboard-write",

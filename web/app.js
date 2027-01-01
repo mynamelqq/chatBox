@@ -2,6 +2,7 @@ import { messageText, splitMessageBlocks } from "./render/protocol.js";
 import { createRenderer, prepareGallery } from "./render/registry.js?v=visual-76";
 import { readData } from "./render/normalize.js";
 import { renderProse } from "./render/markdown.js";
+import { enableSourcePreviews, syncSearchPanel } from "./render/sources.js";
 // Use the same module URLs as the DIL renderer, especially its capability store.
 import { createDilRuntime } from "./dil/runtime.js";
 import { createDilTelemetry } from "./dil/telemetry.js";
@@ -36,6 +37,7 @@ let errorMessage = "";
 let thinkingTimer = null;
 
 const messageList = document.querySelector("#messages");
+enableSourcePreviews(messageList);
 const conversation = document.querySelector("#conversation");
 const form = document.querySelector("#chat-form");
 const input = document.querySelector("#message-input");
@@ -95,6 +97,7 @@ const settingsDrawer = document.querySelector("#settings");
 const navDrawer = document.querySelector("#navigation");
 const quickModel = document.querySelector("#quick-model");
 const quickThinking = document.querySelector("#quick-thinking");
+const quickWeb = document.querySelector("#quick-web");
 const quickStatus = document.querySelector("#quick-status");
 const settingsButton = document.querySelector("#open-settings");
 // Some mobile browsers shrink only the visual viewport for the on-screen keyboard.
@@ -147,6 +150,10 @@ function syncToolbar() {
   quickModel.value = settings.local_enabled ? "local" : settings.active_profile_id;
   quickModel.title = quickModel.selectedOptions[0]?.textContent || "切换模型";
   quickThinking.value = settings.thinking_level;
+  quickWeb.hidden = !settings.web_available;
+  quickWeb.disabled = switching || quickWeb.hidden;
+  quickWeb.setAttribute("aria-pressed", String(Boolean(settings.web_enabled)));
+  quickWeb.title = settings.web_enabled ? "联网搜索已开启，点击关闭" : "联网搜索已关闭，点击开启";
   quickModel.disabled = quickThinking.disabled = switching;
   settingsButton.disabled = switching;
   const unconfigured = !settings.local_enabled && settings.api_key_masked === "未设置" &&
@@ -161,7 +168,7 @@ async function switchPreference(url, options) {
   if (switching) return;
   switching = true;
   quickStatus.textContent = "正在切换…";
-  quickModel.disabled = quickThinking.disabled = settingsButton.disabled = true;
+  quickWeb.disabled = quickModel.disabled = quickThinking.disabled = settingsButton.disabled = true;
   resizeInput();
   try {
     const settings = await request(url, options);
@@ -183,6 +190,7 @@ function patchPreference(change) {
   });
 }
 quickThinking.onchange = () => patchPreference({ thinking_level: quickThinking.value });
+quickWeb.onclick = () => patchPreference({ web_enabled: !appliedSettings.web_enabled });
 quickModel.onchange = () => {
   const id = quickModel.value;
   if (id === "settings") {
@@ -222,7 +230,6 @@ function applySettings(settings) {
   baseUrl.value = settings.base_url;
   modelName.value = settings.model;
   selectThinkingLevel(settings.thinking_level);
-  document.querySelector("#visual-mode").value = settings.visual_mode || "compact";
   apiKey.value = "";
   apiKey.placeholder = `当前 Key：${settings.api_key_masked}；留空则保持`;
 }
@@ -369,7 +376,6 @@ async function saveRuntimeSettings() {
         model: modelName.value.trim(),
         api_key: apiKey.value,
         thinking_level: thinkingValue.value,
-        visual_mode: document.querySelector("#visual-mode").value,
       }),
     });
     applySettings(settings);
@@ -445,11 +451,13 @@ function createMessage(message, streaming = false) {
   const content = document.createElement("div");
   content.className = "message-content";
   if (message.role === "assistant") {
+    content.webSources = message.web?.sources;
     renderMarkdown(content, message.content, streaming);
     article.dataset.renderedContent = message.content;
   }
   else content.textContent = message.content;
   article.append(role);
+  if (message.web?.search) syncSearchPanel(article, message.web);
   if (message.images?.length) {
     const images = document.createElement("div");
     images.className = "message-images";
@@ -672,7 +680,12 @@ function renderMarkdown(content, markdown, streaming, allowApp = true, animatePr
       diagramViews:block.kind==="svg" ? diagramViews : undefined,
       visuals:block.kind === "html" ? new Map(visuals) : undefined });
     else if (block.kind === "prose") {
-      const source = streaming && block.end === markdown.length ? previewProse(block.source) : block.source;
+      const tail = streaming && block.end === markdown.length;
+      let source = tail ? previewProse(block.source) : block.source;
+      if (tail && content.webSources) {
+        // A citation may arrive in several deltas. Keep partial syntax out of the preview.
+        source = source.replace(/\[\[(?:w(?:e(?:b(?::\d{0,3}\]?)?)?)?)?$/, "");
+      }
       if (node.blockSource !== source) {
         renderProse(node, source, onDiagramResize, animateProse);
         node.blockSource = source;
@@ -733,8 +746,18 @@ async function readGeneration(generation, content, images, retryOfMessageId, rep
       }
       generation.ready = true;
       if (session_id === currentSessionId) resizeInput();
-      const { warning, notice, cancelled } = await readChatStream(response, text => {
+      const { warning, notice, cancelled } = await readChatStream(response, data => {
         received++;
+        if (data.web && liveMessage) {
+          liveMessage.web = data.web;
+          if (currentSessionId === session_id) {
+            const index = messages.indexOf(liveMessage);
+            const article = messageList.querySelector(`[data-message-index="${index}"]`);
+            if (article) syncSearchPanel(article, data.web);
+          }
+        }
+        let text = data.text;
+        if (!text) return;
         // Some providers send whitespace several seconds before the first
         // visible token. Count each frame for resume, preserving exact offsets.
         if (!started) {
@@ -774,7 +797,7 @@ async function stopGeneration(generation) {
   }
 }
 
-async function readChatStream(response, onText) {
+async function readChatStream(response, onFrame) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -789,7 +812,7 @@ async function readChatStream(response, onText) {
       const data = JSON.parse(dataLine.slice(5).trim() || "{}");
       if (event.startsWith("event: error")) throw new Error(data.detail || "流式请求失败");
       if (event.startsWith("event: done")) return data;
-      if (data.text) onText(data.text);
+      onFrame(data);
     }
     if (done) break;
   }
@@ -866,10 +889,15 @@ function render(preserveExisting = false) {
       (previous !== live || message === newest) &&
       (!previous.classList.contains("is-streaming") || !loading || message.id || message === liveMessage) &&
       !previous.classList.contains("message-thinking") &&
-      previous.dataset.rawContent === message.content;
+      previous.dataset.rawContent === message.content &&
+      (previous.messageData?.web === message.web ||
+        JSON.stringify(previous.messageData?.web) === JSON.stringify(message.web));
     const element = reusable ? previous :
       message === liveMessage && !message.content
         ? createThinking() : createMessage(message, message === liveMessage);
+    if (element.classList.contains("message-thinking") && message.web?.search) {
+      syncSearchPanel(element, message.web);
+    }
     if (reusable) {
       if (element === live) element.streamCompleted = live.messageData.completed === true;
       element.messageData = message;
@@ -985,6 +1013,8 @@ function finishStream(article) {
 }
 
 function handoffThinkingIndicator(oldThinking, nextArticle) {
+  const panel = oldThinking.querySelector(".web-results");
+  if (panel) nextArticle.querySelector(".web-results")?.replaceWith(panel);
   nextArticle.classList.add("from-thinking");
   const waiting = oldThinking?.querySelector(".stream-waiting");
   if (!waiting || prefersReducedMotion()) return;

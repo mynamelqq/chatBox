@@ -325,8 +325,12 @@ export async function validateApp(source, preview = false) {
   check(markup.trim());
   compactTypography(styles, markup, libs);
   const shell = { htmlAttrs:presentation(root.attrs, true), bodyAttrs:presentation(body.attrs) };
-  if (preview) return { ...shell, markup, libs: libs.filter(name => name !== "echarts" && name !== "three"), scripts: [], styles, kit: false };
-  if (!scripts.length) throw new AppFormatError("应用缺少完整脚本，静态内容请使用 html-render");
+  // A complete static document needs only the layout dependencies. Final markup
+  // still goes through strict parsing and attribute validation above.
+  if (preview || !scripts.length) {
+    return { ...shell, markup, libs: libs.filter(name => name !== "echarts" && name !== "three"),
+      scripts: [], styles, kit: false };
+  }
   check(scripts.length <= 12);
   const acorn = await import("../vendor/acorn.js");
   for (const [index,code] of scripts.entries()) {

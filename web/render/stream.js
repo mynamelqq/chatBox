@@ -322,7 +322,7 @@ function findCursorTarget(blockEl) {
       if (cells.length) return cells[cells.length - 1];
       return node;
     }
-    if (lastEl.tagName === "HR" || lastEl.classList.contains("katex-display") ||
+    if (lastEl.tagName === "HR" || lastEl.classList.contains("web-cite") || lastEl.classList.contains("katex-display") ||
         lastEl.classList.contains("katex") || lastEl.tagName === "BR" ||
         lastEl.tagName === "INPUT" || lastEl.tagName === "IMG") {
       return node;

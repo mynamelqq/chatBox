@@ -60,6 +60,17 @@ export function messageText(markdown, content = null) {
   let text = "", cursor = 0;
   const hosts = new Map(Array.from(content?.children || [], node => [node.blockStart, node]));
   for (const block of splitMarkdown(markdown, false)) {
+    if (block.kind === "prose" && content?.webSources && block.source.includes("[[web:")) {
+      // Keep literal examples in backticks. Copy usable URLs instead of reply-local IDs.
+      text += markdown.slice(cursor, block.start) + block.source.replace(
+        /(\x60+)[\s\S]*?\1|\\\[|\[\[web:(\d{1,3})\]\]/g, (match, ticks, id) => {
+          if (!id) return match;
+          const source = content.webSources.find(item => item.id === Number(id));
+          return source ? " (" + source.url + ")" : "";
+        });
+      cursor = block.end;
+      continue;
+    }
     if (block.kind === "prose" || block.kind === "code") continue;
     const host = hosts.get(block.start);
     let summary = "";

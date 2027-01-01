@@ -31,7 +31,8 @@ module.exports = async function mockChat(page, messages, errors) {
       if (url !== "/api/chat") return original(url, options);
       requests.push(JSON.parse(options.body));
       return new Response(new ReadableStream({start(controller) {
-        window.pushText = text => controller.enqueue(new TextEncoder().encode("data: " + JSON.stringify({text}) + "\n\n"));
+        window.pushFrame = data => controller.enqueue(new TextEncoder().encode("data: " + JSON.stringify(data) + "\n\n"));
+        window.pushText = text => window.pushFrame({ text });
         window.stop = done => {
           if (done) controller.enqueue(new TextEncoder().encode("event: done\ndata: {}\n\n"));
           controller.close();

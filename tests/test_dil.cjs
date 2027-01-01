@@ -895,6 +895,34 @@ module.exports = async function testDilE2E(page) {
 
   await streamPage.close();
 
+  // Script-free WebApp content must survive the preview -> final -> replay path.
+  const staticPage = await page.context().browser().newPage();
+  staticPage.setDefaultTimeout(6000);
+  staticPage.on("pageerror", e => errors.push(e.message));
+  const opening = '<WebApp title="静态说明"><style>main{color:#123456}</style><main>静态正文</main>';
+  const closing = '</WebApp>\n\n后续正文';
+  const staticEnv = await setupMockPage(staticPage, {errors, messages: [
+    {id:1, role:"user", content:"展示说明"},
+    {id:2, role:"assistant", reply_to:1, content:opening + closing},
+  ]});
+  await staticPage.fill("#message-input", "展示说明");
+  await staticPage.click("#send-button");
+  await staticPage.waitForFunction(() => window.pushText);
+  await staticPage.evaluate(chunk => pushText(chunk), opening);
+  await staticPage.frameLocator(".dil-webapp iframe[data-preview]").getByText("静态正文").waitFor();
+  staticEnv.save();
+  await staticPage.evaluate(chunk => { pushText(chunk); window.stop(true); }, closing);
+  await staticPage.locator(".is-streaming").waitFor({state:"detached"});
+  for (const replay of [false, true]) {
+    if (replay) await staticEnv.reopen();
+    const main = staticPage.frameLocator('.dil-webapp iframe[title="静态页面"][sandbox="allow-scripts"]').locator("main");
+    assert.equal(await main.textContent(), "静态正文");
+    assert.equal(await main.evaluate(el => getComputedStyle(el).color), "rgb(18, 52, 86)");
+    await staticPage.getByText("后续正文").waitFor();
+    assert.equal(await staticPage.locator(".app-card.failed").count(), 0);
+  }
+  await staticPage.close();
+
   const switchPage = await page.context().browser().newPage();
   await setupMockPage(switchPage, { errors });
   const open = async title => {

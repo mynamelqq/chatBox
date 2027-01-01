@@ -81,7 +81,7 @@ async def run(names):
         async with limit:
             sid = (await server.create_session())["id"]
             report = dict(case=name, prompt=CASES[name], model=server.runtime_settings["model"],
-                          mode=server.runtime_settings["visual_mode"], chunks=[], done=False)
+                          mode="compact", chunks=[], done=False)
             start = time.monotonic()
             try:
                 response = await server.chat(server.ChatRequest(session_id=sid, content=CASES[name]))

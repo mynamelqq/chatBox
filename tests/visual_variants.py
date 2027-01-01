@@ -28,11 +28,11 @@ EXAMPLE = """Example of explanatory detail, not a layout to reuse:
 
 def variants(server, catalog):
     fences = catalog["fences"]
-    contract = server.build_visual_contract(catalog, "compact")
+    contract = server.build_visual_contract(catalog)
     short = contract.replace(server.SVG_DESIGN, "").replace(server.SVG_STYLE, "")
     if "three" in fences:
         short += "\n" + server.visual_instructions(catalog, {"three"})
     if server.image_guidance(catalog):
         short += '\nimage-render JSON: {"items":[{"type":"web","query":"…","title":"…"}]}'
     b = BRIEF + "\n" + short
-    return {"A": server.CHAT_CONTRACTS["full"], "B": b, "C": b + "\n\n" + EXAMPLE}
+    return {"A": server.BASE_PROMPT, "B": b, "C": b + "\n\n" + EXAMPLE}

@@ -1,5 +1,6 @@
 // Only markdown-it and KaTeX produce markup. Never load remote images from a reply.
 import { createTokenSpan, patchProseDom, prefersReducedMotion, unwrapTokens } from "./stream.js?v=1";
+import { installCitations, decorateCitations } from "./sources.js";
 const md = window.markdownit?.({ html: false, linkify: true, maxNesting: 32 });
 const resources = new Map();
 // Some copied replies have lost the escapes around the display brackets.
@@ -59,6 +60,7 @@ export function loadMath() {
   return loadLibrary("katex");
 }
 if (md) {
+  installCitations(md);
   md.validateLink = url => /^(https?:\/\/|mailto:)/i.test(url);
   md.renderer.rules.link_open = (tokens, i, options, env, renderer) => {
     tokens[i].attrSet("rel", "noopener noreferrer nofollow");
@@ -246,7 +248,9 @@ export function renderProse(node, source, resize, streaming = false) {
   }
   try {
     const temp = document.createElement("div");
-    temp.innerHTML = md.render(source);
+    const webSources = node.parentElement?.webSources;
+    temp.innerHTML = md.render(source, { webSources });
+    decorateCitations(temp, webSources);
     formatTables(temp);
     node.addEventListener("click", handleTableAction);
     formatSections(temp);
