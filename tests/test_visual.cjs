@@ -26,10 +26,14 @@ module.exports = async function testVisual(page) {
     const {createLayout} = await import("/static/html/render.js");
     const {layout} = await import("/static/html/validate.js");
     const {validateApp} = await import("/static/app-frame/validate.js");
-    const report = '<body><a href="#end">End</a>' +
+    const staticPage = "<!doctype html><html><head><title>Hello</title></head><body><p>Hello</p></body></html>";
+    const staticDoc = await validateApp(staticPage);
+    assertReport(staticDoc.markup.includes("<p>Hello</p>") && staticDoc.scripts.length === 0 &&
+      staticDoc.markup === (await validateApp(staticPage, true)).markup, "static app preview and commit");
+    const reportSource = '<body><a href="#end">End</a>' +
       '<section><p>Content</p></section>'.repeat(1500) +
       '<dialog id="end">Details</dialog><script>void 0</script></body>';
-    const largeReport = await validateApp(report);
+    const largeReport = await validateApp(reportSource);
     assertReport(largeReport.markup.includes('href="#end"') &&
       largeReport.markup.includes('<dialog id="end">'), "long report and local navigation");
     for (const href of ["https://example.com", "javascript:alert(1)", "//example.com"]) {
